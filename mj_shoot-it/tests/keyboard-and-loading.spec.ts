@@ -163,3 +163,41 @@ test("an older gallery response cannot replace the gallery reached through navig
     page.getByRole("heading", { name: "Current gallery", exact: true }),
   ).toBeVisible();
 });
+
+test("a failed review save is announced without discarding the revision draft", async ({
+  page,
+}) => {
+  await reviewWorkspace(page);
+  let attempts = 0;
+  await page.route("**/selected-photos/photo-one/review", (route) => {
+    attempts += 1;
+    if (attempts === 1)
+      return route.fulfill({
+        status: 503,
+        json: { error: { message: "Review was not saved" } },
+      });
+    return route.fulfill({
+      json: {
+        data: {
+          photoId: "photo-one",
+          status: "needs_revision",
+          note: "Synthetic revision request",
+        },
+      },
+    });
+  });
+  await page
+    .getByRole("button", { name: "Inspect photograph 1", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Review photograph 1" });
+  await dialog.getByLabel("Review decision").selectOption("needs_revision");
+  await dialog.getByLabel("Revision note").fill("Synthetic revision request");
+  await dialog.getByRole("button", { name: "Save review" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Review was not saved");
+  await expect(dialog.getByLabel("Revision note")).toHaveValue(
+    "Synthetic revision request",
+  );
+  await dialog.getByRole("button", { name: "Save review" }).click();
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  expect(attempts).toBe(2);
+});

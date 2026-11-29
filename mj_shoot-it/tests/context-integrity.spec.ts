@@ -329,3 +329,125 @@ test("client modal contains keyboard focus and restores its opener on a phone", 
   await expect(dialog).toHaveCount(0);
   await expect(opener).toBeFocused();
 });
+
+test("a failed favourite save is announced inside the photograph dialog and can be retried", async ({
+  page,
+}) => {
+  await fixture(page);
+  let failures = 1;
+  let finishSave = () => {};
+  const saveGate = new Promise<void>((resolve) => {
+    finishSave = resolve;
+  });
+  await page.route("**/photos/photo-0/selection", async (route) => {
+    await saveGate;
+    if (failures-- > 0)
+      return route.fulfill({
+        status: 503,
+        json: { error: { message: "Choice was not saved" } },
+      });
+    return route.fulfill({ json: { data: { selected: true } } });
+  });
+  await page
+    .getByRole("button", { name: "Open photograph 1", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Photograph viewer" });
+  await dialog
+    .getByRole("button", { name: "Leave a note", exact: true })
+    .click();
+  await dialog
+    .getByLabel("Note about this photograph")
+    .fill("Synthetic note draft");
+
+  await dialog
+    .getByRole("button", { name: "Select photograph", exact: true })
+    .click();
+  await expect(
+    dialog.getByRole("button", { name: "Saving choice…" }),
+  ).toBeDisabled();
+  await expect(
+    dialog.getByRole("button", { name: "Send note", exact: true }),
+  ).toBeDisabled();
+
+  await expect(
+    dialog.getByRole("button", { name: "Next photograph" }),
+  ).toBeDisabled();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("img")).toHaveAttribute(
+    "alt",
+    "Photograph 1 from this gallery",
+  );
+  finishSave();
+  await expect(dialog.getByRole("alert")).toContainText("Choice was not saved");
+  await dialog.getByRole("button", { name: "Next photograph" }).click();
+  await expect(dialog.getByRole("img")).toHaveAttribute(
+    "alt",
+    "Photograph 2 from this gallery",
+  );
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Previous photograph" }).click();
+  await expect(dialog.getByRole("img")).toHaveAttribute(
+    "alt",
+    "Photograph 1 from this gallery",
+  );
+
+  await expect(
+    dialog.getByRole("button", { name: "Select photograph", exact: true }),
+  ).toHaveAttribute("aria-pressed", "false");
+  await dialog
+    .getByRole("button", { name: "Select photograph", exact: true })
+    .click();
+  await expect(
+    dialog.getByRole("button", { name: "Selected", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+});
+
+test("a failed photograph load is an alert and closing restores its opener", async ({
+  page,
+}) => {
+  await fixture(page);
+  await page.route("**/api/client/galleries/old/photos/photo-0", (route) =>
+    route.fulfill({
+      status: 503,
+      json: { error: { message: "Photograph unavailable" } },
+    }),
+  );
+  const opener = page.getByRole("button", {
+    name: "Open photograph 1",
+    exact: true,
+  });
+  await opener.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("alert")).toContainText(
+    "Photograph unavailable",
+  );
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(opener).toBeFocused();
+});
+
+test("submitted choices stay visibly locked inside the viewer while notes remain available", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixture(page);
+  await page.route("**/api/client/galleries/old/selection", (route) =>
+    route.fulfill({ json: { data: { status: "submitted", items: [] } } }),
+  );
+  await page.reload();
+  await page
+    .getByRole("button", { name: "Open photograph 1", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await expect(
+    dialog.getByRole("button", { name: "Selection sent" }),
+  ).toBeDisabled();
+  await expect(
+    dialog.getByText("Your choices have been sent.", { exact: false }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Leave a note", exact: true }),
+  ).toBeEnabled();
+});

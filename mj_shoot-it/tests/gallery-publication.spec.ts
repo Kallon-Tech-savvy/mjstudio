@@ -195,3 +195,34 @@ test("workspace load failure offers recovery before allowing uploads or publicat
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByLabel("Select photos to upload")).toBeEnabled();
 });
+
+test("a failed settings save announces the error, preserves edits and supports retry", async ({
+  page,
+}) => {
+  await publicationWorkspace(page);
+  let failure = true;
+  await page.route("**/api/galleries/publication-gallery", (route) => {
+    if (route.request().method() === "PATCH" && failure) {
+      failure = false;
+      return route.fulfill({
+        status: 503,
+        json: { error: { message: "Settings were not saved" } },
+      });
+    }
+    return route.fallback();
+  });
+  await page.getByText("Gallery settings", { exact: true }).click();
+  await page
+    .getByLabel("Gallery name", { exact: true })
+    .fill("Synthetic amended portraits");
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Settings were not saved",
+  );
+  await expect(page.getByLabel("Gallery name", { exact: true })).toHaveValue(
+    "Synthetic amended portraits",
+  );
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await expect(page.getByText("Gallery settings saved.")).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
