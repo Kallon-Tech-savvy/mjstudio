@@ -49,6 +49,23 @@ their original status, error code and request ID.
 A successful health check does not create an account. Use an existing studio
 account or follow the development-fixture guide for an isolated development setup.
 
+### Supabase: tenant/user not found
+
+If API startup reports `FATAL`, SQLSTATE `XX000`, and `tenant/user ... not found`,
+the shared pooler cannot match the configured host and username to a project.
+In the correct Supabase project, open **Connect → Session pooler**, copy the whole
+connection string into `backend/.env` as `DATABASE_URL`, and replace only the
+password placeholder. Keep its host, port, database and username together. Shared
+pooler usernames include the project reference; a direct connection uses a different
+host/username combination. Do not guess the `aws-0` or `aws-1` pooler host prefix.
+
+Restart the API after saving. Apply the intended development database's migrations
+once connectivity is restored. A continuing tenant error needs a host/username
+configuration check before attempting a password reset. See the
+[official Supabase troubleshooting guide](https://supabase.com/kb/troubleshooting/tenant-or-user-not-found).
+The API now recognizes this specific fatal pooler error as a connection failure;
+unrelated SQLSTATE `XX000` errors remain internal errors.
+
 ## Verification
 
 Install the browser once from `mj_shoot-it` with `npx playwright install chromium` (Linux CI uses `--with-deps`). Then run these commands from the repository root:
