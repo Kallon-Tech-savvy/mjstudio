@@ -170,6 +170,9 @@ test("closed controls preserve saved choices and disable new selection and downl
 }) => {
   const calls = await client(page, false, false);
   await expect(
+    page.getByRole("navigation", { name: "Your gallery journey" }),
+  ).toHaveCount(0);
+  await expect(
     page.getByRole("button", { name: "Selected photograph 1", exact: true }),
   ).toBeDisabled();
   await expect(

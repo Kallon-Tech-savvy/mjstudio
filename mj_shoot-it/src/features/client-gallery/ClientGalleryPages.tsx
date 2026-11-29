@@ -1722,15 +1722,17 @@ function ClientGalleryWorkspace() {
   return (
     <main className="page-shell client-gallery-shell">
       <div className="client-gallery">
-        <GalleryJourney
-          stage={
-            deliveryIsReleased && !deliveryError && !deliveryLoading
-              ? "delivery"
-              : selectionStatus === "submitted"
-                ? "waiting"
-                : "choose"
-          }
-        />
+        {selectionEnabled ? (
+          <GalleryJourney
+            stage={
+              deliveryIsReleased && !deliveryError && !deliveryLoading
+                ? "delivery"
+                : selectionStatus === "submitted"
+                  ? "waiting"
+                  : "choose"
+            }
+          />
+        ) : null}
         <header className="gallery-header">
           <div>
             <p className="eyebrow">Your photographs</p>
