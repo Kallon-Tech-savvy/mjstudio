@@ -55,7 +55,10 @@ export function GalleryWorkflowOverview({
               : "upcoming";
 
           return (
-            <li className={`gallery-workflow-step is-${state}`} key={step.label}>
+            <li
+              className={`gallery-workflow-step is-${state}`}
+              key={step.label}
+            >
               <a
                 href={step.href}
                 aria-current={index === currentStep ? "step" : undefined}

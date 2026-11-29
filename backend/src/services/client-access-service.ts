@@ -141,7 +141,8 @@ export class ClientSessionService {
     const grant = await this.database.query<{ id: string; pin_hash: string; gallery_id: string }>(
       `SELECT ga.id, ga.pin_hash, ga.gallery_id FROM gallery_access ga JOIN galleries g ON g.id = ga.gallery_id
         WHERE ga.secret_token_hash = $1 AND ga.revoked_at IS NULL AND g.publication_status = 'published'
-          AND g.archived_at IS NULL AND (ga.expires_at IS NULL OR ga.expires_at > NOW())`, [hashCredential(secretToken)]);
+          AND g.archived_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > NOW())
+          AND (ga.expires_at IS NULL OR ga.expires_at > NOW())`, [hashCredential(secretToken)]);
     const access = grant.rows[0];
     if (!access || !(await verifyPin(pin, access.pin_hash))) {
       throw new NotFoundError('INVALID_GALLERY_ACCESS', 'Gallery access could not be verified.');
@@ -150,10 +151,18 @@ export class ClientSessionService {
     const sessionId = this.createId();
     const sessionExpiresAt = new Date(Date.now() + 12 * 60 * 60 * 1000);
     const created = await inTransaction(this.database, async (transaction) => {
+      // Match issuance's gallery-then-grant lock order. A concurrent expiry,
+      // archive or unpublish must finish before we authorize a new session.
+      const gallery = await transaction.query(
+        `SELECT id FROM galleries WHERE id = $1 AND publication_status = 'published'
+          AND archived_at IS NULL AND (expires_at IS NULL OR expires_at > NOW()) FOR SHARE`,
+        [access.gallery_id]);
+      if (!gallery.rows[0]) throw new NotFoundError('INVALID_GALLERY_ACCESS', 'Gallery access could not be verified.');
       const current = await transaction.query(
         `SELECT ga.id FROM gallery_access ga JOIN galleries g ON g.id = ga.gallery_id
           WHERE ga.id = $1 AND ga.revoked_at IS NULL AND g.publication_status = 'published'
-            AND g.archived_at IS NULL AND (ga.expires_at IS NULL OR ga.expires_at > NOW()) FOR UPDATE OF ga`,
+            AND g.archived_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > NOW())
+            AND (ga.expires_at IS NULL OR ga.expires_at > NOW()) FOR UPDATE OF ga`,
         [access.id]);
       if (!current.rows[0]) throw new NotFoundError('INVALID_GALLERY_ACCESS', 'Gallery access could not be verified.');
       await transaction.query(
@@ -177,6 +186,7 @@ export class ClientSessionService {
          JOIN galleries g ON g.id = ga.gallery_id
         WHERE cs.session_token_hash = $1 AND cs.revoked_at IS NULL AND ga.revoked_at IS NULL
           AND g.archived_at IS NULL AND g.publication_status = 'published'
+          AND (g.expires_at IS NULL OR g.expires_at > NOW())
           AND (cs.expires_at IS NULL OR cs.expires_at > NOW())
           AND (ga.expires_at IS NULL OR ga.expires_at > NOW())`, [hashCredential(sessionToken)]);
     const row = result.rows[0];

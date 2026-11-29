@@ -16,10 +16,7 @@ async function publicationWorkspace(
     const ok = (data: unknown) => route.fulfill({ json: { data } });
     if (path === "/api/auth/me")
       return ok({ user: { userId: "owner", studioId: "studio" } });
-    if (
-      path === "/api/galleries/publication-gallery" &&
-      method === "PATCH"
-    ) {
+    if (path === "/api/galleries/publication-gallery" && method === "PATCH") {
       const body = route.request().postDataJSON();
       options.onGalleryPatch?.(body);
       return ok({
@@ -97,14 +94,15 @@ test("prepare access, recover from publication failure, then open for client rev
   await page.setViewportSize({ width: 390, height: 844 });
   await publicationWorkspace(page);
   const workflow = page.getByRole("navigation", { name: "Gallery setup" });
-  await expect(workflow.getByRole("heading", { name: "Prepare for your client" })).toBeVisible();
+  await expect(
+    workflow.getByRole("heading", { name: "Prepare for your client" }),
+  ).toBeVisible();
   await expect(workflow).toContainText(
     "Your draft stays private until you publish.",
   );
-  await expect(workflow.getByRole("link", { name: /Next: Client access/ })).toHaveAttribute(
-    "href",
-    "#client-access",
-  );
+  await expect(
+    workflow.getByRole("link", { name: /Next: Client access/ }),
+  ).toHaveAttribute("href", "#client-access");
   await expect(
     workflow.getByRole("link", { name: "Client access Next" }),
   ).toHaveAttribute("aria-current", "step");
@@ -179,10 +177,9 @@ test("published galleries without an active link direct the photographer to rest
   await expect(workflow).toContainText(
     "This gallery is published, but it has no active client link.",
   );
-  await expect(workflow.getByRole("link", { name: /Next: Client access/ })).toHaveAttribute(
-    "href",
-    "#client-access",
-  );
+  await expect(
+    workflow.getByRole("link", { name: /Next: Client access/ }),
+  ).toHaveAttribute("href", "#client-access");
 });
 
 test("workspace load failure offers recovery before allowing uploads or publication", async ({

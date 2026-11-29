@@ -57,7 +57,8 @@ jobs:
 
   frontend:
     name: Frontend production build
-    runs-on: ubuntu-latest
+    # Keep the OS compatible with the locked Playwright browser/dependency installer.
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: mj_shoot-it
