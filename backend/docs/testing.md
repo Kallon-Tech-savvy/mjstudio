@@ -51,3 +51,20 @@ The guided form keeps the same key and details through transport/server failures
 Client navigation uses only the gallery ID returned by successful server verification, never the gallery ID supplied in the link query. The page rejects incomplete verification responses, preserves the entered key/PIN on failure and announces errors. A manually entered key remains editable; a key extracted from the fragment keeps the existing hidden-key experience and is removed from the visible URL. Browser regressions cover a mismatched query ID, link and manual-key entry, rejected-access retry and an incomplete server response. These are fixture-backed handoff checks, not a completed live photographer/client usability rehearsal. Server-side gallery permissions remain authoritative.
 
 Access-screen lifecycle regressions hold verification responses until the client returns home, then release success/error responses. Neither may navigate or update the abandoned screen; a duplicate form-submit event while verification is pending also sends no additional request. The delayed-success test failed before the lifecycle guard. This is a UI navigation/state guarantee, not cancellation of the server request or its session-cookie response.
+
+
+## Packaged migrations and startup readiness
+
+The backend build cleans `dist`, compiles TypeScript and copies SQL migrations to
+`dist/db/migrations`. Source and compiled runners use the same ordered-file loader;
+`migrate:built` applies the packaged assets without tsx. CI migrates an empty
+PostgreSQL database from that artifact, replays the runner, checks readiness, then
+runs the database suite. Migration commands require explicit DATABASE_URL.
+
+`db:check` and `db:check:built` check connection and migration-ledger readiness without
+applying migrations. Startup uses the same check before listening. Database tests
+verify an absent ledger remains absent, partial history is reported without writes,
+complete history and timestamps are unchanged, and skipped numbers/newer entries
+are handled correctly. A unit regression preserves permission errors instead of
+misreporting them as pending migrations. The check requires SELECT on the migration
+ledger and does not detect manual schema drift or certify production providers.
