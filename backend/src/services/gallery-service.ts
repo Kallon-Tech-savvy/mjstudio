@@ -6,7 +6,7 @@ import { assertGalleryCanArchive, assertGalleryCanPublish, inTransaction, resolv
 
 export type NewClientInput = { name: string; email?: string; phone?: string };
 export type CreateGalleryInput = { requestId?: string; clientId?: string; newClient?: NewClientInput; name: string; expiresAt?: Date | null };
-export type UpdateGalleryInput = { name?: string; expiresAt?: Date | null };
+export type UpdateGalleryInput = { name?: string; expiresAt?: Date | null; selectionEnabled?: boolean; downloadsEnabled?: boolean };
 
 export class GalleryService {
   constructor(private readonly database: Database, private readonly createId: () => string = randomUUID) {}
@@ -77,6 +77,7 @@ export class GalleryService {
     const result = await this.database.query(
       `SELECT g.id, g.studio_id AS "studioId", g.client_id AS "clientId", g.name,
               g.workflow_status AS "workflowStatus", g.publication_status AS "publicationStatus",
+              g.selection_enabled AS "selectionEnabled", g.downloads_enabled AS "downloadsEnabled",
               g.expires_at AS "expiresAt", g.published_at AS "publishedAt", g.archived_at AS "archivedAt",
               c.name AS "clientName",
               ga.selection_status AS "selectionStatus",
@@ -114,14 +115,16 @@ LEFT JOIN LATERAL (
   async update(actor: PhotographerContext, galleryId: string, input: UpdateGalleryInput) {
     const membership = await resolveGalleryMembership(this.database, actor, galleryId);
     ensureGalleryPermission(actor, membership, membership.galleryRole, 'gallery.update');
-    if (input.name === undefined && input.expiresAt === undefined) throw new ValidationError('INVALID_GALLERY_DATA', 'At least one editable gallery field is required.');
+    if (input.name === undefined && input.expiresAt === undefined && input.selectionEnabled === undefined && input.downloadsEnabled === undefined) throw new ValidationError('INVALID_GALLERY_DATA', 'At least one editable gallery field is required.');
     if (input.expiresAt && input.expiresAt <= new Date()) throw new ValidationError('INVALID_GALLERY_DATA', 'Expiration must be in the future.');
     const result = await this.database.query(
       `UPDATE galleries SET name = COALESCE($3, name), expires_at = CASE WHEN $4 THEN $5 ELSE expires_at END,
+              selection_enabled = COALESCE($6, selection_enabled), downloads_enabled = COALESCE($7, downloads_enabled),
               updated_at = NOW()
         WHERE id = $1 AND studio_id = $2 AND archived_at IS NULL
-        RETURNING id, name, expires_at AS "expiresAt", workflow_status AS "workflowStatus", publication_status AS "publicationStatus"`,
-      [galleryId, actor.studioId, input.name === undefined ? null : validateGalleryName(input.name), input.expiresAt !== undefined, input.expiresAt ?? null],
+        RETURNING id, name, expires_at AS "expiresAt", workflow_status AS "workflowStatus", publication_status AS "publicationStatus",
+                  selection_enabled AS "selectionEnabled", downloads_enabled AS "downloadsEnabled"`,
+      [galleryId, actor.studioId, input.name === undefined ? null : validateGalleryName(input.name), input.expiresAt !== undefined, input.expiresAt ?? null, input.selectionEnabled ?? null, input.downloadsEnabled ?? null],
     );
     if (!result.rows[0]) throw new ConflictError('INVALID_GALLERY_STATE', 'Archived galleries cannot be updated.');
     return result.rows[0];

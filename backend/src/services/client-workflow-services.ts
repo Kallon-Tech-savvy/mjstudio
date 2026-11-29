@@ -37,7 +37,7 @@ export class SelectionService {
     if (typeof selected !== 'boolean') throw new ValidationError('INVALID_SELECTION', 'Selection value is invalid.');
 
     return inTransaction(this.database, async (transaction) => {
-      await this.assertCurrentGrant(transaction, client);
+      await this.assertCurrentGrant(transaction, client, true);
       const selection = await this.ensureSelection(transaction, client);
       if (selection.status === 'submitted') {
         throw new ConflictError('SELECTION_ALREADY_SUBMITTED', 'Selection has already been submitted.');
@@ -73,7 +73,7 @@ export class SelectionService {
   async submitSelection(client: ClientContext) {
     canReadClientGallery(client, client.galleryId);
     return inTransaction(this.database, async (transaction) => {
-      await this.assertCurrentGrant(transaction, client);
+      await this.assertCurrentGrant(transaction, client, true);
       const selection = await this.ensureSelection(transaction, client);
 
       if (selection.status === 'submitted') {
@@ -136,20 +136,21 @@ export class SelectionService {
     return result.rows[0].count;
   }
 
-  private async assertCurrentGrant(queryable: { query: Database['query'] }, client: ClientContext) {
-    // Lock access before the shortlist, matching access reset/revocation order.
-    // Shared access locks allow independent reads but keep a reset from moving
-    // the shortlist while a request is using the old grant.
+  private async assertCurrentGrant(queryable: { query: Database['query'] }, client: ClientContext, editing = false) {
+    // Gallery, then access, then selection: match invitation reset lock order.
+    const gallery = await queryable.query('SELECT selection_enabled FROM galleries WHERE id = $1 FOR SHARE', [client.galleryId]);
     const result = await queryable.query(
       `SELECT 1 FROM client_sessions cs JOIN gallery_access ga ON ga.id = cs.gallery_access_id
          JOIN galleries g ON g.id = ga.gallery_id
         WHERE cs.id = $1 AND ga.id = $2 AND ga.gallery_id = $3 AND cs.revoked_at IS NULL AND ga.revoked_at IS NULL
           AND g.archived_at IS NULL AND (cs.expires_at IS NULL OR cs.expires_at > NOW())
-          AND g.publication_status = 'published' AND (ga.expires_at IS NULL OR ga.expires_at > NOW())
+          AND g.publication_status = 'published' AND (g.expires_at IS NULL OR g.expires_at > NOW())
+          AND (ga.expires_at IS NULL OR ga.expires_at > NOW())
         FOR SHARE OF ga`,
       [client.clientSessionId, client.galleryAccessId, client.galleryId],
     );
     if (!result.rows[0]) throw new ForbiddenError('INVALID_GALLERY_ACCESS');
+    if (editing && gallery.rows[0]?.selection_enabled === false) throw new ForbiddenError('Your photographer has closed selection. Saved choices are preserved; you can still send a photo note.', 'SELECTION_DISABLED');
   }
 }
 
@@ -198,8 +199,8 @@ export class DownloadService {
   async create(client: ClientContext, photoId: string) {
     canReadClientGallery(client, client.galleryId);
     canDownloadFromGallery(client, client.galleryId);
-    const result = await this.database.query<{ storage_key: string; photo_id: string }>(
-      `SELECT pa.storage_key, p.id AS photo_id FROM photos p JOIN photo_assets pa ON pa.photo_id = p.id
+    const result = await this.database.query<{ storage_key: string; photo_id: string; downloads_enabled: boolean }>(
+      `SELECT pa.storage_key, p.id AS photo_id, g.downloads_enabled FROM photos p JOIN photo_assets pa ON pa.photo_id = p.id
         JOIN galleries g ON g.id = p.gallery_id
         JOIN client_sessions cs ON cs.id = $3 JOIN gallery_access ga ON ga.id = cs.gallery_access_id
        WHERE p.id = $1 AND p.gallery_id = $2 AND p.deleted_at IS NULL AND p.status = 'active'
@@ -214,6 +215,7 @@ export class DownloadService {
       [photoId, client.galleryId, client.clientSessionId, client.galleryAccessId]);
     const photo = result.rows[0];
     if (!photo) throw new NotFoundError('DOWNLOAD_NOT_READY', 'Photo is not available for download.');
+    if (photo.downloads_enabled === false) throw new ForbiddenError('Your photographer has paused downloads. Your saved choices are unchanged.', 'DOWNLOADS_DISABLED');
     const capability = await this.storage.createDownloadCapability(photo.storage_key, 120);
     await this.database.query('INSERT INTO photo_downloads (id, gallery_access_id, client_session_id, photo_id) VALUES ($1, $2, $3, $4)', [this.createId(), client.galleryAccessId, client.clientSessionId, photoId]);
     return capability;
@@ -238,13 +240,13 @@ export class FeedbackService {
 
     const result = await this.database.query(
       `SELECT gf.id, 'gallery' AS "feedbackType", NULL::uuid AS "photoId", NULL::text AS "filename",
-              NULL::int AS "position", gf.message, gf.created_at AS "createdAt"
+              NULL::int AS "position", gf.message, gf.created_at AS "createdAt", 'note' AS "requestType"
          FROM gallery_feedback gf
          JOIN gallery_access ga ON ga.id = gf.gallery_access_id
         WHERE ga.gallery_id = $1
        UNION ALL
        SELECT pf.id, 'photo' AS "feedbackType", pf.photo_id AS "photoId", p.filename,
-              p.position, pf.message, pf.created_at AS "createdAt"
+              p.position, pf.message, pf.created_at AS "createdAt", pf.request_type AS "requestType"
          FROM photo_feedback pf
          JOIN gallery_access ga ON ga.id = pf.gallery_access_id
          JOIN photos p ON p.id = pf.photo_id
@@ -256,15 +258,16 @@ export class FeedbackService {
     return result.rows;
   }
 
-  async createPhotoFeedback(client: ClientContext, photoId: string, message: string) {
+  async createPhotoFeedback(client: ClientContext, photoId: string, message: string, requestType: 'note' | 'review' | 'retouch' = 'note') {
+    if (!['note', 'review', 'retouch'].includes(requestType)) throw new ValidationError('INVALID_FEEDBACK', 'Choose a supported request type.');
     const normalized = this.validateMessage(message);
     await this.assertCurrentClientScope(client);
     const photo = await this.database.query(
       "SELECT id FROM photos WHERE id = $1 AND gallery_id = $2 AND deleted_at IS NULL AND status = 'active'", [photoId, client.galleryId]);
     if (!photo.rows[0]) throw new NotFoundError('PHOTO_NOT_IN_GALLERY', 'Photo not found in this gallery.');
     const result = await this.database.query(
-      'INSERT INTO photo_feedback (id, gallery_access_id, photo_id, message) VALUES ($1, $2, $3, $4) RETURNING id, photo_id AS "photoId", message, created_at AS "createdAt"',
-      [this.createId(), client.galleryAccessId, photoId, normalized]);
+      'INSERT INTO photo_feedback (id, gallery_access_id, photo_id, message, request_type) VALUES ($1, $2, $3, $4, $5) RETURNING id, photo_id AS "photoId", message, request_type AS "requestType", created_at AS "createdAt"',
+      [this.createId(), client.galleryAccessId, photoId, normalized, requestType]);
     return result.rows[0];
   }
 
@@ -279,7 +282,8 @@ export class FeedbackService {
     const grant = await this.database.query(
       `SELECT 1 FROM client_sessions cs JOIN gallery_access ga ON ga.id = cs.gallery_access_id JOIN galleries g ON g.id = ga.gallery_id
         WHERE cs.id = $1 AND ga.id = $2 AND ga.gallery_id = $3 AND cs.revoked_at IS NULL AND ga.revoked_at IS NULL
-          AND g.archived_at IS NULL AND g.publication_status = 'published' AND (cs.expires_at IS NULL OR cs.expires_at > NOW())
+          AND g.archived_at IS NULL AND g.publication_status = 'published'
+          AND (g.expires_at IS NULL OR g.expires_at > NOW()) AND (cs.expires_at IS NULL OR cs.expires_at > NOW())
           AND (ga.expires_at IS NULL OR ga.expires_at > NOW())`,
       [client.clientSessionId, client.galleryAccessId, client.galleryId]);
     if (!grant.rows[0]) throw new ForbiddenError('INVALID_GALLERY_ACCESS');

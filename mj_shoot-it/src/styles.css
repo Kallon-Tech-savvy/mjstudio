@@ -3335,3 +3335,89 @@ button,
   height: 20px;
   flex: 0 0 auto;
 }
+
+.photo-action-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  padding: 8px;
+}
+.photo-action-row .photo-select-button {
+  flex: 1;
+  margin: 0;
+  width: auto;
+  min-height: 44px;
+  align-self: stretch;
+  border-radius: 12px;
+}
+.photo-download-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--border, #d7d8d5);
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+.photo-download-button:hover:not(:disabled) {
+  background: rgba(95, 123, 106, 0.12);
+}
+.photo-download-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.photo-request-button {
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-top: 1px solid var(--line, #d7d8d5);
+  border-radius: 0;
+}
+.action-details {
+  margin-top: 12px;
+}
+.action-details summary {
+  cursor: pointer;
+  font-size: 0.9rem;
+  padding-block: 10px;
+}
+.action-feedback {
+  color: var(--ink, #263b30);
+  display: block;
+  padding: 10px 14px;
+  border-left: 3px solid #728a74;
+  border-radius: 8px;
+  background: rgba(114, 138, 116, 0.09);
+  animation: feedback-arrive 180ms ease-out;
+}
+.gallery-controls {
+  margin-block: 16px;
+  padding: 12px;
+  border: 1px solid var(--border, #d7d8d5);
+  border-radius: 14px;
+}
+@keyframes feedback-arrive {
+  from {
+    background-color: rgba(114, 138, 116, 0.2);
+    transform: translateY(2px);
+  }
+  to {
+    background-color: rgba(114, 138, 116, 0.09);
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .action-feedback {
+    animation: none;
+  }
+  .photo-download-button {
+    transition: none;
+  }
+}

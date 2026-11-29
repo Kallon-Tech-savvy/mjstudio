@@ -137,7 +137,9 @@ test("retries delivery independently without resetting a saved choice", async ({
     page.getByRole("button", { name: "Selected photograph 1", exact: true }),
   ).toBeEnabled();
   await expect(
-    page.getByText("Your choices save as you go.", { exact: false }),
+    page
+      .getByRole("region", { name: "Selection guidance" })
+      .getByText("Choices save as you go.", { exact: false }),
   ).toBeVisible();
   await expect(page.getByText("Your choices are saved.")).toBeVisible();
   const before = photoLoads;

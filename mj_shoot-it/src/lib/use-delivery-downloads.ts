@@ -49,6 +49,7 @@ export function useDeliveryDownloads(
   const [completedCount, setCompletedCount] = useState(0);
   const [hasAttempted, setHasAttempted] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [blocked, setBlocked] = useState(false);
   const [downloadingPhotoId, setDownloadingPhotoId] = useState<string | null>(
     null,
   );
@@ -69,7 +70,13 @@ export function useDeliveryDownloads(
   }, [retryAt]);
 
   const run = async (singlePhotoId?: string, selectedIds?: Set<string>) => {
-    if (!galleryId || !enabled || locked.current || Date.now() < retryAt)
+    if (
+      !galleryId ||
+      !enabled ||
+      blocked ||
+      locked.current ||
+      Date.now() < retryAt
+    )
       return;
     let pending = singlePhotoId
       ? items.filter((item) => item.photoId === singlePhotoId)
@@ -130,6 +137,14 @@ export function useDeliveryDownloads(
         );
       } else if (
         caught instanceof ApiError &&
+        caught.code === "DOWNLOADS_DISABLED"
+      ) {
+        setBlocked(true);
+        setError(
+          "Your photographer has paused downloads. Your saved choices are unchanged. Reopen the gallery to check the current settings.",
+        );
+      } else if (
+        caught instanceof ApiError &&
         (caught.status === 401 || caught.status === 403)
       ) {
         setError(
@@ -151,6 +166,7 @@ export function useDeliveryDownloads(
 
   return {
     busy,
+    blocked,
     downloadingPhotoId,
     error,
     hasAttempted,

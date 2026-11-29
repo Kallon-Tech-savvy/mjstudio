@@ -162,7 +162,12 @@ test("gallery settings save through the metadata update endpoint", async ({
   await page.getByRole("button", { name: "Save settings" }).click();
 
   await expect(page.getByText("Gallery settings saved.")).toBeVisible();
-  expect(savedBody).toEqual({ name: "Updated portraits", expiresAt: null });
+  expect(savedBody).toEqual({
+    name: "Updated portraits",
+    expiresAt: null,
+    selectionEnabled: true,
+    downloadsEnabled: true,
+  });
 });
 
 test("published galleries without an active link direct the photographer to restore access", async ({
