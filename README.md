@@ -25,7 +25,29 @@ npm run dev:backend
 npm run dev:frontend
 ```
 
-Open http://localhost:3000. The frontend defaults to http://localhost:3001/api; override it through `VITE_API_BASE_URL` in local frontend configuration when needed. Development mode uses local photo storage and in-process workers. Production storage, delivery providers and worker operations still require configuration and verification.
+Open http://localhost:3000. The frontend requests `/api` on its own origin; Vite proxies it to `http://localhost:3001`. If the local API uses another address, set `API_PROXY_TARGET` in `mj_shoot-it/.env.local` and restart Vite. Use `VITE_API_BASE_URL` only when intentionally calling a separate API origin. Development mode uses local photo storage and in-process workers. Production storage, delivery providers and worker operations still require configuration and verification.
+
+## Local login troubleshooting
+
+A login request to `http://localhost:3000/api/auth/login` passes through Vite.
+An empty HTTP 500 can be Vite failing to reach the API, rather than the login
+handler rejecting credentials. Transport failures now return HTTP 503 with
+`API_UNAVAILABLE` and a diagnostic message. Real backend error responses retain
+their original status, error code and request ID.
+
+1. Start `npm run dev:backend` in its own terminal and leave it running.
+2. Check `curl --fail http://localhost:3001/api/health`. This confirms the API is
+   reachable; it does not certify migrations or successful authentication.
+3. If backend startup fails, check its terminal and the private `backend/.env`
+   configuration. The API requires a reachable PostgreSQL database.
+4. Apply migrations to the intended development database with
+   `npm run migrate --prefix backend`. Confirm the database target before running.
+5. Start `npm run dev:frontend`. If login still fails, inspect the Network tab's
+   response error code and the matching backend terminal error. Never share
+   passwords, session cookies, access keys or full database URLs.
+
+A successful health check does not create an account. Use an existing studio
+account or follow the development-fixture guide for an isolated development setup.
 
 ## Verification
 
