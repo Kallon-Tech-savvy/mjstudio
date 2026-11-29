@@ -1805,7 +1805,11 @@ function ClientGalleryWorkspace() {
           </span>
         </div>
 
-        <div className="photo-grid client-photo-grid">
+        <div
+          id="gallery-photos"
+          tabIndex={-1}
+          className="photo-grid client-photo-grid"
+        >
           {photos.length === 0 ? (
             <div className="empty-state">
               <strong>Your gallery is taking shape.</strong>

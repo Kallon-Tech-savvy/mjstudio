@@ -62,20 +62,17 @@ export function ClientDeliveryStatus({
           </Link>
         ) : (
           <>
+            <a className="primary-button" href="#gallery-photos">
+              View photos
+            </a>
             <button
               type="button"
-              className="primary-button"
+              className="secondary-button"
               disabled
               aria-describedby="download-boundary-help"
             >
               Download final photos
             </button>
-            <Link
-              className="secondary-button"
-              to={`/client/gallery/${galleryId}/delivery`}
-            >
-              View delivery status
-            </Link>
           </>
         )}
         <button
@@ -111,6 +108,14 @@ export function ClientDeliveryStatus({
       ) : null}
       <details className="action-details">
         <summary>Permissions and delivery details</summary>
+        {!released ? (
+          <Link
+            className="button-ghost"
+            to={`/client/gallery/${galleryId}/delivery`}
+          >
+            View delivery status
+          </Link>
+        ) : null}
         <dl className="delivery-boundaries">
           <div>
             <dt>Your link permits</dt>

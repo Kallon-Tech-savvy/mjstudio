@@ -123,6 +123,7 @@ for (const width of [390, 1440]) {
             await expect(
               status.getByRole("button", { name: "Download final photos" }),
             ).toBeDisabled();
+            await status.locator("summary").click();
             await status
               .getByRole("link", { name: "View delivery status" })
               .click();
