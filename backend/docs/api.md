@@ -60,8 +60,9 @@ Photo responses omit storage keys. Create returns only the short-lived upload ca
 
 | Method | Endpoint | Authentication |
 | --- | --- | --- |
-| POST | `/api/client/access/verify` | Secret + six-digit PIN; sets HttpOnly client session cookie |
-| POST | `/api/client/logout` | Client session cookie |
+| POST | `/api/client/access/verify` | Secret + matching six-digit PIN; sets a gallery-scoped HttpOnly client session cookie |
+| POST | `/api/client/galleries/:galleryId/logout` | Matching gallery-scoped client cookie; revokes this session only |
+| POST | `/api/client/logout` | Legacy single-cookie session logout only |
 | GET | `/api/client/galleries/:galleryId` | Active session/access grant; gallery mismatch is 404 |
 | GET | `/api/client/galleries/:galleryId/photos?page=&limit=` | Active session/access grant |
 | PUT | `/api/client/galleries/:galleryId/photos/:photoId/selection` | Active session; `neutral`, `favourite`, `not_for_me` |

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { CLIENT_COOKIE, requireClientAuth, type AuthenticatedRequest } from '../middleware/authentication.js';
+import { CLIENT_COOKIE, clientCookieName, clientCookiePath, clientRequestToken, requireClientAuth, type AuthenticatedRequest } from '../middleware/authentication.js';
 import type { ApplicationServices } from '../services/container.js';
 import { collectionEnvelope, successEnvelope } from '../utils/response.js';
 import { galleryParamSchema, paginationSchema, parseInput, photoParamSchema, requireJsonBody } from '../http/validation.js';
@@ -20,7 +20,7 @@ export function clientRouter(services: ApplicationServices) {
       const input = parseInput(accessSchema, req.body, 'INVALID_GALLERY_ACCESS');
       const abuseKey = req.ip || 'unknown';
       const session = await services.clientSessions.create(input.secret, input.pin, `${abuseKey}:${input.secret}`);
-      res.cookie(CLIENT_COOKIE, session.sessionToken, { httpOnly: true, secure: true, sameSite: 'lax', path: '/api/client', expires: session.expiresAt });
+      res.cookie(clientCookieName(session.galleryId), session.sessionToken, { httpOnly: true, secure: true, sameSite: 'lax', path: clientCookiePath(session.galleryId), expires: session.expiresAt });
       res.status(201).json(successEnvelope({ authenticated: true, galleryId: session.galleryId, expiresAt: session.expiresAt }));
     } catch (error) {
       if (error instanceof Error && 'code' in error && ['FORBIDDEN', 'INVALID_GALLERY_ACCESS'].includes((error as { code: string }).code)) {
@@ -34,6 +34,16 @@ export function clientRouter(services: ApplicationServices) {
   router.post('/logout', auth, async (req: AuthenticatedRequest, res, next) => {
     try { const token = req.cookies?.[CLIENT_COOKIE]; if (token) await services.clientSessions.revoke(req.client!.clientSessionId, token); res.clearCookie(CLIENT_COOKIE, { httpOnly: true, secure: true, sameSite: 'lax', path: '/api/client' }); res.status(204).send(); }
     catch (error) { next(error); }
+  });
+
+  router.post('/galleries/:galleryId/logout', auth, async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const { galleryId } = parseInput(galleryParamSchema, req.params);
+      await services.clientSessions.assertGallery(req.client!, galleryId);
+      await services.clientSessions.revoke(req.client!.clientSessionId, clientRequestToken(req));
+      res.clearCookie(clientCookieName(galleryId), { httpOnly: true, secure: true, sameSite: 'lax', path: clientCookiePath(galleryId) });
+      res.status(204).send();
+    } catch (error) { next(error); }
   });
 
   router.get('/galleries/:galleryId', auth, async (req: AuthenticatedRequest, res, next) => {

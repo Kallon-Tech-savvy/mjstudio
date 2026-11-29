@@ -1,3 +1,4 @@
+import { CatalogService } from '../../src/services/catalog-service.js';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { Pool } from 'pg';
@@ -467,5 +468,53 @@ describe('PostgreSQL gallery journey', () => {
     const uploader: PhotographerContext = { ...actor, userId: uploaderId, role: 'assistant' };
     await expect(galleries.publish(uploader, galleryId)).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect((await galleries.get(actor, galleryId)).publicationStatus).toBe('unpublished');
+  });
+});
+
+
+describe('Gallery/client invitation identity', () => {
+  it('rejects mismatched clients, grant reassignment and duplicate link secrets in PostgreSQL', async () => {
+    const a = await publishedFixture();
+    const b = await publishedFixture();
+    const rowA = (await pool.query('SELECT * FROM gallery_access WHERE id = $1', [a.client.galleryAccessId])).rows[0];
+    const rowB = (await pool.query('SELECT * FROM gallery_access WHERE id = $1', [b.client.galleryAccessId])).rows[0];
+    expect(rowA.client_id).toBe((await pool.query('SELECT client_id FROM galleries WHERE id = $1', [a.galleryId])).rows[0].client_id);
+    await expect(pool.query(`INSERT INTO gallery_access (id, gallery_id, client_id, secret_token_hash, pin_hash, permission, revoked_at)
+      VALUES ($1, $2, $3, $4, 'fixture-only', 'view', NOW())`, [randomUUID(), a.galleryId, rowB.client_id, randomUUID()])).rejects.toMatchObject({ code: '23503' });
+    await expect(pool.query('UPDATE gallery_access SET gallery_id = $2, client_id = $3 WHERE id = $1', [rowA.id, b.galleryId, rowB.client_id])).rejects.toMatchObject({ code: '23514' });
+    await expect(pool.query(`INSERT INTO gallery_access (id, gallery_id, client_id, secret_token_hash, pin_hash, permission, revoked_at)
+      VALUES ($1, $2, $3, $4, 'fixture-only', 'view', NOW())`, [randomUUID(), b.galleryId, rowB.client_id, rowA.secret_token_hash])).rejects.toMatchObject({ code: '23505' });
+    const sameStudioClient = await pool.query("INSERT INTO clients (id, studio_id, name) VALUES ($1, $2, 'Other client') RETURNING id", [randomUUID(), a.actor.studioId]);
+    await expect(pool.query('UPDATE galleries SET client_id = $2 WHERE id = $1', [a.galleryId, sameStudioClient.rows[0].id])).rejects.toMatchObject({ code: '23503' });
+  });
+
+  it('allows one client multiple galleries without sharing access, resets or session scope', async () => {
+    const a = await publishedFixture();
+    const clientId = (await pool.query('SELECT client_id FROM galleries WHERE id = $1', [a.galleryId])).rows[0].client_id;
+    const galleryB = await galleries.create(a.actor, { name: 'Second shoot', clientId });
+    await readyPhoto(galleryB.id);
+    const grantB = await access.create(a.actor, galleryB.id, { permission: 'view' });
+    await galleries.publish(a.actor, galleryB.id);
+    const sessionB = await sessions.create(grantB.secretToken, grantB.pin, randomUUID());
+    const contextB = await sessions.resolve(sessionB.sessionToken);
+    await expect(sessions.assertGallery(contextB, a.galleryId)).rejects.toMatchObject({ code: 'GALLERY_NOT_FOUND' });
+    await access.reset(a.actor, a.galleryId, 'view_download');
+    await expect(sessions.resolve(a.session.sessionToken)).rejects.toMatchObject({ statusCode: 401 });
+    await expect(sessions.resolve(sessionB.sessionToken)).resolves.toMatchObject({ galleryId: galleryB.id, permission: 'view' });
+    await expect(sessions.assertGallery(contextB, galleryB.id)).resolves.toBeUndefined();
+  });
+
+  it('does not let a valid cookie from another gallery authorize the requested gallery', async () => {
+    const a = await publishedFixture();
+    const b = await publishedFixture();
+    const app = createApp({ ...unavailableServices(), clientSessions: sessions, catalog: new CatalogService(pool) }, { allowedOrigins: ['http://localhost:3000'] });
+    const name = (id: string) => `__Secure-mj_client_session_${id}`;
+    const cookies = `${name(a.galleryId)}=${a.session.sessionToken}; ${name(b.galleryId)}=${b.session.sessionToken}`;
+    await request(app).get(`/api/client/galleries/${a.galleryId}`).set('Cookie', cookies).expect(200);
+    await request(app).get(`/api/client/galleries/${b.galleryId}`).set('Cookie', cookies).expect(200);
+    await request(app).get(`/api/client/galleries/${a.galleryId}`).set('Cookie', `${name(a.galleryId)}=${b.session.sessionToken}`).expect(404);
+    await request(app).post(`/api/client/galleries/${a.galleryId}/logout`).set('Origin', 'http://localhost:3000').set('Cookie', cookies).expect(204);
+    await request(app).get(`/api/client/galleries/${a.galleryId}`).set('Cookie', cookies).expect(401);
+    await request(app).get(`/api/client/galleries/${b.galleryId}`).set('Cookie', cookies).expect(200);
   });
 });
