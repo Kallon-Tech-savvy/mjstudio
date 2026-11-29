@@ -24,7 +24,9 @@ for (const width of [360, 1440]) {
         .locator('[aria-current="step"]'),
     ).toHaveText("1Choose favourites");
     await expect(
-      page.getByText("Choices save as you go.", { exact: false }),
+      page
+        .getByRole("region", { name: "Selection guidance" })
+        .getByText("Choices save as you go.", { exact: false }),
     ).toBeVisible();
     await page
       .getByRole("button", { name: "Leave a note for your photographer" })
