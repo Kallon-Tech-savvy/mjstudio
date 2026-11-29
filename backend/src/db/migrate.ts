@@ -1,10 +1,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { env } from '../config/env.js';
+import { migrationFiles } from './migration-files.js';
 import { db } from './client.js';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 async function executeSqlFile(filePath: string) {
   const sql = await fs.readFile(filePath, 'utf8');
@@ -33,11 +31,9 @@ async function executeSqlFile(filePath: string) {
 }
 
 async function main() {
-  const migrationsDir = path.join(__dirname, 'migrations');
-  const files = (await fs.readdir(migrationsDir)).filter((file) => file.endsWith('.sql')).sort();
-
-  for (const file of files) {
-    await executeSqlFile(path.join(migrationsDir, file));
+  if (!env.DATABASE_URL) throw new Error('DATABASE_URL is required to apply migrations.');
+  for (const file of await migrationFiles()) {
+    await executeSqlFile(file.path);
   }
 
   console.log('Database migration completed.');

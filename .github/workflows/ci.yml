@@ -115,12 +115,18 @@ jobs:
       - name: Install backend dependencies
         working-directory: backend
         run: npm ci
+      - name: Build backend with packaged SQL migrations
+        working-directory: backend
+        run: npm run build
       - name: Apply all database migrations
         working-directory: backend
         env:
           NODE_ENV: test
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/mjstudio_test
-        run: npm run migrate
+        run: |
+          npm run migrate:built
+          npm run migrate:built
+          npm run db:check:built
       - name: Test PostgreSQL gallery journey
         working-directory: backend
         env:

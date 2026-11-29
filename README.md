@@ -49,6 +49,24 @@ their original status, error code and request ID.
 A successful health check does not create an account. Use an existing studio
 account or follow the development-fixture guide for an isolated development setup.
 
+Once the connection string is corrected, run this read-only check from the repository root:
+
+```sh
+npm run db:check --prefix backend
+```
+
+It exits successfully only when the database is reachable and its migration ledger
+contains every SQL migration shipped with this backend. Missing versions are listed
+with migration instructions; nothing is applied automatically. The API performs the
+same check before opening its HTTP port. The application database role needs read
+access to `schema_migrations`. This verifies migration history, not manual schema
+drift, production storage, account existence, or every runtime dependency.
+
+The backend build includes SQL assets. For a deployment using compiled files, run
+`npm run migrate:built --prefix backend` explicitly against the intended database,
+then `npm run db:check:built --prefix backend`. Both migration commands require an
+explicit `DATABASE_URL`; they do not fall back to PostgreSQL's implicit local target.
+
 ### Supabase: tenant/user not found
 
 If API startup reports `FATAL`, SQLSTATE `XX000`, and `tenant/user ... not found`,

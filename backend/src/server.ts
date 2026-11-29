@@ -5,7 +5,7 @@ import { env } from './config/env.js';
 import { logger } from './logging/logger.js';
 import { db, testDatabaseConnection } from './db/client.js';
 import { serializeError } from './logging/serialize-error.js';
-import { isDatabasePoolerIdentityError } from './errors.js';
+import { assertDatabaseReady, databaseSetupGuidance, PendingMigrationsError } from './db/readiness.js';
 import {
   createApplicationServices,
   developmentAccessDelivery,
@@ -21,12 +21,11 @@ if (!env.DATABASE_URL) {
 
 try {
   await testDatabaseConnection();
+  await assertDatabaseReady(db);
 } catch (error) {
   logger.error(
-    { err: serializeError(error) },
-    isDatabasePoolerIdentityError(error)
-      ? 'Database pooler cannot match the configured host and username. Copy the complete connection string from the correct database project Connect dialog into backend/.env as DATABASE_URL, replace only the password placeholder, then restart. Do not guess the pooler host or mix connection modes.'
-      : 'Cannot connect to the database. Check DATABASE_URL in backend/.env (host, port, user, password, network reachability), then restart.',
+    { err: serializeError(error), pendingMigrations: error instanceof PendingMigrationsError ? error.versions : undefined },
+    databaseSetupGuidance(error),
   );
   process.exit(1);
 }
