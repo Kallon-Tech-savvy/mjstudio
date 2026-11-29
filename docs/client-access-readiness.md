@@ -79,3 +79,13 @@ The integration with main preserves its studio workflow overview and styling,
 resolves shortlist guidance according to submitted state, and restores the
 repository-check script still referenced by package commands and CI. Formatting
 and import ordering from the integrated studio files are normalized by Biome.
+
+Merge verification also reproduced an initial-photo-count regression: the studio
+loaded photographs but left the total at zero. The initial load now stores the API
+total so saved-photo pagination, publishing prerequisites and workflow guidance agree.
+The new-gallery confirmation and upload focus are retained. Client guidance keeps
+both autosave context and explicit selection instructions.
+
+GitHub's rolling Ubuntu runner changed to an OS unsupported by the locked Playwright
+installer. The frontend CI job is pinned to Ubuntu 24.04; the browser checks remain
+required and are not skipped.

@@ -818,6 +818,7 @@ function PhotographerGalleryWorkspace() {
             ),
           );
           setPhotos(photoResponse.items ?? []);
+          setPhotoTotal(photoResponse.total);
           setSelection(selectionResponse);
           setFeedback(feedbackResponse);
           setDelivery(deliveryResponse);
@@ -1026,6 +1027,19 @@ function PhotographerGalleryWorkspace() {
 
   return (
     <main className="page-shell studio-gallery-workspace">
+      {searchParams.get("created") === "1" ? (
+        <section className="gallery-setup-banner" aria-label="Gallery created">
+          <p className="eyebrow">Your private draft</p>
+          <h2>Your gallery is created.</h2>
+          <p>
+            Next, add your photographs. No client access has been issued by
+            creating this draft.
+          </p>
+          <a className="primary-button" href="#photo-upload">
+            Add photographs ↓
+          </a>
+        </section>
+      ) : null}
       <div className="panel gallery-workspace-shell">
         <div
           id="gallery-top"

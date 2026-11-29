@@ -1451,7 +1451,7 @@ function ClientGalleryWorkspace() {
             <p className="gallery-intro">
               {selectionStatus === "submitted"
                 ? "Your shortlist is with your photographer. You can still browse your photographs and leave a note."
-                : "Open a photograph for a closer look or to leave a note. Use Select to choose favourites, then Review selection to check and send them."}
+                : "Open a photograph for a closer look or to leave a note. Your choices save as you go. Use Select to choose favourites, then Review selection to check and send them."}
             </p>
           </div>
           {deliveryIsReleased ? (
