@@ -1,0 +1,122 @@
+import { StorageClient } from '@supabase/storage-js';
+import sharp from 'sharp';
+import { ServiceUnavailableError, ValidationError } from '../errors.js';
+import type { PhotoStorage } from '../services/photo-service.js';
+import type { AssetStorage, ImageProcessor } from '../services/job-handlers.js';
+
+const MAX_BYTES = 25 * 1024 * 1024;
+const FORMATS: Record<string, string> = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', avif: 'image/avif', tiff: 'image/tiff', gif: 'image/gif' };
+const unavailable = () => new ServiceUnavailableError('Private photo storage is unavailable. Please try again later.');
+
+/** Server-only credentials; clients receive object-scoped capabilities only. */
+export class SupabasePhotoStorage implements PhotoStorage, AssetStorage, ImageProcessor {
+  private readonly bucket;
+  constructor(private readonly client: StorageClient, private readonly bucketName: string, private readonly origin: string) {
+    if (!/^[a-z0-9][a-z0-9_-]{0,62}$/.test(bucketName)) throw unavailable();
+    const url = new URL(origin);
+    if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' || url.search || url.hash) throw unavailable();
+    this.bucket = client.from(bucketName);
+  }
+
+  async assertReady() {
+    try {
+      const { data, error } = await this.client.getBucket(this.bucketName);
+      if (error || !data || data.public !== false || !data.file_size_limit || data.file_size_limit > MAX_BYTES || data.file_size_limit < 1
+        || !data.allowed_mime_types?.includes('image/webp')
+        || data.allowed_mime_types.some(type => !Object.values(FORMATS).includes(type))) throw unavailable();
+    } catch { throw unavailable(); }
+  }
+
+  private key(key: string) {
+    if (!/^studios\/[a-zA-Z0-9_/-]+$/.test(key) || key.split('/').some(part => !part) || key.length > 512) throw new ValidationError('INVALID_STORAGE_KEY', 'Invalid photo reference.');
+    return key;
+  }
+
+  private signedUrl(value: string, purpose: 'upload/sign' | 'sign', key: string) {
+    const url = new URL(value);
+    if (url.origin !== new URL(this.origin).origin || url.pathname !== `/storage/v1/object/${purpose}/${this.bucketName}/${key}` || !url.searchParams.get('token')) throw unavailable();
+    return url.toString();
+  }
+
+  async createUploadCapability(key: string, _preferredTtl: number, contentType: string) {
+    this.key(key);
+    if (!Object.values(FORMATS).includes(contentType)) throw new ValidationError('INVALID_UPLOAD_TYPE', 'Choose a supported raster image format.');
+    await this.assertReady();
+    try {
+      const { data, error } = await this.bucket.createSignedUploadUrl(key, { upsert: false });
+      if (error || !data) throw unavailable();
+      // Supabase fixes this capability lifetime at two hours, not the preferred TTL.
+      return { method: 'PUT' as const, url: this.signedUrl(data.signedUrl, 'upload/sign', key), headers: { 'Cache-Control': 'max-age=0' }, expiresAt: new Date(Date.now() + 7200_000) };
+    } catch { throw unavailable(); }
+  }
+
+  private async bytes(key: string): Promise<Buffer | null> {
+    this.key(key);
+    await this.assertReady();
+    try {
+      const info = await this.bucket.info(key);
+      if (info.error) {
+        if ('statusCode' in info.error && String(info.error.statusCode) === '404') return null;
+        throw unavailable();
+      }
+      if (!info.data || typeof info.data.size !== 'number' || !Number.isSafeInteger(info.data.size) || info.data.size < 1 || info.data.size > MAX_BYTES) throw new ValidationError('INVALID_PHOTO_DATA', 'Photo must be between 1 byte and 25 MB.');
+      const { data, error } = await this.bucket.download(key);
+      if (error || !data) throw unavailable();
+      if (data.size !== info.data.size || data.size > MAX_BYTES) throw unavailable();
+      return Buffer.from(await data.arrayBuffer());
+    } catch (error) { if (error instanceof ValidationError) throw error; throw unavailable(); }
+  }
+
+  async verifyObject(key: string) {
+    const bytes = await this.bytes(key);
+    if (!bytes) return null;
+    try {
+      const metadata = await sharp(bytes, { limitInputPixels: 60_000_000 }).metadata();
+      const mimeType = metadata.format === 'heif' && metadata.compression === 'av1'
+        ? 'image/avif' : metadata.format && FORMATS[metadata.format];
+      if (!mimeType || !metadata.width || !metadata.height) return null;
+      return { storageKey: key, mimeType, fileSize: bytes.length, width: metadata.width, height: metadata.height };
+    } catch { return null; }
+  }
+
+  private async sign(key: string, seconds: number, download?: string | boolean) {
+    this.key(key);
+    if (!Number.isInteger(seconds) || seconds < 1 || seconds > 600) throw unavailable();
+    await this.assertReady();
+    try {
+      const { data, error } = await this.bucket.createSignedUrl(key, seconds, download ? { download } : undefined);
+      if (error || !data) throw unavailable();
+      return { url: this.signedUrl(data.signedUrl, 'sign', key), expiresAt: new Date(Date.now() + seconds * 1000) };
+    } catch { throw unavailable(); }
+  }
+  createViewCapability(key: string, seconds: number) { return this.sign(key, seconds); }
+  createDownloadCapability(key: string, seconds: number, filename?: string) { return this.sign(key, seconds, filename ? filename.replace(/[\x00-\x1f\x7f/\\"]/g, '_').slice(0, 255) : true); }
+
+  async deleteObject(key: string) {
+    this.key(key);
+    await this.assertReady();
+    try { const { error } = await this.bucket.remove([key]); if (error) throw unavailable(); }
+    catch { throw unavailable(); }
+  }
+
+  private async derivative(source: string, destination: string, size: number, quality: number) {
+    this.key(destination);
+    if (!/^studios\/assets\/[a-zA-Z0-9_-]+\/(preview|thumbnail)-[a-zA-Z0-9_-]+$/.test(destination)) throw unavailable();
+    const bytes = await this.bytes(source);
+    if (!bytes) throw unavailable();
+    try {
+      const { data, info } = await sharp(bytes, { limitInputPixels: 60_000_000 }).rotate().resize(size, size, { fit: 'inside', withoutEnlargement: true }).webp({ quality }).toBuffer({ resolveWithObject: true });
+      const result = await this.bucket.upload(destination, data, { contentType: 'image/webp', upsert: true, cacheControl: '0' });
+      if (result.error) throw unavailable();
+      return { mimeType: 'image/webp', fileSize: data.length, width: info.width, height: info.height };
+    } catch { throw unavailable(); }
+  }
+  createPreview(source: string, destination: string) { return this.derivative(source, destination, 2048, 84); }
+  createThumbnail(source: string, destination: string) { return this.derivative(source, destination, 480, 78); }
+}
+
+export function configuredSupabaseStorage(config: { SUPABASE_URL?: string; SUPABASE_SERVICE_ROLE_KEY?: string; SUPABASE_STORAGE_BUCKET?: string }) {
+  if (!config.SUPABASE_URL || !config.SUPABASE_SERVICE_ROLE_KEY || !config.SUPABASE_STORAGE_BUCKET) return null;
+  const origin = new URL(config.SUPABASE_URL).origin;
+  return new SupabasePhotoStorage(new StorageClient(`${origin}/storage/v1`, { Authorization: `Bearer ${config.SUPABASE_SERVICE_ROLE_KEY}`, apikey: config.SUPABASE_SERVICE_ROLE_KEY }, (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(15_000) })), config.SUPABASE_STORAGE_BUCKET, config.SUPABASE_URL);
+}

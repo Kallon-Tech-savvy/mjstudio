@@ -11,7 +11,7 @@ export interface PhotoStorage {
   createUploadCapability(storageKey: string, expiresInSeconds: number, contentType: string): Promise<{ url: string; expiresAt: Date; method?: 'PUT' | 'POST'; headers?: Record<string, string> }>;
   verifyObject(storageKey: string): Promise<VerifiedStoredObject | null>;
   createViewCapability(storageKey: string, expiresInSeconds: number): Promise<{ url: string; expiresAt: Date }>;
-  createDownloadCapability(storageKey: string, expiresInSeconds: number): Promise<{ url: string; expiresAt: Date }>;
+  createDownloadCapability(storageKey: string, expiresInSeconds: number, filename?: string): Promise<{ url: string; expiresAt: Date }>;
 }
 export class PhotoService {
   constructor(
@@ -42,9 +42,9 @@ export class PhotoService {
         [photoId, galleryId, filename],
       );
       await transaction.query(
-        `INSERT INTO photo_assets (id, photo_id, type, state, storage_key, mime_type, file_size, upload_status, processing_status)
-         VALUES ($1, $2, 'original', 'current', $3, $4, $5, 'pending', 'not_required')`,
-        [assetId, photoId, storageKey, input.mimeType.trim(), input.fileSize ?? null]);
+        `INSERT INTO photo_assets (id, photo_id, type, state, storage_key, mime_type, file_size, upload_status, processing_status, upload_capability_expires_at)
+         VALUES ($1, $2, 'original', 'current', $3, $4, $5, 'pending', 'not_required', $6)`,
+        [assetId, photoId, storageKey, input.mimeType.trim(), input.fileSize ?? null, capability.expiresAt]);
       return photo.rows[0];
     });
     return {
@@ -103,12 +103,20 @@ export class PhotoService {
     const result = await inTransaction(this.database, async (transaction) => {
       const photo = await transaction.query('SELECT id FROM photos WHERE id = $1 AND gallery_id = $2 AND deleted_at IS NULL FOR UPDATE', [photoId, galleryId]);
       if (!photo.rows[0]) throw new NotFoundError('PHOTO_NOT_FOUND', 'Photo not found.');
-        const assets = await transaction.query<{ storage_key: string }>('SELECT storage_key FROM photo_assets WHERE photo_id = $1', [photoId]);
+      const assets = await transaction.query<{ storage_key: string; upload_capability_expires_at: Date | null }>('SELECT storage_key, upload_capability_expires_at FROM photo_assets WHERE photo_id = $1', [photoId]);
       await transaction.query('UPDATE photos SET deleted_at = NOW(), updated_at = NOW() WHERE id = $1', [photoId]);
-      const job = await this.jobs.enqueueInTransaction(transaction, {
+      await this.jobs.enqueueInTransaction(transaction, {
         type: 'CLEANUP_PHOTO_ASSETS',
         payload: { photoId },
       });
+      const expiry = Math.max(0, ...assets.rows.map(asset => asset.upload_capability_expires_at ? new Date(asset.upload_capability_expires_at).getTime() : 0));
+      if (expiry > Date.now()) {
+        await this.jobs.enqueueInTransaction(transaction, {
+          type: 'CLEANUP_PHOTO_ASSETS', payload: { photoId }, dedupeKey: `${photoId}:upload-expired`,
+          // Allow in-flight uploads to finish before the final orphan sweep.
+          availableAt: new Date(expiry + 5 * 60_000),
+        });
+      }
       return assets.rows.map((asset) => asset.storage_key);
     });
     return { id: photoId, deleted: true, cleanupScheduled: result.length };

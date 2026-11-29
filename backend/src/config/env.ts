@@ -17,6 +17,10 @@ const envSchema = z.object({
   DATABASE_URL: z.preprocess(normalizeUrl, z.string().url().optional()),
   APP_BASE_URL: z.preprocess(normalizeUrl, z.string().url().optional()),
   FRONTEND_ORIGINS: z.string().default(''),
+  SUPABASE_URL: z.string().url().optional(),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
+  SUPABASE_STORAGE_BUCKET: z.string().min(1).optional(),
+  CRON_SECRET: z.string().min(32).optional(),
   SESSION_SECRET: z.string().min(32).optional(),
 });
 
