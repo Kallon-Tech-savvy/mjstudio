@@ -17,7 +17,6 @@ import {
   type ClientSelection,
   createGalleryFeedback,
   createPhotoFeedback,
-  downloadDeliveryPhoto,
   getClientDelivery,
   getClientGallery,
   getClientPhoto,
@@ -28,22 +27,8 @@ import {
   verifyClientAccess,
 } from "@/lib/api";
 import { loadClientPhotosForIds } from "@/lib/load-client-photos";
+import { useDeliveryDownloads } from "@/lib/use-delivery-downloads";
 import { useRetryableLoad } from "@/lib/use-retryable-load";
-
-function startPhotoDownload(url: string, filename: string) {
-  const downloadUrl = new URL(url, window.location.origin);
-  if (downloadUrl.protocol !== "http:" && downloadUrl.protocol !== "https:") {
-    throw new Error("The download link is invalid. Please try again.");
-  }
-
-  const link = document.createElement("a");
-  link.href = downloadUrl.href;
-  link.download = filename;
-  link.rel = "noopener";
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-}
 
 function ClientAccessPage() {
   const navigate = useNavigate();
@@ -928,16 +913,21 @@ function ClientSelectionCompletionPage() {
 
 function ClientDeliveryPage() {
   const { galleryId } = useParams();
+  return <ClientDeliveryWorkspace key={galleryId} />;
+}
+
+function ClientDeliveryWorkspace() {
+  const { galleryId } = useParams();
   const [delivery, setDelivery] = useState<ClientDeliveryResponse | null>(null);
   const [photos, setPhotos] = useState<ClientPhoto[]>([]);
   const [galleryName, setGalleryName] = useState("Gallery");
   const [canDownload, setCanDownload] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [downloadingPhotoId, setDownloadingPhotoId] = useState<string | null>(
-    null,
+  const downloads = useDeliveryDownloads(
+    galleryId,
+    delivery?.items ?? [],
+    canDownload && Boolean(delivery?.isReleased),
   );
-  const [isDownloadingAll, setIsDownloadingAll] = useState(false);
-  const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
 
   const retryLoad = useRetryableLoad(
@@ -975,64 +965,6 @@ function ClientDeliveryPage() {
       [galleryId],
     ),
   );
-
-  const handleDownloadSingle = async (photoId: string) => {
-    if (!galleryId || downloadingPhotoId || isDownloadingAll) return;
-    setDownloadingPhotoId(photoId);
-    setError("");
-    try {
-      const res = await downloadDeliveryPhoto(galleryId, photoId);
-      if (!res.download_url)
-        throw new Error(
-          "The download link could not be created. Please try again.",
-        );
-      const item = delivery?.items.find(
-        (deliveryItem) => deliveryItem.photoId === photoId,
-      );
-      startPhotoDownload(res.download_url, item?.filename || "photograph");
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Download failed. Please try again.",
-      );
-    } finally {
-      setDownloadingPhotoId(null);
-    }
-  };
-
-  const handleDownloadAllDirect = async () => {
-    if (
-      !delivery ||
-      !delivery.items.length ||
-      !galleryId ||
-      downloadingPhotoId ||
-      isDownloadingAll
-    )
-      return;
-    setIsDownloadingAll(true);
-    setError("");
-    let failedDownloads = 0;
-    try {
-      for (const item of delivery.items) {
-        try {
-          const res = await downloadDeliveryPhoto(galleryId, item.photoId);
-          if (!res.download_url)
-            throw new Error("Download link was not returned.");
-          startPhotoDownload(res.download_url, item.filename || "photograph");
-        } catch {
-          failedDownloads += 1;
-        }
-      }
-      if (failedDownloads > 0) {
-        setError(
-          `${failedDownloads} of ${delivery.items.length} photographs could not be prepared. You can retry failed downloads individually.`,
-        );
-      }
-    } finally {
-      setIsDownloadingAll(false);
-    }
-  };
 
   if (!galleryId) return <Navigate to="/client/access" replace />;
 
@@ -1128,16 +1060,47 @@ function ClientDeliveryPage() {
               <button
                 type="button"
                 className="primary-button"
-                onClick={() => void handleDownloadAllDirect()}
-                disabled={isDownloadingAll || Boolean(downloadingPhotoId)}
+                onClick={() => void downloads.downloadAll()}
+                disabled={downloads.busy || downloads.secondsUntilRetry > 0}
               >
-                {isDownloadingAll ? "Preparing downloads…" : "Download all"}
+                {downloads.busy
+                  ? "Preparing downloads…"
+                  : downloads.completedCount === delivery.items.length
+                    ? "Download all again"
+                    : downloads.hasAttempted
+                      ? "Resume remaining downloads"
+                      : "Download all"}
               </button>
             ) : null}
           </div>
         </div>
 
-        {error ? <div className="error-box">{error}</div> : null}
+        {downloads.busy ? (
+          <button
+            className="secondary-button"
+            type="button"
+            onClick={downloads.pause}
+          >
+            Pause downloads
+          </button>
+        ) : null}
+        {downloads.error ? (
+          <div className="error-box" role="alert">
+            {downloads.error}
+          </div>
+        ) : null}
+        {downloads.hasAttempted ? (
+          <output aria-label="Download progress" aria-live="polite">
+            {downloads.completedCount} of {delivery.items.length} files handed
+            to your browser. {delivery.items.length - downloads.completedCount}{" "}
+            remain.
+          </output>
+        ) : null}
+        {downloads.secondsUntilRetry > 0 ? (
+          <p role="timer" aria-label="Download retry countdown" aria-live="off">
+            Retry in {downloads.secondsUntilRetry} seconds.
+          </p>
+        ) : null}
         {!canDownload ? (
           <output className="muted" aria-live="polite">
             This gallery link allows viewing only. Contact the studio if you
@@ -1147,7 +1110,9 @@ function ClientDeliveryPage() {
         {canDownload && deliveredItems.length > 1 ? (
           <p className="muted">
             Download all starts one file per photograph. Your browser may ask to
-            allow multiple downloads.
+            allow multiple downloads. Files are prepared gradually. Keep this
+            page open to preserve progress; check your browser to confirm each
+            file was saved.
           </p>
         ) : null}
 
@@ -1175,13 +1140,11 @@ function ClientDeliveryPage() {
                   <button
                     type="button"
                     className="secondary-button compact-button"
-                    disabled={
-                      isDownloadingAll || downloadingPhotoId === item.photoId
-                    }
-                    onClick={() => handleDownloadSingle(item.photoId)}
+                    disabled={downloads.busy || downloads.secondsUntilRetry > 0}
+                    onClick={() => void downloads.downloadSingle(item.photoId)}
                     aria-label={`Download photograph ${item.position + 1}`}
                   >
-                    {downloadingPhotoId === item.photoId
+                    {downloads.downloadingPhotoId === item.photoId
                       ? "Preparing…"
                       : "Download"}
                   </button>

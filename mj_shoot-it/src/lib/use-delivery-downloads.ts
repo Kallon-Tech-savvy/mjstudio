@@ -1,0 +1,156 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  ApiError,
+  type ClientDeliveryItem,
+  downloadDeliveryPhoto,
+} from "./api";
+
+// Stay below the server's 60 requests per minute, including single-file actions.
+const REQUEST_INTERVAL_MS = 1100;
+const RATE_LIMIT_PAUSE_MS = 60_000;
+
+function wait(milliseconds: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal.aborted) return resolve();
+    const finish = () => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, milliseconds);
+    signal.addEventListener("abort", finish, { once: true });
+  });
+}
+
+function handToBrowser(url: string, filename: string) {
+  const target = new URL(url, window.location.origin);
+  if (target.protocol !== "http:" && target.protocol !== "https:") {
+    throw new Error("The download link is invalid. Please try again.");
+  }
+  const link = document.createElement("a");
+  link.href = target.href;
+  link.download = filename;
+  link.rel = "noopener";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
+/** In-memory handoff progress. Only the browser can confirm files were saved. */
+export function useDeliveryDownloads(
+  galleryId: string | undefined,
+  items: ClientDeliveryItem[],
+  enabled: boolean,
+) {
+  const completed = useRef(new Set<string>());
+  const controller = useRef<AbortController | null>(null);
+  const locked = useRef(false);
+  const nextRequestAt = useRef(0);
+  const [completedCount, setCompletedCount] = useState(0);
+  const [hasAttempted, setHasAttempted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [downloadingPhotoId, setDownloadingPhotoId] = useState<string | null>(
+    null,
+  );
+  const [error, setError] = useState("");
+  const [retryAt, setRetryAt] = useState(0);
+  const [now, setNow] = useState(Date.now());
+  const secondsUntilRetry = Math.max(0, Math.ceil((retryAt - now) / 1000));
+
+  useEffect(() => () => controller.current?.abort(), []);
+  useEffect(() => {
+    if (!retryAt) return;
+    const timer = window.setInterval(() => {
+      const time = Date.now();
+      setNow(time);
+      if (time >= retryAt) setRetryAt(0);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [retryAt]);
+
+  const run = async (singlePhotoId?: string) => {
+    if (!galleryId || !enabled || locked.current || Date.now() < retryAt)
+      return;
+    let pending = singlePhotoId
+      ? items.filter((item) => item.photoId === singlePhotoId)
+      : items.filter((item) => !completed.current.has(item.photoId));
+    if (!singlePhotoId && pending.length === 0) {
+      completed.current.clear();
+      setCompletedCount(0);
+      pending = items;
+    }
+    if (pending.length === 0) return;
+    locked.current = true;
+    const operation = new AbortController();
+    controller.current = operation;
+    const route = window.location.pathname;
+    const isCurrent = () =>
+      !operation.signal.aborted && window.location.pathname === route;
+    setBusy(true);
+    setHasAttempted(true);
+    setError("");
+    setDownloadingPhotoId(singlePhotoId ?? null);
+    try {
+      for (const item of pending) {
+        await wait(
+          Math.max(0, nextRequestAt.current - Date.now()),
+          operation.signal,
+        );
+        if (!isCurrent()) return;
+        nextRequestAt.current = Date.now() + REQUEST_INTERVAL_MS;
+        const response = await downloadDeliveryPhoto(
+          galleryId,
+          item.photoId,
+          operation.signal,
+        );
+        if (!isCurrent()) return;
+        if (!response.download_url)
+          throw new Error("A download link was not returned.");
+        handToBrowser(response.download_url, item.filename || "photograph");
+        completed.current.add(item.photoId);
+        setCompletedCount(completed.current.size);
+      }
+    } catch (caught) {
+      if (!isCurrent()) return;
+      if (caught instanceof ApiError && caught.status === 429) {
+        const time = Date.now();
+        nextRequestAt.current = time + RATE_LIMIT_PAUSE_MS;
+        setRetryAt(nextRequestAt.current);
+        setNow(time);
+        setError(
+          "Downloads are temporarily limited. Wait for the timer, then resume the remaining files.",
+        );
+      } else {
+        setError(
+          "Downloads paused. Your progress is kept on this page. Check your connection and resume, or retry a photograph individually.",
+        );
+      }
+    } finally {
+      if (controller.current === operation) locked.current = false;
+      if (isCurrent()) {
+        setBusy(false);
+        setDownloadingPhotoId(null);
+      }
+    }
+  };
+
+  return {
+    busy,
+    downloadingPhotoId,
+    error,
+    hasAttempted,
+    completedCount,
+    secondsUntilRetry,
+    pause: () => {
+      controller.current?.abort();
+      locked.current = false;
+      setBusy(false);
+      setDownloadingPhotoId(null);
+      setError(
+        "Downloads paused. Resume the remaining files when you are ready. Keep this page open to preserve progress.",
+      );
+    },
+    downloadAll: () => run(),
+    downloadSingle: (photoId: string) => run(photoId),
+  };
+}
