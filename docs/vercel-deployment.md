@@ -205,3 +205,20 @@ make this deployment ready. Complete a real upload → processing → publish �
 client view → permitted individual download before promoting production. Mocked
 SDK contract tests and local PostgreSQL tests do not prove a live Supabase
 project's credentials, policies, CORS or scheduler are configured.
+
+
+## Missing Vite or TypeScript during deployment
+
+`NODE_ENV=production` makes plain `npm ci` omit development dependencies. Vite,
+TypeScript and esbuild are required to build the application, so the root
+`install:all` command explicitly uses `--include=dev` for both packages. The final
+isolated API function still installs only production dependencies with
+`--omit=dev`; build tools are not required at runtime. CI exercises installation
+with `NODE_ENV=production` to keep this distinction covered.
+
+Logs saying “Running 2 builds across 2 install scopes” identify the retired
+Services configuration. Commit `6531085` used that setup. Redeploying that old
+deployment reuses its old source/configuration; choose the latest reviewed
+`main` commit to build the current root Build Output API configuration instead.
+Do not point Vercel at either subdirectory or move build tools into runtime
+dependencies to compensate for an outdated deployment.

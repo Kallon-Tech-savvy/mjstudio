@@ -148,9 +148,13 @@ jobs:
           cache-dependency-path: |
             backend/package-lock.json
             mj_shoot-it/package-lock.json
-      - name: Install application dependencies
+      - name: Install application dependencies with production environment
+        env:
+          NODE_ENV: production
         run: npm run install:all
       - name: Build isolated Vercel output
+        env:
+          NODE_ENV: production
         run: npm run build:vercel
       - name: Verify packaged API and migration assets
         run: npm run verify:vercel
