@@ -32,9 +32,9 @@ export class SupabasePhotoStorage implements PhotoStorage, AssetStorage, ImagePr
     return key;
   }
 
-  private signedUrl(value: string, purpose: 'upload/sign' | 'sign') {
+  private signedUrl(value: string, purpose: 'upload/sign' | 'sign', key: string) {
     const url = new URL(value);
-    if (url.origin !== new URL(this.origin).origin || !url.pathname.startsWith(`/storage/v1/object/${purpose}/${this.bucketName}/`) || !url.searchParams.get('token')) throw unavailable();
+    if (url.origin !== new URL(this.origin).origin || url.pathname !== `/storage/v1/object/${purpose}/${this.bucketName}/${key}` || !url.searchParams.get('token')) throw unavailable();
     return url.toString();
   }
 
@@ -46,7 +46,7 @@ export class SupabasePhotoStorage implements PhotoStorage, AssetStorage, ImagePr
       const { data, error } = await this.bucket.createSignedUploadUrl(key, { upsert: false });
       if (error || !data) throw unavailable();
       // Supabase fixes this capability lifetime at two hours, not the preferred TTL.
-      return { method: 'PUT' as const, url: this.signedUrl(data.signedUrl, 'upload/sign'), headers: { 'Cache-Control': 'max-age=0' }, expiresAt: new Date(Date.now() + 7200_000) };
+      return { method: 'PUT' as const, url: this.signedUrl(data.signedUrl, 'upload/sign', key), headers: { 'Cache-Control': 'max-age=0' }, expiresAt: new Date(Date.now() + 7200_000) };
     } catch { throw unavailable(); }
   }
 
@@ -86,7 +86,7 @@ export class SupabasePhotoStorage implements PhotoStorage, AssetStorage, ImagePr
     try {
       const { data, error } = await this.bucket.createSignedUrl(key, seconds, download ? { download } : undefined);
       if (error || !data) throw unavailable();
-      return { url: this.signedUrl(data.signedUrl, 'sign'), expiresAt: new Date(Date.now() + seconds * 1000) };
+      return { url: this.signedUrl(data.signedUrl, 'sign', key), expiresAt: new Date(Date.now() + seconds * 1000) };
     } catch { throw unavailable(); }
   }
   createViewCapability(key: string, seconds: number) { return this.sign(key, seconds); }

@@ -6,7 +6,7 @@ import { SupabasePhotoStorage, configuredSupabaseStorage } from '../src/infrastr
 const origin = 'https://storage.example.test';
 const key = 'studios/studio/galleries/gallery/photos/photo/original';
 const bucket = { public: false, file_size_limit: 25 * 1024 * 1024, allowed_mime_types: ['image/jpeg', 'image/png', 'image/webp'] };
-function fixture(options: { policy?: object; infoStatus?: number; bytes?: Buffer; signedOrigin?: string; providerFailure?: boolean } = {}) {
+function fixture(options: { policy?: object; infoStatus?: number; bytes?: Buffer; signedOrigin?: string; signedKey?: string; providerFailure?: boolean } = {}) {
   const calls: { url: URL; init?: RequestInit }[] = [];
   const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input)); calls.push({ url, init });
@@ -15,7 +15,7 @@ function fixture(options: { policy?: object; infoStatus?: number; bytes?: Buffer
     if (url.pathname === '/storage/v1/bucket/photos') return json(options.policy ?? bucket);
     if (url.pathname.includes('/object/upload/sign/')) return json({ url: `/object/upload/sign/photos/${key}?token=upload-fixture` });
     if (url.pathname.includes('/object/info/')) return options.infoStatus ? json({ message: 'Object not found', statusCode: String(options.infoStatus), error: 'not_found' }, options.infoStatus) : json({ size: options.bytes?.length ?? 100 });
-    if (url.pathname.includes('/object/sign/')) return json({ signedURL: `${options.signedOrigin ?? ''}/object/sign/photos/${key}?token=view-fixture` });
+    if (url.pathname.includes('/object/sign/')) return json({ signedURL: `${options.signedOrigin ?? ''}/object/sign/photos/${options.signedKey ?? key}?token=view-fixture` });
     if (url.pathname.startsWith('/storage/v1/object/photos/') && init?.method === 'GET') return new Response(options.bytes ?? Buffer.alloc(100));
     if (init?.method === 'DELETE') return json([]);
     if (init?.method === 'POST') return json({ Key: 'photos/derivative', Id: 'fixture' });
@@ -81,6 +81,10 @@ describe('Private Supabase photo storage contract', () => {
     expect(JSON.parse(String(sign.init?.body))).toEqual({ expiresIn: 120 });
     await expect(f.storage.createViewCapability(key, 601)).rejects.toThrow();
     await expect(f.storage.createViewCapability('../private', 120)).rejects.toThrow();
+  });
+
+  it('rejects a provider response for a different photo', async () => {
+    await expect(fixture({ signedKey: 'studios/another-photo/original' }).storage.createViewCapability(key, 120)).rejects.toThrow('Private photo storage is unavailable');
   });
 
   it('fails closed on incomplete configuration and rejects non-HTTPS endpoints', () => {
