@@ -1,3 +1,6 @@
+import { StorageClient } from '@supabase/storage-js';
+import { SupabasePhotoStorage } from '../../src/infrastructure/supabase-photo-storage.js';
+import { photoJobRuntime } from '../../src/infrastructure/photo-job-runtime.js';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -427,4 +430,74 @@ describe('real image, storage and PostgreSQL pipeline', () => {
     expect((await f.photos.uploadComplete(f.actor, f.galleryId, f.photoId)).status).toBe('failed');
   });
 
+});
+
+describe('Private upload expiry cleanup', () => {
+  it('persists the real upload expiry and sweeps objects recreated after deletion', async () => {
+    const f = await fixture();
+    const asset = await pool.query('SELECT upload_capability_expires_at FROM photo_assets WHERE id = $1', [f.assetId]);
+    expect(new Date(asset.rows[0].upload_capability_expires_at).getTime()).toBeGreaterThan(Date.now());
+    await f.photos.delete(f.actor, f.galleryId, f.photoId);
+    const scheduled = await pool.query("SELECT available_at FROM application_jobs WHERE job_type = 'CLEANUP_PHOTO_ASSETS' AND dedupe_key = $1", [`${f.photoId}:upload-expired`]);
+    expect(scheduled.rows).toHaveLength(1);
+    expect(new Date(scheduled.rows[0].available_at).getTime()).toBeGreaterThan(new Date(asset.rows[0].upload_capability_expires_at).getTime());
+    const cleanupWorker = new JobWorker(f.jobs, new CleanupPhotoAssetsHandler(f.storage));
+    expect(await cleanupWorker.runOne()).toBe(true);
+    expect(await f.storage.verifyObject(f.sourceKey)).toBeNull();
+    // Reproduce a still-valid upload finishing after the first cleanup.
+    const capability = await f.storage.createUploadCapability(f.sourceKey, 600, 'image/png');
+    const late = await request(f.app).put(new URL(capability.url).pathname)
+      .set('Origin', 'http://localhost:3000').set('Content-Type', 'image/png')
+      .set('X-Upload-Capability', capability.headers['X-Upload-Capability']).send(f.image);
+    expect(late.status).toBe(201);
+    expect(await cleanupWorker.runOne()).toBe(false);
+    await pool.query("UPDATE application_jobs SET available_at = NOW() WHERE dedupe_key = $1", [`${f.photoId}:upload-expired`]);
+    expect(await cleanupWorker.runOne()).toBe(true);
+    expect(await f.storage.verifyObject(f.sourceKey)).toBeNull();
+    expect((await pool.query('SELECT deleted_at FROM photos WHERE id = $1', [f.photoId])).rows[0].deleted_at).not.toBeNull();
+  });
+});
+
+
+describe('Supabase processing with the real PostgreSQL queue', () => {
+  it('processes private uploaded bytes and reports a stale worker honestly', async () => {
+    const f = await fixture();
+    const objects = new Map<string, Buffer>([[f.sourceKey, f.image]]);
+    let policyAvailable = true;
+    const fetcher: typeof fetch = async (input, init) => {
+      const url = new URL(String(input));
+      const json = (data: unknown) => new Response(JSON.stringify(data), { headers: { 'content-type': 'application/json' } });
+      if (url.pathname.endsWith('/bucket/photos')) return json({ public: !policyAvailable, file_size_limit: 26214400, allowed_mime_types: ['image/png', 'image/webp'] });
+      const infoPrefix = '/storage/v1/object/info/photos/';
+      if (url.pathname.startsWith(infoPrefix)) return json({ size: objects.get(url.pathname.slice(infoPrefix.length))?.length });
+      const prefix = '/storage/v1/object/photos/';
+      if (url.pathname.startsWith(prefix)) {
+        const key = url.pathname.slice(prefix.length);
+        if (init?.method === 'GET') return new Response(objects.get(key)!);
+        if (init?.method === 'POST') { objects.set(key, Buffer.from(init.body as Uint8Array)); return json({ Key: key, Id: randomUUID() }); }
+      }
+      throw new Error('Unexpected fixture storage operation');
+    };
+    const storage = new SupabasePhotoStorage(new StorageClient('https://storage.example.test/storage/v1', {}, fetcher), 'photos', 'https://storage.example.test');
+    const photos = new PhotoService(pool, storage, f.jobs);
+    await photos.uploadComplete(f.actor, f.galleryId, f.photoId);
+    const runtime = photoJobRuntime(pool, f.jobs, storage);
+    await pool.query("DELETE FROM photo_worker_heartbeats WHERE runtime = 'supabase'");
+    expect(await runtime.ready()).toBe(false);
+    expect((await runtime.run()).attempted).toBe(1);
+    expect(await runtime.ready()).toBe(true);
+    expect(await photoState(f.photoId)).toBe('active');
+    const derivatives = await pool.query("SELECT storage_key, mime_type, processing_status FROM photo_assets WHERE photo_id = $1 AND type <> 'original'", [f.photoId]);
+    expect(derivatives.rows).toHaveLength(2);
+    for (const asset of derivatives.rows) {
+      expect(asset).toMatchObject({ mime_type: 'image/webp', processing_status: 'ready' });
+      expect((await sharp(objects.get(asset.storage_key)!).metadata()).format).toBe('webp');
+    }
+    await pool.query("UPDATE photo_worker_heartbeats SET last_seen_at = NOW() - INTERVAL '4 minutes'");
+    expect(await runtime.ready()).toBe(false);
+    policyAvailable = false;
+    await expect(runtime.run()).rejects.toThrow('Private photo storage is unavailable');
+    expect(await runtime.ready()).toBe(false);
+    await pool.query("DELETE FROM photo_worker_heartbeats WHERE runtime = 'supabase'");
+  });
 });

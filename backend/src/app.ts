@@ -1,5 +1,5 @@
 import cors from 'cors';
-import express, { type Express } from 'express';
+import express, { type Express, type RequestHandler } from 'express';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { env } from './config/env.js';
@@ -24,7 +24,7 @@ import type { LocalDevelopmentPhotoStorage } from './infrastructure/local-photo-
 
 export function createApp(
   services: ApplicationServices = unavailableServices(),
-  options: { allowedOrigins?: string[]; localPhotoStorage?: LocalDevelopmentPhotoStorage } = {},
+  options: { allowedOrigins?: string[]; localPhotoStorage?: LocalDevelopmentPhotoStorage; photoJobEndpoint?: RequestHandler } = {},
 ): Express {
   const app = express();
   const allowedOrigins = options.allowedOrigins ?? env.FRONTEND_ORIGINS.split(',').map((origin) => origin.trim()).filter(Boolean);
@@ -54,6 +54,7 @@ export function createApp(
         fontSrc: ["'self'", "data:"],
         connectSrc: [
           "'self'",
+          ...(env.SUPABASE_URL ? [new URL(env.SUPABASE_URL).origin] : []),
           "http://localhost:3000",
           new URL(env.APP_BASE_URL ?? `http://localhost:${env.PORT}`).origin,
         ],
@@ -94,6 +95,7 @@ export function createApp(
     res.json({ data: { name: 'MJ Creative Art API', status: 'ready' } });
   });
 
+  if (options.photoJobEndpoint) app.get('/api/internal/photo-jobs', options.photoJobEndpoint);
   app.use('/api', healthRouter);
   app.use('/api/auth', authRouter(services));
   app.use('/api/studio', studioRouter(services));

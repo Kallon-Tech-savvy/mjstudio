@@ -199,8 +199,8 @@ export class DownloadService {
   async create(client: ClientContext, photoId: string) {
     canReadClientGallery(client, client.galleryId);
     canDownloadFromGallery(client, client.galleryId);
-    const result = await this.database.query<{ storage_key: string; photo_id: string; downloads_enabled: boolean }>(
-      `SELECT pa.storage_key, p.id AS photo_id, g.downloads_enabled FROM photos p JOIN photo_assets pa ON pa.photo_id = p.id
+    const result = await this.database.query<{ storage_key: string; photo_id: string; filename: string; downloads_enabled: boolean }>(
+      `SELECT pa.storage_key, p.id AS photo_id, p.filename, g.downloads_enabled FROM photos p JOIN photo_assets pa ON pa.photo_id = p.id
         JOIN galleries g ON g.id = p.gallery_id
         JOIN client_sessions cs ON cs.id = $3 JOIN gallery_access ga ON ga.id = cs.gallery_access_id
        WHERE p.id = $1 AND p.gallery_id = $2 AND p.deleted_at IS NULL AND p.status = 'active'
@@ -216,7 +216,7 @@ export class DownloadService {
     const photo = result.rows[0];
     if (!photo) throw new NotFoundError('DOWNLOAD_NOT_READY', 'Photo is not available for download.');
     if (photo.downloads_enabled === false) throw new ForbiddenError('Your photographer has paused downloads. Your saved choices are unchanged.', 'DOWNLOADS_DISABLED');
-    const capability = await this.storage.createDownloadCapability(photo.storage_key, 120);
+    const capability = await this.storage.createDownloadCapability(photo.storage_key, 120, photo.filename);
     await this.database.query('INSERT INTO photo_downloads (id, gallery_access_id, client_session_id, photo_id) VALUES ($1, $2, $3, $4)', [this.createId(), client.galleryAccessId, client.clientSessionId, photoId]);
     return capability;
   }

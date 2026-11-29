@@ -1,3 +1,5 @@
+import { configuredSupabaseStorage } from './infrastructure/supabase-photo-storage.js';
+import { photoJobRuntime, photoJobEndpoint } from './infrastructure/photo-job-runtime.js';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
@@ -31,7 +33,9 @@ try {
 }
 
 const providers = unavailableProviders(db);
-const localPhotoStorage = env.NODE_ENV === 'development'
+const supabaseStorage = configuredSupabaseStorage(env);
+if (supabaseStorage) providers.photoStorage = supabaseStorage;
+const localPhotoStorage = env.NODE_ENV === 'development' && !supabaseStorage
   ? new LocalDevelopmentPhotoStorage(
     resolve(dirname(fileURLToPath(import.meta.url)), '..', '.local-photo-storage'),
     (env.APP_BASE_URL ?? `http://localhost:${env.PORT}`).replace(/\/+$/, ''),
@@ -44,7 +48,9 @@ if (env.NODE_ENV === 'development') {
 }
 
 const services = createApplicationServices(providers);
+const runtime = supabaseStorage ? photoJobRuntime(db, services.jobs, supabaseStorage) : null;
 const app = createApp(services, {
+  photoJobEndpoint: runtime ? photoJobEndpoint(env.CRON_SECRET, () => runtime.run()) : undefined,
   localPhotoStorage: localPhotoStorage ?? undefined,
 });
 

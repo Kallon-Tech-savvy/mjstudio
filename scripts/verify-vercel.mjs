@@ -24,6 +24,14 @@ try {
   assert.equal(response.status, 503);
   assert.equal(response.headers.get('cache-control'), 'no-store');
   assert.equal((await response.json()).error.code, 'DEPLOYMENT_NOT_READY');
+  const readiness = await fetch(`http://127.0.0.1:${address.port}/api/readiness`);
+  assert.equal(readiness.status, 503);
+  const report = (await readiness.json()).data;
+  assert.equal(report.status, 'not_ready');
+  assert.equal(report.api, 'unavailable');
+  assert.equal(report.checks.database, 'unconfigured');
+  assert.equal(report.checks.photoStorage, 'unconfigured');
+  assert.equal(report.checks.imageProcessing, 'unconfigured');
   console.log('Packaged API loads with production dependencies and returns safe setup JSON; migration assets match source.');
 } finally {
   server.closeAllConnections();
