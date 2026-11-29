@@ -675,11 +675,13 @@ export async function getClientDelivery(
 export async function downloadDeliveryPhoto(
   galleryId: string,
   photoId: string,
+  signal?: AbortSignal,
 ): Promise<{ download_url: string; expires_at?: string }> {
   return apiRequest<{ download_url: string; expires_at?: string }>(
     `/client/galleries/${galleryId}/photos/${photoId}/download`,
     {
       method: "POST",
+      signal,
     },
   );
 }
