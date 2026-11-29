@@ -222,3 +222,7 @@ deployment reuses its old source/configuration; choose the latest reviewed
 `main` commit to build the current root Build Output API configuration instead.
 Do not point Vercel at either subdirectory or move build tools into runtime
 dependencies to compensate for an outdated deployment.
+
+## Optional account creation and recovery
+
+See [Account access](account-access.md) for Resend configuration and migration 014. Existing sign-in does not need Resend; verification/recovery requests fail clearly until email delivery is configured. Apply the database migration before deploying this release. Resend remains unconfigured until the operator connects it.

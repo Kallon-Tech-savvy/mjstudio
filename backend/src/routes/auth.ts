@@ -1,3 +1,5 @@
+import { accountEmailSchema, accountTokenSchema, newPasswordSchema, signupDetailsSchema } from '../services/account-service.js';
+import { parseInput } from '../http/validation.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { ValidationError } from '../errors.js';
@@ -25,6 +27,39 @@ export function validateLoginPayload(input: unknown) {
 
 export function authRouter(services: ApplicationServices) {
   const router = Router();
+  router.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+  for (const [path, purpose] of [['/account/request','signup'],['/password/request','password_reset']] as const) {
+    router.post(path, async (req, res, next) => {
+      try {
+        const { email } = parseInput(z.object({ email: accountEmailSchema }).strict(), req.body, 'INVALID_ACCOUNT_DETAILS');
+        await services.rateLimits.assertAllowed(`account-request:${req.ip}`, 'account-request');
+        res.status(202).json(successEnvelope(await services.accounts.request(email, purpose)));
+      } catch (error) { next(error); }
+    });
+  }
+  router.post('/account/inspect', async (req, res, next) => {
+    try {
+      const { token, purpose } = parseInput(z.object({ token: accountTokenSchema, purpose: z.enum(['signup','password_reset']) }).strict(), req.body, 'ACCOUNT_LINK_INVALID');
+      await services.rateLimits.assertAllowed(`account-action:${req.ip}`, 'account-action');
+      res.json(successEnvelope(await services.accounts.inspect(token, purpose)));
+    } catch (error) { next(error); }
+  });
+  router.post('/account/complete', async (req, res, next) => {
+    try {
+      const input = parseInput(signupDetailsSchema, req.body, 'INVALID_ACCOUNT_DETAILS');
+      await services.rateLimits.assertAllowed(`account-action:${req.ip}`, 'account-action');
+      res.status(201).json(successEnvelope(await services.accounts.create(input)));
+    } catch (error) { next(error); }
+  });
+  router.post('/password/reset', async (req, res, next) => {
+    try {
+      const { token, password } = parseInput(z.object({ token: accountTokenSchema, password: newPasswordSchema }).strict(), req.body, 'INVALID_ACCOUNT_DETAILS');
+      await services.rateLimits.assertAllowed(`account-action:${req.ip}`, 'account-action');
+      const result = await services.accounts.resetPassword(token, password);
+      res.clearCookie(PHOTOGRAPHER_COOKIE, { httpOnly: true, secure: true, sameSite: 'lax', path: '/' });
+      res.json(successEnvelope(result));
+    } catch (error) { next(error); }
+  });
 
   router.post('/login', async (req, res, next) => {
     try {

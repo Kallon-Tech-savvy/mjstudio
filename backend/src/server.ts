@@ -1,3 +1,4 @@
+import { configuredAccountEmail } from './infrastructure/account-email.js';
 import { configuredSupabaseStorage } from './infrastructure/supabase-photo-storage.js';
 import { photoJobRuntime, photoJobEndpoint } from './infrastructure/photo-job-runtime.js';
 import { dirname, resolve } from 'node:path';
@@ -33,6 +34,7 @@ try {
 }
 
 const providers = unavailableProviders(db);
+providers.accountEmail = configuredAccountEmail(env);
 const supabaseStorage = configuredSupabaseStorage(env);
 if (supabaseStorage) providers.photoStorage = supabaseStorage;
 const localPhotoStorage = env.NODE_ENV === 'development' && !supabaseStorage

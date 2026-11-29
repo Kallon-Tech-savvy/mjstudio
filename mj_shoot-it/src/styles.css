@@ -3577,3 +3577,24 @@ button:enabled:active {
   padding-block: 10px;
   font-weight: 600;
 }
+
+.auth-page-heading:focus {
+  outline: none;
+}
+.auth-error-summary:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+.auth-panel {
+  overflow-wrap: anywhere;
+}
+.field-error {
+  color: var(--danger);
+  font-size: 0.875rem;
+  margin: 0;
+}
+.auth-panel a:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 4px;
+  border-radius: 3px;
+}

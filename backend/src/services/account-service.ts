@@ -1,0 +1,143 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import { ConflictError, NotFoundError, ValidationError } from '../errors.js';
+import { logger } from '../logging/logger.js';
+import { accountEmail, hashAccountPassword, lockAccountIdentity } from './account-identity.js';
+import { inTransaction, type Database, type Transaction } from './service-common.js';
+import type { RateLimitProvider } from './container.js';
+
+export const accountEmailSchema = z.string().trim().email().max(254);
+export const newPasswordSchema = z.string().min(12, 'Use at least 12 characters.').max(128, 'Use at most 128 characters.');
+export const accountTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/, 'Open the complete link from your email.');
+export const signupDetailsSchema = z.object({
+  token: accountTokenSchema,
+  displayName: z.string().trim().min(1).max(100),
+  studioName: z.string().trim().min(1).max(200),
+  password: newPasswordSchema,
+}).strict();
+export type AccountPurpose = 'signup' | 'password_reset';
+export type AccountEmailMessage = { email: string; purpose: AccountPurpose; token: string } | { email: string; purpose: 'password_changed' };
+export interface AccountEmailDelivery {
+  assertConfigured(): void;
+  send(message: AccountEmailMessage): Promise<void>;
+}
+type ActionRow = { id: string; email: string; user_id: string | null; expires_at: Date };
+const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
+const invalidLink = () => new NotFoundError('ACCOUNT_LINK_INVALID', 'This link has expired or has already been used. Open the email again or request a new link.');
+
+export class AccountService {
+  constructor(private readonly database: Database, private readonly mail: AccountEmailDelivery, private readonly limits: RateLimitProvider) {}
+
+  async request(email: string, purpose: AccountPurpose) {
+    const parsed = accountEmailSchema.safeParse(email);
+    if (!parsed.success) throw new ValidationError('INVALID_ACCOUNT_DETAILS', 'Enter a valid email address.');
+    this.mail.assertConfigured();
+    const normalized = accountEmail(parsed.data);
+    await this.limits.assertAllowed(`account-email:${normalized}`, 'account-email');
+    const token = randomBytes(32).toString('base64url');
+    const id = randomUUID();
+    await inTransaction(this.database, async transaction => {
+      await lockAccountIdentity(transaction, normalized);
+      const existing = await transaction.query<{ id: string }>('SELECT id FROM users WHERE lower(email) = $1', [normalized]);
+      // Bind reset requests to the account that existed at issuance. A request
+      // for an unknown email must never reset a subsequently created account.
+      const userId = purpose === 'password_reset' ? existing.rows[0]?.id ?? null : null;
+      await transaction.query(
+        `INSERT INTO account_action_tokens (id, email, purpose, user_id, token_hash, expires_at)
+         VALUES ($1,$2,$3,$4,$5,clock_timestamp() + make_interval(secs => $6))`,
+        [id, normalized, purpose, userId, tokenHash(token), purpose === 'signup' ? 1800 : 900]);
+    });
+    try { await this.mail.send({ email: normalized, purpose, token }); }
+    catch (error) {
+      await this.database.query('UPDATE account_action_tokens SET consumed_at = clock_timestamp() WHERE id = $1 AND consumed_at IS NULL', [id]);
+      throw error;
+    }
+    // Same request response and delivery attempt for known and unknown emails.
+    return { accepted: true };
+  }
+
+  private async action(token: string, purpose: AccountPurpose, queryable: Pick<Database, 'query'> = this.database, lock = false): Promise<ActionRow> {
+    if (!accountTokenSchema.safeParse(token).success) throw invalidLink();
+    const result = await queryable.query<ActionRow>(
+      `SELECT id,email,user_id,expires_at FROM account_action_tokens
+        WHERE token_hash = $1 AND purpose = $2 AND consumed_at IS NULL
+          AND expires_at > clock_timestamp() ${lock ? 'FOR UPDATE' : ''}`, [tokenHash(token), purpose]);
+    if (!result.rows[0]) throw invalidLink();
+    return result.rows[0];
+  }
+
+  async inspect(token: string, purpose: AccountPurpose) {
+    const action = await this.action(token, purpose);
+    let state: 'ready' | 'existing_account' | 'no_reset_account' = 'ready';
+    if (purpose === 'signup') {
+      const account = await this.database.query(
+        `SELECT 1 FROM users u JOIN studio_members sm ON sm.user_id = u.id WHERE lower(u.email) = $1 LIMIT 1`, [action.email]);
+      if (account.rows[0]) state = 'existing_account';
+    } else {
+      const account = action.user_id ? await this.database.query('SELECT 1 FROM users WHERE id = $1 AND lower(email) = $2', [action.user_id, action.email]) : { rows: [] };
+      if (!account.rows[0]) state = 'no_reset_account';
+    }
+    // Possession of the emailed secret is required to see this email context.
+    return { email: action.email, purpose, expiresAt: action.expires_at, state };
+  }
+
+  async create(input: z.infer<typeof signupDetailsSchema>) {
+    const parsed = signupDetailsSchema.safeParse(input);
+    if (!parsed.success) throw new ValidationError('INVALID_ACCOUNT_DETAILS', 'Enter your name, studio name and a password of 12–128 characters.');
+    const data = parsed.data;
+    const preliminary = await this.action(data.token, 'signup');
+    const passwordHash = await hashAccountPassword(data.password);
+    const outcome = await inTransaction(this.database, async transaction => {
+      await lockAccountIdentity(transaction, preliminary.email);
+      const action = await this.action(data.token, 'signup', transaction, true);
+      const existing = await transaction.query<{ id: string }>('SELECT id FROM users WHERE lower(email) = $1 FOR UPDATE', [action.email]);
+      let userId = existing.rows[0]?.id;
+      if (userId) {
+        const memberships = await transaction.query('SELECT 1 FROM studio_members WHERE user_id = $1 LIMIT 1', [userId]);
+        if (memberships.rows[0]) {
+          await this.consume(transaction, action.email);
+          return 'existing' as const;
+        }
+        // Finish an orphaned account only after proving email ownership. Never
+        // claim/reassign any existing studio or keep its old password/sessions.
+        await transaction.query('UPDATE users SET password_hash=$2,display_name=$3,email_verified_at=clock_timestamp(),updated_at=NOW() WHERE id=$1', [userId, passwordHash, data.displayName]);
+        await transaction.query('UPDATE photographer_sessions SET revoked_at=NOW() WHERE user_id=$1 AND revoked_at IS NULL', [userId]);
+      } else {
+        userId = randomUUID();
+        await transaction.query('INSERT INTO users (id,email,password_hash,display_name,email_verified_at) VALUES ($1,$2,$3,$4,clock_timestamp())', [userId, action.email, passwordHash, data.displayName]);
+      }
+      const studioId = randomUUID();
+      await transaction.query('INSERT INTO studios (id,name) VALUES ($1,$2)', [studioId, data.studioName]);
+      await transaction.query("INSERT INTO studio_members (id,studio_id,user_id,role) VALUES ($1,$2,$3,'owner')", [randomUUID(), studioId, userId]);
+      await this.consume(transaction, action.email);
+      return 'created' as const;
+    });
+    if (outcome === 'existing') throw new ConflictError('ACCOUNT_EXISTS', 'This account already has a studio. Sign in or recover your password.');
+    return { created: true };
+  }
+
+  async resetPassword(token: string, password: string) {
+    if (!newPasswordSchema.safeParse(password).success) throw new ValidationError('INVALID_ACCOUNT_DETAILS', 'Use a password of 12–128 characters.');
+    const preliminary = await this.action(token, 'password_reset');
+    const passwordHash = await hashAccountPassword(password);
+    const email = await inTransaction(this.database, async transaction => {
+      await lockAccountIdentity(transaction, preliminary.email);
+      const action = await this.action(token, 'password_reset', transaction, true);
+      if (!action.user_id) throw invalidLink();
+      const user = await transaction.query('SELECT id FROM users WHERE id=$1 AND lower(email)=$2 FOR UPDATE', [action.user_id, action.email]);
+      if (!user.rows[0]) throw invalidLink();
+      await transaction.query('UPDATE users SET password_hash=$2,email_verified_at=COALESCE(email_verified_at,clock_timestamp()),updated_at=NOW() WHERE id=$1', [action.user_id, passwordHash]);
+      await transaction.query('UPDATE photographer_sessions SET revoked_at=NOW() WHERE user_id=$1 AND revoked_at IS NULL', [action.user_id]);
+      await this.consume(transaction, action.email);
+      return action.email;
+    });
+    let notificationSent = false;
+    try { await this.mail.send({ email, purpose: 'password_changed' }); notificationSent = true; }
+    catch { logger.warn({ event: 'account.password_changed_notification_failed' }, 'Password changed; confirmation email delivery failed.'); }
+    return { changed: true, notificationSent };
+  }
+
+  private async consume(transaction: Transaction, email: string) {
+    await transaction.query('UPDATE account_action_tokens SET consumed_at=clock_timestamp() WHERE email=$1 AND consumed_at IS NULL', [email]);
+  }
+}

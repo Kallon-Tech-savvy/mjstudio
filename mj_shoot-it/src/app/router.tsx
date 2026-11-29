@@ -1,5 +1,9 @@
 import type { ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import {
+  AccountCompletePage,
+  AccountRequestPage,
+} from "@/components/AccountPages";
 
 type AppRouterProps = {
   home: ReactNode;
@@ -31,6 +35,22 @@ export default function AppRouter({
       <Routes>
         <Route path="/" element={home} />
         <Route path="/photographer/login" element={photographerLogin} />
+        <Route
+          path="/photographer/create-account"
+          element={<AccountRequestPage key="signup" />}
+        />
+        <Route
+          path="/photographer/recover"
+          element={<AccountRequestPage key="recover" recovery />}
+        />
+        <Route
+          path="/photographer/setup"
+          element={<AccountCompletePage key="setup" />}
+        />
+        <Route
+          path="/photographer/reset-password"
+          element={<AccountCompletePage key="reset" recovery />}
+        />
         <Route path="/photographer/dashboard" element={photographerDashboard} />
         <Route path="/photographer/galleries" element={photographerGalleries} />
         <Route

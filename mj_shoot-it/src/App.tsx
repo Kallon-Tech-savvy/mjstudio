@@ -1,6 +1,9 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { ActionButton } from "@/components/ActionButton";
+import { AuthLayout } from "@/components/AuthLayout";
 import { JourneyIllustration } from "@/components/JourneyIllustration";
+import { PasswordField } from "@/components/PasswordField";
 import PhotographerGalleriesPage from "@/features/studio/pages/PhotographerGalleriesPage";
 import {
   type ClientRecord,
@@ -158,113 +161,125 @@ function HomePage() {
 function PhotographerLoginPage() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLock = useRef(false);
+  const active = useRef(true);
+  const loginRequest = useRef<AbortController | null>(null);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+      loginRequest.current?.abort();
+    };
+  }, []);
+  const errorSummary = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error) errorSummary.current?.focus();
+  }, [error]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submitLock.current) return;
+    submitLock.current = true;
     setError("");
     setIsSubmitting(true);
 
     try {
-      await photographerLogin({ email, password, rememberMe });
+      loginRequest.current = new AbortController();
+      await photographerLogin(
+        { email, password, rememberMe },
+        loginRequest.current.signal,
+      );
+      if (!active.current || window.location.pathname !== "/photographer/login")
+        return;
       navigate("/photographer/dashboard", { replace: true });
     } catch (caughtError) {
+      if (!active.current) return;
       setError(
         caughtError instanceof Error
           ? caughtError.message
           : "Unable to sign in.",
       );
     } finally {
-      setIsSubmitting(false);
+      submitLock.current = false;
+      if (active.current) setIsSubmitting(false);
     }
   };
 
   return (
-    <main className="page-shell auth-shell">
-      <div className="panel auth-panel">
-        <div className="panel-header">
-          <p className="eyebrow">Photographer workspace</p>
-          <h1>Welcome back.</h1>
-          <p className="muted">
-            Sign in to prepare galleries, follow client selections, and keep
-            each delivery moving.
-          </p>
-        </div>
-
-        <form className="stack" onSubmit={handleSubmit}>
-          <label className="field">
-            <span>Email</span>
-            <input
-              type="email"
-              autoComplete="username"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder="photographer@studio.com"
-              required
-            />
-          </label>
-
-          <div className="field">
-            <label htmlFor="login-password">Password</label>
-            <div className="password-control">
-              <input
-                id="login-password"
-                type={showPassword ? "text" : "password"}
-                autoComplete="current-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder="••••••••"
-                required
-              />
-              <button
-                type="button"
-                className="secondary-button password-toggle"
-                aria-controls="login-password"
-                aria-pressed={showPassword}
-                onClick={() => setShowPassword((current) => !current)}
-              >
-                {showPassword ? "Hide password" : "Show password"}
-              </button>
-            </div>
-          </div>
-          <label className="remember-login">
-            <input
-              type="checkbox"
-              checked={rememberMe}
-              onChange={(event) => setRememberMe(event.target.checked)}
-              aria-describedby="remember-login-help"
-            />
-            Keep me signed in
-          </label>
-          <p id="remember-login-help" className="field-help">
-            Up to 30 days on this device. Leave unchecked on shared devices.
-          </p>
-
-          {error ? (
-            <div className="error-box" role="alert">
-              {error}
-            </div>
-          ) : null}
-
-          <button
-            className="primary-button"
-            type="submit"
+    <AuthLayout
+      title="Welcome back."
+      pageTitle="Sign in"
+      description="Sign in to prepare galleries, follow client selections, and keep each delivery moving."
+    >
+      <form className="stack" onSubmit={handleSubmit}>
+        <label className="field">
+          <span>Email</span>
+          <input
             disabled={isSubmitting}
-          >
-            {isSubmitting ? "Signing in..." : "Sign in"}
-          </button>
-        </form>
+            type="email"
+            autoComplete="username"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            placeholder="photographer@studio.com"
+            required
+          />
+        </label>
 
-        <div className="inline-actions">
-          <Link to="/">Back to home</Link>
-          <Link to="/client/access">Client access flow</Link>
-        </div>
+        <PasswordField
+          id="login-password"
+          label="Password"
+          value={password}
+          onChange={setPassword}
+          autoComplete="current-password"
+          disabled={isSubmitting}
+          minLength={8}
+        />
+        <label className="remember-login">
+          <input
+            disabled={isSubmitting}
+            type="checkbox"
+            checked={rememberMe}
+            onChange={(event) => setRememberMe(event.target.checked)}
+            aria-describedby="remember-login-help"
+          />
+          Keep me signed in
+        </label>
+        <p id="remember-login-help" className="field-help">
+          Up to 30 days on this device. Leave unchecked on shared devices.
+        </p>
+
+        {error ? (
+          <div
+            ref={errorSummary}
+            className="error-box auth-error-summary"
+            role="alert"
+            tabIndex={-1}
+          >
+            {error}
+          </div>
+        ) : null}
+
+        <ActionButton
+          busy={isSubmitting}
+          className="primary-button"
+          type="submit"
+          disabled={isSubmitting}
+        >
+          {isSubmitting ? "Signing in..." : "Sign in"}
+        </ActionButton>
+      </form>
+
+      <div className="inline-actions">
+        <Link to="/">Back to home</Link>
+        <Link to="/client/access">Client gallery access</Link>
+        <Link to="/photographer/create-account">Create account</Link>
+        <Link to="/photographer/recover">Forgot password?</Link>
       </div>
-    </main>
+    </AuthLayout>
   );
 }
 

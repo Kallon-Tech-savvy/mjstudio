@@ -1,3 +1,5 @@
+import { AccountService, type AccountEmailDelivery } from './account-service.js';
+import { unavailableAccountEmail } from '../infrastructure/account-email.js';
 import { DeliveryService } from './delivery-service.js';
 import type { Pool } from 'pg';
 import type { PasswordVerifier, PhotographerAuthService } from './photographer-auth-service.js';
@@ -15,6 +17,7 @@ import { ProofingService } from './proofing-service.js';
 
 export type ApplicationServices = {
   auth: PhotographerAuthService;
+  accounts: AccountService;
   galleries: GalleryService;
   photos: PhotoService;
   galleryAccess: GalleryAccessService;
@@ -31,11 +34,12 @@ export type ApplicationServices = {
 };
 
 export interface RateLimitProvider {
-  assertAllowed(key: string, scope: 'login' | 'client-access' | 'access-reset' | 'download' | 'feedback'): Promise<void>;
+  assertAllowed(key: string, scope: 'login' | 'client-access' | 'access-reset' | 'download' | 'feedback' | 'account-request' | 'account-email' | 'account-action'): Promise<void>;
 }
 
 export type ServiceProviders = {
   database: Pool;
+  accountEmail?: AccountEmailDelivery;
   passwords: PasswordVerifier;
   photoStorage: PhotoStorage;
   accessDelivery: AccessCredentialDelivery;
@@ -46,6 +50,7 @@ export type ServiceProviders = {
 export function createApplicationServices(providers: ServiceProviders): ApplicationServices {
   return {
     auth: new AuthService(providers.database, providers.passwords),
+    accounts: new AccountService(providers.database, providers.accountEmail ?? unavailableAccountEmail(), providers.rateLimits),
     galleries: new GalleryService(providers.database),
     photos: new PhotoService(providers.database, providers.photoStorage, new JobService(providers.database)),
     galleryAccess: new GalleryAccessService(providers.database, providers.accessDelivery),
@@ -68,6 +73,7 @@ export function createApplicationServices(providers: ServiceProviders): Applicat
 export function unavailableServices(): ApplicationServices {
   const unavailable = async (): Promise<never> => { throw new ServiceUnavailableError(); };
   return {
+    accounts: { request: unavailable, inspect: unavailable, create: unavailable, resetPassword: unavailable } as unknown as AccountService,
     auth: { login: unavailable, resolve: unavailable, logout: unavailable } as unknown as PhotographerAuthService,
     galleries: { create: unavailable, get: unavailable, update: unavailable, publish: unavailable, archive: unavailable } as unknown as GalleryService,
     photos: { create: unavailable, get: unavailable, update: unavailable, delete: unavailable, reorder: unavailable, uploadComplete: unavailable, list: unavailable, resolveGalleryId: unavailable } as unknown as PhotoService,

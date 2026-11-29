@@ -252,15 +252,19 @@ export async function getPhotographerMe(): Promise<{
   return apiRequest<{ user: PhotographerUser | null }>("/auth/me");
 }
 
-export async function photographerLogin(input: {
-  email: string;
-  password: string;
-  rememberMe?: boolean;
-}): Promise<{ user: PhotographerUser; authenticated: boolean }> {
+export async function photographerLogin(
+  input: {
+    email: string;
+    password: string;
+    rememberMe?: boolean;
+  },
+  signal?: AbortSignal,
+): Promise<{ user: PhotographerUser; authenticated: boolean }> {
   return apiRequest<{ user: PhotographerUser; authenticated: boolean }>(
     "/auth/login",
     {
       method: "POST",
+      signal,
       body: JSON.stringify(input),
     },
   );
@@ -753,4 +757,22 @@ export async function releaseStudioDelivery(
     `/galleries/${galleryId}/delivery/release`,
     { method: "POST" },
   );
+}
+
+export type AccountContext = {
+  email: string;
+  expiresAt: string;
+  purpose: "signup" | "password_reset";
+  state: "ready" | "existing_account" | "no_reset_account";
+};
+export function accountAction<T = { accepted: boolean }>(
+  action: string,
+  body: Record<string, unknown>,
+  signal?: AbortSignal,
+): Promise<T> {
+  return apiRequest<T>(`/auth/${action}`, {
+    method: "POST",
+    body: JSON.stringify(body),
+    signal,
+  });
 }
