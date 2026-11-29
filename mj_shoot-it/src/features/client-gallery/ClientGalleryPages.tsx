@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { ActionButton } from "@/components/ActionButton";
 import { ClientDeliveryStatus } from "@/components/ClientDeliveryStatus";
 import { ClientPhotoImage } from "@/components/ClientPhotoImage";
 import { GalleryJourney } from "@/components/GalleryJourney";
@@ -30,6 +31,7 @@ import {
 import { loadClientPhotosForIds } from "@/lib/load-client-photos";
 import { useDeliveryDownloads } from "@/lib/use-delivery-downloads";
 import { useRetryableLoad } from "@/lib/use-retryable-load";
+import { useSuccessFeedback } from "@/lib/use-success-feedback";
 
 function ClientAccessPage() {
   const navigate = useNavigate();
@@ -199,15 +201,20 @@ function PhotoDownloadButton({
   position,
   disabled,
   busy,
+  confirmed,
   onClick,
 }: {
   position: number;
   disabled: boolean;
   busy: boolean;
+  confirmed: boolean;
   onClick: () => void;
 }) {
   return (
-    <button
+    <ActionButton
+      busy={busy}
+      confirmed={confirmed}
+      successLabel="Sent to browser"
       type="button"
       className="photo-download-button"
       disabled={disabled}
@@ -227,7 +234,7 @@ function PhotoDownloadButton({
         <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
       </svg>
       {busy ? "Preparing…" : "Download"}
-    </button>
+    </ActionButton>
   );
 }
 
@@ -238,6 +245,7 @@ function ClientPhotoViewer({
   selectedPhotoIds,
   actionError,
   selectionSaving,
+  selectionConfirmed,
   selectionLocked,
   selectionEnabled = true,
   requestChanges = false,
@@ -256,6 +264,7 @@ function ClientPhotoViewer({
   selectedPhotoIds: Set<string>;
   actionError: string;
   selectionSaving: boolean;
+  selectionConfirmed: boolean;
   selectionLocked: boolean;
   selectionEnabled?: boolean;
   requestChanges?: boolean;
@@ -272,6 +281,7 @@ function ClientPhotoViewer({
     ReturnType<typeof getClientPhoto>
   > | null>(null);
   const [error, setError] = useState("");
+  const noteFeedback = useSuccessFeedback<string>(photoId);
   const [feedbackError, setFeedbackError] = useState("");
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(requestChanges);
   const [requestType, setRequestType] = useState<"note" | "review" | "retouch">(
@@ -377,6 +387,7 @@ function ClientPhotoViewer({
   const handlePhotoFeedback = async () => {
     if (!feedback.trim() || sendLock.current || selectionSaving) return;
     sendLock.current = true;
+    noteFeedback.reset();
     setIsFeedbackSubmitting(true);
     setFeedbackError("");
 
@@ -389,6 +400,9 @@ function ClientPhotoViewer({
       );
       onFeedbackChange("");
       setIsFeedbackOpen(false);
+      noteFeedback.confirm(
+        requestType === "note" ? "Note sent" : "Request sent",
+      );
       setFeedbackStatus(
         requestType === "note"
           ? "Your note was sent to the photographer."
@@ -505,7 +519,9 @@ function ClientPhotoViewer({
             Previous
           </button>
 
-          <button
+          <ActionButton
+            busy={selectionSaving}
+            confirmed={selectionConfirmed}
             type="button"
             className={`viewer-select ${isSelected ? "is-selected" : ""}`}
             onClick={() => onSelectToggle(photoId)}
@@ -527,7 +543,7 @@ function ClientPhotoViewer({
                   : isSelected
                     ? "Selected"
                     : "Select photograph"}
-          </button>
+          </ActionButton>
 
           <button
             type="button"
@@ -539,14 +555,21 @@ function ClientPhotoViewer({
             Next
           </button>
 
-          <button
+          <ActionButton
+            busy={isFeedbackSubmitting}
+            confirmed={Boolean(noteFeedback.confirmed)}
+            successLabel={noteFeedback.confirmed ?? undefined}
             type="button"
             className="viewer-feedback-trigger"
-            onClick={() => setIsFeedbackOpen((open) => !open)}
+            onClick={() => {
+              noteFeedback.reset();
+              setFeedbackStatus("");
+              setIsFeedbackOpen((open) => !open);
+            }}
             disabled={!photo || isFeedbackSubmitting || selectionSaving}
           >
             {isFeedbackOpen ? "Close note" : "Leave a note"}
-          </button>
+          </ActionButton>
         </nav>
 
         {actionError ? (
@@ -624,7 +647,8 @@ function ClientPhotoViewer({
               >
                 Cancel
               </button>
-              <button
+              <ActionButton
+                busy={isFeedbackSubmitting}
                 type="submit"
                 className="viewer-feedback-submit"
                 disabled={
@@ -636,7 +660,7 @@ function ClientPhotoViewer({
                   : requestType === "note"
                     ? "Send note"
                     : "Send request"}
-              </button>
+              </ActionButton>
             </div>
           </form>
         ) : null}
@@ -948,6 +972,7 @@ function ClientSelectionReviewPage() {
                     downloads.secondsUntilRetry > 0
                   }
                   busy={downloads.downloadingPhotoId === photo.photoId}
+                  confirmed={downloads.recentlyHandedPhotoId === photo.photoId}
                   onClick={() => void downloads.downloadSingle(photo.photoId)}
                 />
                 <button
@@ -1452,6 +1477,7 @@ function ClientGalleryPage() {
 
 function ClientGalleryWorkspace() {
   const { galleryId } = useParams();
+  const choiceFeedback = useSuccessFeedback<string>(galleryId);
   const [galleryName, setGalleryName] = useState("Gallery");
   const [photos, setPhotos] = useState<ClientPhoto[]>([]);
   const [deliveryIsReleased, setDeliveryIsReleased] = useState(false);
@@ -1585,11 +1611,13 @@ function ClientGalleryWorkspace() {
       else next.delete(photoId);
       return next;
     });
+    choiceFeedback.reset();
     setSavingPhotoId(photoId);
     setError("");
 
     try {
       await setSelection(galleryId, photoId, nextSelected);
+      choiceFeedback.confirm(photoId);
     } catch (caughtError) {
       if (
         caughtError instanceof ApiError &&
@@ -1864,7 +1892,9 @@ function ClientGalleryWorkspace() {
                   </div>
 
                   <div className="photo-action-row">
-                    <button
+                    <ActionButton
+                      busy={savingPhotoId === photo.photoId}
+                      confirmed={choiceFeedback.confirmed === photo.photoId}
                       type="button"
                       className={`photo-select-button ${selected ? "is-selected" : ""}`}
                       onClick={() => void handleSelectionToggle(photo.photoId)}
@@ -1883,7 +1913,7 @@ function ClientGalleryWorkspace() {
                           : !selectionEnabled
                             ? "Selection closed"
                             : "Select"}
-                    </button>
+                    </ActionButton>
                     <PhotoDownloadButton
                       position={photo.position}
                       disabled={
@@ -1893,6 +1923,9 @@ function ClientGalleryWorkspace() {
                         downloads.secondsUntilRetry > 0
                       }
                       busy={downloads.downloadingPhotoId === photo.photoId}
+                      confirmed={
+                        downloads.recentlyHandedPhotoId === photo.photoId
+                      }
                       onClick={() =>
                         void downloads.downloadSingle(photo.photoId)
                       }
@@ -2025,6 +2058,7 @@ function ClientGalleryWorkspace() {
           selectedPhotoIds={selectedPhotoIds}
           actionError={error}
           selectionSaving={Boolean(savingPhotoId)}
+          selectionConfirmed={choiceFeedback.confirmed === viewerPhotoId}
           selectionLocked={selectionStatus === "submitted"}
           selectionEnabled={selectionEnabled}
           requestChanges={requestChanges}

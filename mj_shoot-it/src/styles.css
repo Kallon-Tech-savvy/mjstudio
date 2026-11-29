@@ -3421,3 +3421,86 @@ button,
     transition: none;
   }
 }
+
+/* Button affordances: contact, progress, then confirmed completion. */
+button {
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    translate 160ms ease,
+    scale 120ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  button:enabled:hover {
+    translate: 0 -1px;
+  }
+}
+button:enabled:active {
+  translate: 0 0;
+  scale: 0.985;
+}
+.action-button {
+  position: relative;
+}
+.action-button-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+.action-button-indicator {
+  position: absolute;
+  inset-inline-end: 3px;
+  top: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  font-size: 11px;
+  line-height: 1;
+}
+.action-button[data-feedback="pending"] {
+  cursor: progress;
+}
+.action-button[data-feedback="pending"] .action-button-indicator {
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  animation: action-progress 850ms linear infinite;
+}
+.action-button[data-feedback="success"] {
+  border-color: var(--success);
+  animation: action-confirm 650ms ease-out 1;
+}
+.action-button[data-feedback="success"] .action-button-indicator {
+  background: var(--panel-bg);
+  color: var(--success);
+  font-weight: 800;
+}
+@keyframes action-progress {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes action-confirm {
+  from {
+    box-shadow: 0 0 0 4px rgb(53 101 75 / 18%);
+  }
+  to {
+    box-shadow: 0 0 0 1px rgb(53 101 75 / 0%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  button,
+  button:enabled:hover,
+  button:enabled:active,
+  .action-button[data-feedback="success"],
+  .action-button[data-feedback="pending"] .action-button-indicator {
+    animation: none;
+    transition: none;
+    translate: none;
+    scale: none;
+  }
+}

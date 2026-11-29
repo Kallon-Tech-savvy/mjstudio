@@ -7,6 +7,7 @@ import {
   useParams,
   useSearchParams,
 } from "react-router-dom";
+import { ActionButton } from "@/components/ActionButton";
 import { ModalDialog } from "@/components/ModalDialog";
 import {
   StudioDeliverySection,
@@ -42,6 +43,7 @@ import {
   uploadPhotoFile,
 } from "@/lib/api";
 import { useRetryableLoad } from "@/lib/use-retryable-load";
+import { useSuccessFeedback } from "@/lib/use-success-feedback";
 import { GalleryPublicationPanel } from "../components/GalleryPublicationPanel";
 import { GalleryWorkflowOverview } from "../components/GalleryWorkflowOverview";
 
@@ -284,6 +286,7 @@ function PhotographerGalleryWorkspace() {
   const [downloadsEnabled, setDownloadsEnabled] = useState(true);
   const [galleryExpiry, setGalleryExpiry] = useState("");
   const [linkExpiry, setLinkExpiry] = useState("");
+  const settingsFeedback = useSuccessFeedback();
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [settingsError, setSettingsError] = useState("");
   const [settingsStatus, setSettingsStatus] = useState("");
@@ -1070,6 +1073,7 @@ function PhotographerGalleryWorkspace() {
       expiresAt = expiryDate.toISOString();
     }
 
+    settingsFeedback.reset();
     setIsSavingSettings(true);
     setSettingsError("");
     setSettingsStatus("");
@@ -1083,6 +1087,7 @@ function PhotographerGalleryWorkspace() {
       setGallery((current) => ({ ...current, ...updated }));
       setSettingsName(name);
       setSettingsStatus("Gallery settings saved.");
+      settingsFeedback.confirm(true);
     } catch (caughtError) {
       setSettingsError(
         caughtError instanceof Error
@@ -1151,6 +1156,10 @@ function PhotographerGalleryWorkspace() {
           </summary>
           <form
             className="toolbar-stack gallery-settings-form"
+            onChange={() => {
+              settingsFeedback.reset();
+              setSettingsStatus("");
+            }}
             onSubmit={(event) => void handleSaveSettings(event)}
           >
             <label className="field">
@@ -1227,13 +1236,16 @@ function PhotographerGalleryWorkspace() {
               </output>
             ) : null}
             {!gallery?.archivedAt ? (
-              <button
+              <ActionButton
+                busy={isSavingSettings}
+                confirmed={settingsFeedback.confirmed === true}
+                successLabel="Settings saved"
                 type="submit"
                 className="secondary-button"
                 disabled={isSavingSettings || !settingsName.trim()}
               >
                 {isSavingSettings ? "Saving settings…" : "Save settings"}
-              </button>
+              </ActionButton>
             ) : (
               <p className="muted">Archived galleries cannot be edited.</p>
             )}
