@@ -74,7 +74,9 @@
   background: transparent;
   color: var(--ink);
   text-decoration: none;
-  transition: border-color 140ms ease, background-color 140ms ease;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease;
 }
 
 .gallery-workflow-marker {

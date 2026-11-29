@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Link,
   Navigate,
@@ -34,10 +34,10 @@ import {
   publishGallery,
   releaseStudioDelivery,
   resetGalleryAccess,
-  setStudioPhotoReview,
   type StudioDeliveryDetails,
   type StudioFeedback,
   type StudioSelectedPhoto,
+  setStudioPhotoReview,
   updateGallery,
   uploadPhotoFile,
 } from "@/lib/api";
@@ -292,8 +292,11 @@ function PhotographerGalleryWorkspace() {
   const photoLibraryLock = useRef(false);
   const [selection, setSelection] = useState<StudioSelectedPhoto[]>([]);
   const [feedback, setFeedback] = useState<StudioFeedback[]>([]);
-  const [permission, setPermission] = useState<"view" | "view_download">("view_download");
-  const [accessCredentials, setAccessCredentials] = useState<GalleryAccessCredentials | null>(null);
+  const [permission, setPermission] = useState<"view" | "view_download">(
+    "view_download",
+  );
+  const [accessCredentials, setAccessCredentials] =
+    useState<GalleryAccessCredentials | null>(null);
   const [hasActiveAccess, setHasActiveAccess] = useState(false);
   const [accessStatus, setAccessStatus] = useState<
     "loading" | "available" | "forbidden" | "error"
@@ -783,59 +786,77 @@ function PhotographerGalleryWorkspace() {
             return;
           }
 
-        const [galleryResponse, photoResponse, selectionResponse, feedbackResponse, deliveryResponse, accessResult] = await Promise.all([
-          getGallery(galleryId),
-          listGalleryPhotos(galleryId, 1, 20),
-          listSelectedPhotos(galleryId),
-          listStudioFeedback(galleryId),
-          getStudioDelivery(galleryId).catch((err: unknown) => {
-            if (err instanceof ApiError && err.status === 404) return null;
-            throw err;
-          }),
-          getGalleryAccess(galleryId).then(
-            (items) => ({ items }),
-            (error: unknown) => ({ error }),
-          ),
-        ]);
-        if (!isCurrent()) return;
-        setGallery(galleryResponse as GalleryDetail);
-        setSettingsName(String(galleryResponse.name ?? ""));
-        setGalleryExpiry(toLocalDateTimeInput(
-          typeof galleryResponse.expiresAt === "string"
-            ? galleryResponse.expiresAt
-            : null,
-        ));
-        setPhotos(photoResponse.items ?? []);
-        setSelection(selectionResponse);
-        setFeedback(feedbackResponse);
-        setDelivery(deliveryResponse);
-        if ("items" in accessResult) {
-          const now = Date.now();
-          const activeAccess = accessResult.items.find(
-            (access) =>
-              !access.revokedAt &&
-              (!access.expiresAt || Date.parse(access.expiresAt) > now),
+          const [
+            galleryResponse,
+            photoResponse,
+            selectionResponse,
+            feedbackResponse,
+            deliveryResponse,
+            accessResult,
+          ] = await Promise.all([
+            getGallery(galleryId),
+            listGalleryPhotos(galleryId, 1, 20),
+            listSelectedPhotos(galleryId),
+            listStudioFeedback(galleryId),
+            getStudioDelivery(galleryId).catch((err: unknown) => {
+              if (err instanceof ApiError && err.status === 404) return null;
+              throw err;
+            }),
+            getGalleryAccess(galleryId).then(
+              (items) => ({ items }),
+              (error: unknown) => ({ error }),
+            ),
+          ]);
+          if (!isCurrent()) return;
+          setGallery(galleryResponse as GalleryDetail);
+          setSettingsName(String(galleryResponse.name ?? ""));
+          setGalleryExpiry(
+            toLocalDateTimeInput(
+              typeof galleryResponse.expiresAt === "string"
+                ? galleryResponse.expiresAt
+                : null,
+            ),
           );
-          setHasActiveAccess(Boolean(activeAccess));
-          if (activeAccess) {
-            setPermission(activeAccess.permission);
-            setLinkExpiry(toLocalDateTimeInput(activeAccess.expiresAt));
+          setPhotos(photoResponse.items ?? []);
+          setSelection(selectionResponse);
+          setFeedback(feedbackResponse);
+          setDelivery(deliveryResponse);
+          if ("items" in accessResult) {
+            const now = Date.now();
+            const activeAccess = accessResult.items.find(
+              (access) =>
+                !access.revokedAt &&
+                (!access.expiresAt || Date.parse(access.expiresAt) > now),
+            );
+            setHasActiveAccess(Boolean(activeAccess));
+            if (activeAccess) {
+              setPermission(activeAccess.permission);
+              setLinkExpiry(toLocalDateTimeInput(activeAccess.expiresAt));
+            } else {
+              setLinkExpiry("");
+            }
+            setAccessStatus("available");
+          } else if (
+            accessResult.error instanceof ApiError &&
+            accessResult.error.status === 403
+          ) {
+            setAccessStatus("forbidden");
           } else {
-            setLinkExpiry("");
+            setAccessStatus("error");
+            setAccessError(
+              accessResult.error instanceof Error
+                ? accessResult.error.message
+                : "Unable to check current client access.",
+            );
           }
-          setAccessStatus("available");
-        } else if (accessResult.error instanceof ApiError && accessResult.error.status === 403) {
-          setAccessStatus("forbidden");
-        } else {
-          setAccessStatus("error");
-          setAccessError(accessResult.error instanceof Error
-            ? accessResult.error.message
-            : "Unable to check current client access.");
+        } catch (caughtError) {
+          if (!isCurrent()) return;
+          setError(
+            caughtError instanceof Error
+              ? caughtError.message
+              : "Unable to load gallery.",
+          );
         }
-      } catch (caughtError) {
-        if (!isCurrent()) return;
-        setError(caughtError instanceof Error ? caughtError.message : "Unable to load gallery.");
-      }
       },
       [galleryId, navigate],
     ),
@@ -970,15 +991,13 @@ function PhotographerGalleryWorkspace() {
       setSettingsStatus("");
       return;
     }
-    if (!galleryId || !gallery || gallery.archivedAt || isSavingSettings) return;
+    if (!galleryId || !gallery || gallery.archivedAt || isSavingSettings)
+      return;
 
     let expiresAt: string | null = null;
     if (galleryExpiry) {
       const expiryDate = new Date(galleryExpiry);
-      if (
-        Number.isNaN(expiryDate.getTime()) ||
-        expiryDate <= new Date()
-      ) {
+      if (Number.isNaN(expiryDate.getTime()) || expiryDate <= new Date()) {
         setSettingsError("Choose a valid gallery expiry time in the future.");
         setSettingsStatus("");
         return;
@@ -1008,7 +1027,10 @@ function PhotographerGalleryWorkspace() {
   return (
     <main className="page-shell studio-gallery-workspace">
       <div className="panel gallery-workspace-shell">
-        <div id="gallery-top" className="panel-header compact-header gallery-workspace-header">
+        <div
+          id="gallery-top"
+          className="panel-header compact-header gallery-workspace-header"
+        >
           <div>
             <p className="eyebrow">Gallery workspace</p>
             <h1>{String(gallery?.name ?? "Loading gallery…")}</h1>
@@ -1044,7 +1066,10 @@ function PhotographerGalleryWorkspace() {
               <span className="muted">Name and gallery-wide access expiry</span>
             </span>
           </summary>
-          <form className="toolbar-stack gallery-settings-form" onSubmit={(event) => void handleSaveSettings(event)}>
+          <form
+            className="toolbar-stack gallery-settings-form"
+            onSubmit={(event) => void handleSaveSettings(event)}
+          >
             <label className="field">
               <span>Gallery name</span>
               <input
@@ -1063,15 +1088,31 @@ function PhotographerGalleryWorkspace() {
                 onChange={(event) => setGalleryExpiry(event.target.value)}
                 disabled={Boolean(gallery?.archivedAt)}
               />
-              <small className="muted">After this time, the client can no longer access the gallery, even with an active share link. Leave blank for no gallery-wide expiry.</small>
+              <small className="muted">
+                After this time, the client can no longer access the gallery,
+                even with an active share link. Leave blank for no gallery-wide
+                expiry.
+              </small>
             </label>
-            {settingsError ? <div className="error-box">{settingsError}</div> : null}
-            {settingsStatus ? <output className="muted" aria-live="polite">{settingsStatus}</output> : null}
+            {settingsError ? (
+              <div className="error-box">{settingsError}</div>
+            ) : null}
+            {settingsStatus ? (
+              <output className="muted" aria-live="polite">
+                {settingsStatus}
+              </output>
+            ) : null}
             {!gallery?.archivedAt ? (
-              <button type="submit" className="secondary-button" disabled={isSavingSettings || !settingsName.trim()}>
+              <button
+                type="submit"
+                className="secondary-button"
+                disabled={isSavingSettings || !settingsName.trim()}
+              >
                 {isSavingSettings ? "Saving settings…" : "Save settings"}
               </button>
-            ) : <p className="muted">Archived galleries cannot be edited.</p>}
+            ) : (
+              <p className="muted">Archived galleries cannot be edited.</p>
+            )}
           </form>
         </details>
 
@@ -1272,11 +1313,14 @@ function PhotographerGalleryWorkspace() {
           ) : null}
           {accessStatus === "forbidden" ? (
             <p className="muted">
-              You do not have permission to manage client access for this gallery.
+              You do not have permission to manage client access for this
+              gallery.
             </p>
           ) : null}
           {accessStatus === "error" ? (
-            <div className="error-box" role="alert">{accessError}</div>
+            <div className="error-box" role="alert">
+              {accessError}
+            </div>
           ) : null}
           {accessStatus === "available" ? (
             <div className="toolbar-stack">
@@ -1286,7 +1330,9 @@ function PhotographerGalleryWorkspace() {
                   value={permission}
                   disabled={isIssuingAccess}
                   onChange={(event) =>
-                    setPermission(event.target.value as "view" | "view_download")
+                    setPermission(
+                      event.target.value as "view" | "view_download",
+                    )
                   }
                 >
                   <option value="view">View</option>
@@ -1353,7 +1399,9 @@ function PhotographerGalleryWorkspace() {
                   <button
                     type="button"
                     className="secondary-button"
-                    onClick={() => void copyAccessValue(clientAccessUrl, "Link")}
+                    onClick={() =>
+                      void copyAccessValue(clientAccessUrl, "Link")
+                    }
                   >
                     Copy link
                   </button>
@@ -1386,7 +1434,8 @@ function PhotographerGalleryWorkspace() {
               ) : null}
               {gallery?.publicationStatus !== "published" ? (
                 <p className="muted">
-                  Clients can open this link only after the gallery is published.
+                  Clients can open this link only after the gallery is
+                  published.
                 </p>
               ) : null}
               <p className="muted">

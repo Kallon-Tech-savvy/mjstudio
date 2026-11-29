@@ -57,3 +57,25 @@ creation submits `clientId` without `newClient`, and exercise a later-page failu
 retry and a repeated-page response. This removes the first-100 limit. It loads the
 whole roster into memory and is not a snapshot across concurrent roster changes;
 server-side search remains the next scalability improvement for large studios.
+
+## User email identity and rollout
+
+Migration `010_user_email_identity.sql` enforces uniqueness of `lower(email)`,
+matching the password verifier's lookup. It preserves spelling, credentials and
+ownership. Existing case-only duplicates stop the migration with a generic message;
+they require an explicit account-resolution decision before retrying. The migration
+never auto-merges accounts or prints their addresses. A table lock prevents writes
+between the duplicate check and index creation; schedule the migration when a brief
+pause in user writes is acceptable. Reads can continue.
+
+Apply migration 010 before relying on the new uniqueness guarantee. Database tests
+cover case-only insert rejection, preservation of a mixed-case account and successful
+case-insensitive password verification, migration replay, and atomic rejection of
+an ambiguous upgrade without changing its records. Migration 009 is intentionally
+unused in this checkout to avoid reusing the number of the ownership migration
+from the earlier, unrecovered workspace.
+
+The integration with main preserves its studio workflow overview and styling,
+resolves shortlist guidance according to submitted state, and restores the
+repository-check script still referenced by package commands and CI. Formatting
+and import ordering from the integrated studio files are normalized by Biome.
