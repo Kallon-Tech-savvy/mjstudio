@@ -1,0 +1,68 @@
+# Vercel deployment
+
+MJ Studio uses Vercel Services (currently Beta) to deploy the Vite frontend and
+Express API together under one HTTPS origin. The root `vercel.json` sends `/api`
+and its descendants to the backend before the frontend catch-all. Frontend deep
+links resolve to `index.html`; API errors must never resolve to HTML.
+
+## Current stage
+
+This configuration supports a protected preview for infrastructure verification.
+It is not a complete production photo-service deployment: the existing production
+storage and delivery adapters are still unavailable, and no hosted photo worker
+has been configured. Do not promote it as a working client delivery service until
+these dependencies and the real studio/client journey have been verified.
+
+## Project and environment
+
+Use the `mjstudio` project in the `kallon-tech-savvys-projects` team. Keep Root
+Directory at the repository root and Node.js at 22.x, matching CI. Each service
+installs from its own lockfile. Do not set the root to `mj_shoot-it`, because that
+would omit the backend and root routing configuration.
+
+Configure `DATABASE_URL` directly in Vercel's project environment settings. Use the
+intended existing database's complete connection string and SSL configuration;
+never commit it, paste it into chat, or copy a guessed pooler hostname. Enable the
+appropriate Preview and Production targets, then redeploy to apply changes.
+Use a separate preview database before testing writes against real client data.
+
+The platform-assigned `VERCEL_URL` is automatically trusted as the current preview
+origin. For custom production domains, set `APP_BASE_URL` to the canonical HTTPS
+origin and include any additional supported frontend origins in `FRONTEND_ORIGINS`
+(comma-separated exact origins). No request `Host` or forwarded header is used to
+grant trusted-origin access. Leave `VITE_API_BASE_URL` unset to use same-origin
+`/api`; Vite's local development proxy is not a production reverse proxy.
+
+## API lifecycle
+
+`backend/src/index.ts` exports the Express app for Vercel. The local development
+entry remains `backend/src/server.ts`. The hosted entry does not open a listener,
+exit the process, use local file storage, apply migrations, or start polling loops.
+It initializes the real database-backed services on the first request, shares that
+initialization between concurrent requests, and reuses it in the warm instance.
+Startup failures return JSON 503 `DEPLOYMENT_NOT_READY`, `Cache-Control: no-store`
+and a 15-second retry hint. Initialization is retried after a bounded cooldown;
+logs report safe configuration categories without database URLs or credentials.
+
+SQL migration files are explicitly included in the function bundle for the
+read-only migration ledger check. Apply missing migrations deliberately to the
+intended database using the existing migration command, then redeploy/retry. The
+runtime never silently fixes or marks migration history.
+
+## Before production promotion
+
+1. Verify deployment routes: `/`, studio login, client gallery deep links and
+   static assets load. `/api/health` and `/api/auth/me` return API JSON, never the
+   SPA HTML. Unconfigured startup must be a truthful 503.
+2. Verify the intended database, migration ledger and an existing studio account.
+   Confirm sign-in/sign-out over HTTPS and secure cookies with the actual domain.
+3. Wire private persistent photo storage, expiring upload/view/download
+   capabilities, image validation and direct uploads. Do not store client photos
+   on a Vercel function filesystem or make private galleries public Blob objects.
+4. Wire a durable, retryable worker for processing/reconciliation/cleanup. Existing
+   PostgreSQL jobs and lease rules should remain authoritative. Do not rely on
+   the development process's timer surviving a function invocation.
+5. Verify credential delivery or a documented manual invitation workflow, plus
+   gallery access, upload, publication, optional proofing, prepare/release,
+   first-upload/selected individual downloads, expiry/revocation and cleanup.
+6. Stage and verify the production build before assigning the live domain.
