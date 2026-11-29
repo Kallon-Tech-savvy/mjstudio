@@ -15,3 +15,6 @@ test-results/
 # Local logs and editor/system files
 *.log
 .DS_Store
+
+# Vercel local linking and environment files
+.vercel/

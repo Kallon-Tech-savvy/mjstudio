@@ -15,6 +15,8 @@
     "test": "npm test --prefix backend && npm run test:workflow --prefix mj_shoot-it",
     "test:database": "npm run test:database --prefix backend",
     "audit:all": "npm audit --audit-level=high && npm audit --prefix backend --audit-level=high && npm audit --prefix mj_shoot-it --audit-level=high",
-    "check": "npm run check:repository && npm run lint && npm run build && npm test"
+    "check": "npm run check:repository && npm run lint && npm run build && npm test",
+    "build:vercel": "npm run build && node scripts/package-vercel.mjs",
+    "verify:vercel": "node scripts/verify-vercel.mjs"
   }
 }
