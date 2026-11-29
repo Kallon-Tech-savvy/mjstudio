@@ -226,13 +226,19 @@ export function StudioDeliverySection({
 
 export function StudioFeedbackReview({
   feedback,
+  onRefresh,
+  refreshing,
+  error,
+  status,
 }: {
   feedback: StudioFeedback[];
+  onRefresh: () => void;
+  refreshing: boolean;
+  error: string;
+  status: string;
 }) {
-  if (feedback.length === 0) return null;
-
   return (
-    <section className="studio-feedback-review">
+    <section className="studio-feedback-review" aria-label="Client feedback">
       <div className="panel-header compact-header">
         <div>
           <p className="eyebrow">Client feedback</p>
@@ -243,7 +249,31 @@ export function StudioFeedbackReview({
           </p>
         </div>
         <span className="tag">{feedback.length}</span>
+        <button
+          type="button"
+          className="secondary-button"
+          onClick={onRefresh}
+          disabled={refreshing}
+        >
+          {refreshing ? "Checking requests…" : "Check new requests"}
+        </button>
       </div>
+      {error ? (
+        <p className="error-box" role="alert">
+          {error}
+        </p>
+      ) : null}
+      {status ? (
+        <output className="action-feedback" aria-live="polite">
+          {status}
+        </output>
+      ) : null}
+      {!feedback.length ? (
+        <p className="muted">
+          No client notes or retouch requests yet. Check again after the client
+          responds.
+        </p>
+      ) : null}
       <ul className="list-stack">
         {feedback.map((item) => (
           <li key={item.id} className="list-row">
@@ -258,7 +288,16 @@ export function StudioFeedbackReview({
                 {new Date(item.createdAt).toLocaleString()}
               </small>
             </div>
-            <p>{item.message}</p>
+            <div>
+              <span className="tag">
+                {item.requestType === "retouch"
+                  ? "Retouch requested"
+                  : item.requestType === "review"
+                    ? "Review requested"
+                    : "Client note"}
+              </span>
+              <p>{item.message}</p>
+            </div>
           </li>
         ))}
       </ul>

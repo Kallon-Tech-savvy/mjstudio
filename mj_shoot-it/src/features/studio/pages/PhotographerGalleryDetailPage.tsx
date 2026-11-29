@@ -280,6 +280,8 @@ function PhotographerGalleryWorkspace() {
   const navigate = useNavigate();
   const [gallery, setGallery] = useState<GalleryDetail | null>(null);
   const [settingsName, setSettingsName] = useState("");
+  const [selectionEnabled, setSelectionEnabled] = useState(true);
+  const [downloadsEnabled, setDownloadsEnabled] = useState(true);
   const [galleryExpiry, setGalleryExpiry] = useState("");
   const [linkExpiry, setLinkExpiry] = useState("");
   const [isSavingSettings, setIsSavingSettings] = useState(false);
@@ -300,6 +302,31 @@ function PhotographerGalleryWorkspace() {
   const photoLibraryLock = useRef(false);
   const [selection, setSelection] = useState<StudioSelectedPhoto[]>([]);
   const [feedback, setFeedback] = useState<StudioFeedback[]>([]);
+  const [feedbackRefreshing, setFeedbackRefreshing] = useState(false);
+  const [feedbackRefreshError, setFeedbackRefreshError] = useState("");
+  const [feedbackRefreshStatus, setFeedbackRefreshStatus] = useState("");
+  const feedbackRefreshLock = useRef(false);
+  async function refreshClientFeedback() {
+    if (!galleryId || feedbackRefreshLock.current) return;
+    feedbackRefreshLock.current = true;
+    setFeedbackRefreshing(true);
+    setFeedbackRefreshError("");
+    setFeedbackRefreshStatus("");
+    try {
+      const latest = await listStudioFeedback(galleryId);
+      setFeedback(latest);
+      setFeedbackRefreshStatus(
+        "Client feedback refreshed. Receipt does not mark a request completed.",
+      );
+    } catch {
+      setFeedbackRefreshError(
+        "Could not check new requests. Existing notes are unchanged. Try again.",
+      );
+    } finally {
+      feedbackRefreshLock.current = false;
+      setFeedbackRefreshing(false);
+    }
+  }
   const [permission, setPermission] = useState<"view" | "view_download">(
     "view_download",
   );
@@ -845,6 +872,8 @@ function PhotographerGalleryWorkspace() {
           if (!isCurrent()) return;
           setGallery(galleryResponse as GalleryDetail);
           setSettingsName(String(galleryResponse.name ?? ""));
+          setSelectionEnabled(galleryResponse.selectionEnabled !== false);
+          setDownloadsEnabled(galleryResponse.downloadsEnabled !== false);
           setGalleryExpiry(
             toLocalDateTimeInput(
               typeof galleryResponse.expiresAt === "string"
@@ -1045,7 +1074,12 @@ function PhotographerGalleryWorkspace() {
     setSettingsError("");
     setSettingsStatus("");
     try {
-      const updated = await updateGallery(galleryId, { name, expiresAt });
+      const updated = await updateGallery(galleryId, {
+        name,
+        expiresAt,
+        selectionEnabled,
+        downloadsEnabled,
+      });
       setGallery((current) => ({ ...current, ...updated }));
       setSettingsName(name);
       setSettingsStatus("Gallery settings saved.");
@@ -1143,6 +1177,45 @@ function PhotographerGalleryWorkspace() {
                 expiry.
               </small>
             </label>
+            <fieldset
+              className="gallery-controls"
+              disabled={isSavingSettings || Boolean(gallery?.archivedAt)}
+            >
+              <legend>Client actions</legend>
+              <label className="download-choice">
+                <input
+                  type="checkbox"
+                  checked={selectionEnabled}
+                  onChange={(event) =>
+                    setSelectionEnabled(event.target.checked)
+                  }
+                />
+                Allow photo selection
+              </label>
+              <p className="field-help">
+                Off closes selection and submission. Saved choices stay intact;
+                clients can still send photo notes or retouch requests.
+              </p>
+              <label className="download-choice">
+                <input
+                  type="checkbox"
+                  checked={downloadsEnabled}
+                  onChange={(event) =>
+                    setDownloadsEnabled(event.target.checked)
+                  }
+                />
+                Allow downloads
+              </label>
+              <p className="field-help">
+                Requires a download-enabled invitation too. Off blocks new
+                download links for every invitation. Existing links can remain
+                valid for up to two minutes; saved files cannot be recalled.
+              </p>
+              <p className="field-help">
+                Changes apply after Save settings. Clients see them when they
+                reopen the gallery; the server checks every action.
+              </p>
+            </fieldset>
             {settingsError ? (
               <div className="error-box" role="alert">
                 {settingsError}
@@ -1536,9 +1609,13 @@ function PhotographerGalleryWorkspace() {
           />
         ) : null}
 
-        {feedback.length > 0 ? (
-          <StudioFeedbackReview feedback={feedback} />
-        ) : null}
+        <StudioFeedbackReview
+          feedback={feedback}
+          onRefresh={() => void refreshClientFeedback()}
+          refreshing={feedbackRefreshing}
+          error={feedbackRefreshError}
+          status={feedbackRefreshStatus}
+        />
 
         {selectedPhoto ? (
           <StudioPhotoViewerModal

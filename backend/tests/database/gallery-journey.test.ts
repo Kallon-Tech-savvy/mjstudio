@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { buildPhotographerContext, type PhotographerContext } from '../../src/auth/context.js';
 import { GalleryService } from '../../src/services/gallery-service.js';
 import { ClientSessionService, GalleryAccessService } from '../../src/services/client-access-service.js';
-import { DownloadService, SelectionService } from '../../src/services/client-workflow-services.js';
+import { DownloadService, SelectionService, FeedbackService } from '../../src/services/client-workflow-services.js';
 import { ProofingService } from '../../src/services/proofing-service.js';
 import { DeliveryService } from '../../src/services/delivery-service.js';
 import type { PhotoStorage } from '../../src/services/photo-service.js';
@@ -86,6 +86,42 @@ afterEach(async () => {
 afterAll(async () => { await pool.end(); });
 
 describe('PostgreSQL gallery journey', () => {
+  it('lets the photographer close selection without deleting choices or blocking retouch notes', async () => {
+    const f = await publishedFixture();
+    await selections.setSelection(f.client, f.photoId, true);
+    await galleries.update(f.actor, f.galleryId, { selectionEnabled: false });
+    await expect(selections.setSelection(f.client, f.photoId, false)).rejects.toMatchObject({ code: 'SELECTION_DISABLED', statusCode: 403 });
+    await expect(selections.submitSelection(f.client)).rejects.toMatchObject({ code: 'SELECTION_DISABLED' });
+    expect((await selections.getSelection(f.client)).items[0].selected).toBe(true);
+    const feedback = new FeedbackService(pool);
+    await feedback.createPhotoFeedback(f.client, f.photoId, 'Please soften the background.', 'retouch');
+    expect((await feedback.listForStudio(f.actor, f.galleryId))[0]).toMatchObject({ photoId: f.photoId, requestType: 'retouch', message: 'Please soften the background.' });
+    await galleries.update(f.actor, f.galleryId, { selectionEnabled: true });
+    await expect(selections.submitSelection(f.client)).resolves.toMatchObject({ status: 'submitted' });
+  });
+
+  it('blocks download capabilities globally without changing invitation permission or selection', async () => {
+    const f = await publishedFixture();
+    let calls = 0;
+    const storage = { createDownloadCapability: async () => { calls++; return { url: 'https://example.test/original', expiresAt: new Date() }; } };
+    const download = new DownloadService(pool, storage as PhotoStorage);
+    await galleries.update(f.actor, f.galleryId, { downloadsEnabled: false });
+    await expect(download.create(f.client, f.photoId)).rejects.toMatchObject({ code: 'DOWNLOADS_DISABLED', statusCode: 403 });
+    expect(calls).toBe(0);
+    await expect(selections.setSelection(f.client, f.photoId, true)).resolves.toMatchObject({ selected: true });
+    expect((await galleries.get(f.actor, f.galleryId)).downloadsEnabled).toBe(false);
+    await galleries.update(f.actor, f.galleryId, { downloadsEnabled: true });
+    await expect(download.create(f.client, f.photoId)).resolves.toMatchObject({ url: 'https://example.test/original' });
+    expect(calls).toBe(1);
+  });
+
+  it('rejects a blank retouch request and another studio changing gallery controls', async () => {
+    const f = await publishedFixture();
+    await expect(new FeedbackService(pool).createPhotoFeedback(f.client, f.photoId, ' ', 'retouch')).rejects.toMatchObject({ code: 'INVALID_FEEDBACK' });
+    await expect(galleries.update({ ...f.actor, studioId: randomUUID() }, f.galleryId, { downloadsEnabled: false })).rejects.toBeDefined();
+    expect((await galleries.get(f.actor, f.galleryId)).downloadsEnabled).toBe(true);
+  });
+
   it('downloads first published uploads before selection, preparation or release', async () => {
     const f = await publishedFixture();
     const sign = { createDownloadCapability: async () => ({ url: 'https://example.test/original.jpg', expiresAt: new Date() }) };

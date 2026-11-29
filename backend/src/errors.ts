@@ -23,8 +23,8 @@ export class UnauthorizedError extends AppError {
 }
 
 export class ForbiddenError extends AppError {
-  constructor(message = 'Forbidden.') {
-    super('FORBIDDEN', message, 403);
+  constructor(message = 'Forbidden.', code = 'FORBIDDEN') {
+    super(code, message, 403);
   }
 }
 

@@ -32,6 +32,8 @@ export type GalleryRecord = {
   clientName?: string;
   expiresAt?: string | null;
   permission?: "view" | "view_download";
+  selectionEnabled?: boolean;
+  downloadsEnabled?: boolean;
   createdAt?: string;
   [key: string]: unknown;
 };
@@ -55,6 +57,7 @@ export type PhotoRepresentation = {
 
 export type ClientPhoto = {
   photoId: string;
+  filename?: string;
   position: number;
   recommended: boolean;
   thumbnail: PhotoRepresentation;
@@ -71,6 +74,7 @@ export type ClientPhotoDetail = {
 export type StudioFeedback = {
   id: string;
   feedbackType: "gallery" | "photo";
+  requestType?: "note" | "review" | "retouch";
   photoId?: string | null;
   filename?: string | null;
   position?: number | null;
@@ -309,7 +313,12 @@ export async function getGallery(galleryId: string): Promise<GalleryRecord> {
 
 export async function updateGallery(
   galleryId: string,
-  input: { name?: string; expiresAt?: string | null },
+  input: {
+    name?: string;
+    expiresAt?: string | null;
+    selectionEnabled?: boolean;
+    downloadsEnabled?: boolean;
+  },
 ): Promise<GalleryRecord> {
   return normalizeGallery(
     await apiRequest<Record<string, unknown>>(
@@ -558,6 +567,7 @@ export async function listClientPhotos(
     (item) => ({
       photoId: String(item.photoId ?? item.id ?? ""),
       position: Number(item.position ?? 0),
+      filename: typeof item.filename === "string" ? item.filename : undefined,
       recommended: Boolean(item.recommended),
       thumbnail: item.thumbnail as PhotoRepresentation,
     }),
@@ -640,12 +650,13 @@ export async function createPhotoFeedback(
   galleryId: string,
   photoId: string,
   message: string,
+  requestType: "note" | "review" | "retouch" = "note",
 ): Promise<{ message: string }> {
   return apiRequest<{ message: string }>(
     `/client/galleries/${galleryId}/photos/${photoId}/feedback`,
     {
       method: "POST",
-      body: JSON.stringify({ message }),
+      body: JSON.stringify({ message, requestType }),
     },
   );
 }

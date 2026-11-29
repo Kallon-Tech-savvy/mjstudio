@@ -168,7 +168,7 @@ export class CatalogService {
   async getClientGallery(client: ClientContext, galleryId: string) {
     if (client.galleryId !== galleryId) throw new NotFoundError('GALLERY_NOT_FOUND', 'Gallery not found.');
     const result = await this.database.query(
-      `SELECT g.id, g.name, g.expires_at AS "expiresAt", g.published_at AS "publishedAt", c.name AS "clientName"
+      `SELECT g.id, g.name, g.selection_enabled AS "selectionEnabled", g.downloads_enabled AS "downloadsEnabled", g.expires_at AS "expiresAt", g.published_at AS "publishedAt", c.name AS "clientName"
          FROM galleries g JOIN clients c ON c.id = g.client_id
         WHERE g.id = $1 AND g.publication_status = 'published' AND g.archived_at IS NULL
           AND EXISTS (SELECT 1 FROM client_sessions cs JOIN gallery_access ga ON ga.id = cs.gallery_access_id
@@ -238,7 +238,7 @@ export class CatalogService {
     const offset = (page - 1) * limit;
     const [items, count] = await Promise.all([
       this.database.query(
-        `SELECT p.id, p.position, r.photo_id IS NOT NULL AS recommended,
+        `SELECT p.id, p.position, p.filename, r.photo_id IS NOT NULL AS recommended,
                 pa.storage_key AS "thumbnailStorageKey", pa.width AS "thumbnailWidth",
                 pa.height AS "thumbnailHeight", pa.mime_type AS "thumbnailMimeType"
            FROM photos p LEFT JOIN recommendations r ON r.photo_id = p.id AND r.gallery_id = p.gallery_id
@@ -263,6 +263,7 @@ export class CatalogService {
     ]);
     const resolvedItems = await Promise.all(items.rows.map(async (item) => ({
       photoId: item.id,
+      filename: item.filename,
       position: item.position,
       recommended: item.recommended,
       thumbnail: await this.photoRepresentations!.createView({
