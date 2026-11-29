@@ -486,6 +486,19 @@ describe('Supabase processing with the real PostgreSQL queue', () => {
     expect(await runtime.ready()).toBe(false);
     expect((await runtime.run()).attempted).toBe(1);
     expect(await runtime.ready()).toBe(true);
+    const browserRole = `mj_browser_${randomUUID().replaceAll('-', '')}`;
+    const connection = await pool.connect();
+    try {
+      await connection.query('BEGIN');
+      await connection.query(`CREATE ROLE ${browserRole} NOLOGIN`);
+      await connection.query(`GRANT SELECT, INSERT, UPDATE ON photo_worker_heartbeats TO ${browserRole}`);
+      await connection.query(`SET LOCAL ROLE ${browserRole}`);
+      expect((await connection.query('SELECT * FROM photo_worker_heartbeats')).rows).toEqual([]);
+      await expect(connection.query("INSERT INTO photo_worker_heartbeats (runtime) VALUES ('supabase') ON CONFLICT (runtime) DO UPDATE SET last_seen_at = NOW()")).rejects.toMatchObject({ code: '42501' });
+    } finally {
+      await connection.query('ROLLBACK');
+      connection.release();
+    }
     expect(await photoState(f.photoId)).toBe('active');
     const derivatives = await pool.query("SELECT storage_key, mime_type, processing_status FROM photo_assets WHERE photo_id = $1 AND type <> 'original'", [f.photoId]);
     expect(derivatives.rows).toHaveLength(2);

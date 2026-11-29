@@ -131,6 +131,14 @@ Storage policies granting direct read, write, update or delete access to this
 bucket. Application authorization issues individual object capabilities; the
 service role key bypasses RLS and must stay on the server. Bucket privacy does
 not negate separately granted RLS access: review existing policies in Supabase.
+MJ Studio uses its own server authentication, so Supabase's public Data API must
+not provide a second unauthenticated route to the application tables. Disable
+the Data API for this dedicated project, or exclude the application schema and
+verify equivalent deny-by-default RLS for existing tables before production.
+Do not disable APIs used by other applications without reviewing their needs.
+The new worker heartbeat table enables RLS with no browser policies; the server
+connection must use its owner or a suitably privileged server role. Checking the
+bucket alone does not audit existing database grants or Storage RLS policies.
 The application checks privacy, file limits and MIME limits before storage work;
 it does not silently change existing bucket settings or policies.
 
