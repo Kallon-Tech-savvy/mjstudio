@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
 import {
   Link,
   Navigate,
@@ -33,14 +34,16 @@ import {
   publishGallery,
   releaseStudioDelivery,
   resetGalleryAccess,
+  setStudioPhotoReview,
   type StudioDeliveryDetails,
   type StudioFeedback,
   type StudioSelectedPhoto,
-  setStudioPhotoReview,
+  updateGallery,
   uploadPhotoFile,
 } from "@/lib/api";
 import { useRetryableLoad } from "@/lib/use-retryable-load";
 import { GalleryPublicationPanel } from "../components/GalleryPublicationPanel";
+import { GalleryWorkflowOverview } from "../components/GalleryWorkflowOverview";
 
 type GalleryDetail = Record<string, unknown> & {
   name?: string;
@@ -62,6 +65,14 @@ type PhotoUploadItem = {
   photoId?: string;
   error?: string;
 };
+
+function toLocalDateTimeInput(value?: string | null): string {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
+  return date.toISOString().slice(0, 16);
+}
 
 async function waitForPhotoProcessing(
   photoId: string,
@@ -247,17 +258,25 @@ function StudioPhotoViewerModal({
   );
 }
 
-export default function PhotographerGalleryDetailPage() {
+function PhotographerGalleryDetailPage() {
   // Async completions belong to this gallery instance, including active uploads.
   const { galleryId } = useParams();
   return <PhotographerGalleryWorkspace key={galleryId} />;
 }
+
+export default PhotographerGalleryDetailPage;
 
 function PhotographerGalleryWorkspace() {
   const { galleryId } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [gallery, setGallery] = useState<GalleryDetail | null>(null);
+  const [settingsName, setSettingsName] = useState("");
+  const [galleryExpiry, setGalleryExpiry] = useState("");
+  const [linkExpiry, setLinkExpiry] = useState("");
+  const [isSavingSettings, setIsSavingSettings] = useState(false);
+  const [settingsError, setSettingsError] = useState("");
+  const [settingsStatus, setSettingsStatus] = useState("");
 
   useEffect(() => {
     if (!gallery || searchParams.get("created") !== "1") return;
@@ -273,11 +292,8 @@ function PhotographerGalleryWorkspace() {
   const photoLibraryLock = useRef(false);
   const [selection, setSelection] = useState<StudioSelectedPhoto[]>([]);
   const [feedback, setFeedback] = useState<StudioFeedback[]>([]);
-  const [permission, setPermission] = useState<"view" | "view_download">(
-    "view",
-  );
-  const [accessCredentials, setAccessCredentials] =
-    useState<GalleryAccessCredentials | null>(null);
+  const [permission, setPermission] = useState<"view" | "view_download">("view_download");
+  const [accessCredentials, setAccessCredentials] = useState<GalleryAccessCredentials | null>(null);
   const [hasActiveAccess, setHasActiveAccess] = useState(false);
   const [accessStatus, setAccessStatus] = useState<
     "loading" | "available" | "forbidden" | "error"
@@ -767,65 +783,59 @@ function PhotographerGalleryWorkspace() {
             return;
           }
 
-          const [
-            galleryResponse,
-            photoResponse,
-            selectionResponse,
-            feedbackResponse,
-            deliveryResponse,
-            accessResult,
-          ] = await Promise.all([
-            getGallery(galleryId),
-            listGalleryPhotos(galleryId, 1, 20),
-            listSelectedPhotos(galleryId),
-            listStudioFeedback(galleryId),
-            getStudioDelivery(galleryId).catch((err: unknown) => {
-              if (err instanceof ApiError && err.status === 404) return null;
-              throw err;
-            }),
-            getGalleryAccess(galleryId).then(
-              (items) => ({ items }),
-              (error: unknown) => ({ error }),
-            ),
-          ]);
-          if (!isCurrent()) return;
-          setGallery(galleryResponse as GalleryDetail);
-          setPhotos(photoResponse.items ?? []);
-          setPhotoTotal(photoResponse.total);
-          setSelection(selectionResponse);
-          setFeedback(feedbackResponse);
-          setDelivery(deliveryResponse);
-          if ("items" in accessResult) {
-            const now = Date.now();
-            setHasActiveAccess(
-              accessResult.items.some(
-                (access) =>
-                  !access.revokedAt &&
-                  (!access.expiresAt || Date.parse(access.expiresAt) > now),
-              ),
-            );
-            setAccessStatus("available");
-          } else if (
-            accessResult.error instanceof ApiError &&
-            accessResult.error.status === 403
-          ) {
-            setAccessStatus("forbidden");
-          } else {
-            setAccessStatus("error");
-            setAccessError(
-              accessResult.error instanceof Error
-                ? accessResult.error.message
-                : "Unable to check current client access.",
-            );
-          }
-        } catch (caughtError) {
-          if (!isCurrent()) return;
-          setError(
-            caughtError instanceof Error
-              ? caughtError.message
-              : "Unable to load gallery.",
+        const [galleryResponse, photoResponse, selectionResponse, feedbackResponse, deliveryResponse, accessResult] = await Promise.all([
+          getGallery(galleryId),
+          listGalleryPhotos(galleryId, 1, 20),
+          listSelectedPhotos(galleryId),
+          listStudioFeedback(galleryId),
+          getStudioDelivery(galleryId).catch((err: unknown) => {
+            if (err instanceof ApiError && err.status === 404) return null;
+            throw err;
+          }),
+          getGalleryAccess(galleryId).then(
+            (items) => ({ items }),
+            (error: unknown) => ({ error }),
+          ),
+        ]);
+        if (!isCurrent()) return;
+        setGallery(galleryResponse as GalleryDetail);
+        setSettingsName(String(galleryResponse.name ?? ""));
+        setGalleryExpiry(toLocalDateTimeInput(
+          typeof galleryResponse.expiresAt === "string"
+            ? galleryResponse.expiresAt
+            : null,
+        ));
+        setPhotos(photoResponse.items ?? []);
+        setSelection(selectionResponse);
+        setFeedback(feedbackResponse);
+        setDelivery(deliveryResponse);
+        if ("items" in accessResult) {
+          const now = Date.now();
+          const activeAccess = accessResult.items.find(
+            (access) =>
+              !access.revokedAt &&
+              (!access.expiresAt || Date.parse(access.expiresAt) > now),
           );
+          setHasActiveAccess(Boolean(activeAccess));
+          if (activeAccess) {
+            setPermission(activeAccess.permission);
+            setLinkExpiry(toLocalDateTimeInput(activeAccess.expiresAt));
+          } else {
+            setLinkExpiry("");
+          }
+          setAccessStatus("available");
+        } else if (accessResult.error instanceof ApiError && accessResult.error.status === 403) {
+          setAccessStatus("forbidden");
+        } else {
+          setAccessStatus("error");
+          setAccessError(accessResult.error instanceof Error
+            ? accessResult.error.message
+            : "Unable to check current client access.");
         }
+      } catch (caughtError) {
+        if (!isCurrent()) return;
+        setError(caughtError instanceof Error ? caughtError.message : "Unable to load gallery.");
+      }
       },
       [galleryId, navigate],
     ),
@@ -841,11 +851,23 @@ function PhotographerGalleryWorkspace() {
     )
       return;
 
+    const expiryDate = linkExpiry ? new Date(linkExpiry) : null;
+    if (
+      expiryDate &&
+      (Number.isNaN(expiryDate.getTime()) || expiryDate <= new Date())
+    ) {
+      setError("Choose a valid share-link expiry time in the future.");
+      return;
+    }
+
     setIsIssuingAccess(true);
     setError("");
     setAccessCopyStatus("");
     try {
-      const input = { permission, expiresAt: null };
+      const input = {
+        permission,
+        expiresAt: expiryDate?.toISOString() ?? null,
+      };
       const credentials = hasActiveAccess
         ? await resetGalleryAccess(galleryId, input)
         : await createGalleryAccess(galleryId, input);
@@ -940,25 +962,53 @@ function PhotographerGalleryWorkspace() {
     ? `${window.location.origin}/client/access?galleryId=${encodeURIComponent(galleryId)}#secret=${encodeURIComponent(accessCredentials.secretToken)}`
     : "";
 
+  async function handleSaveSettings(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = settingsName.trim();
+    if (!name) {
+      setSettingsError("Enter a gallery name.");
+      setSettingsStatus("");
+      return;
+    }
+    if (!galleryId || !gallery || gallery.archivedAt || isSavingSettings) return;
+
+    let expiresAt: string | null = null;
+    if (galleryExpiry) {
+      const expiryDate = new Date(galleryExpiry);
+      if (
+        Number.isNaN(expiryDate.getTime()) ||
+        expiryDate <= new Date()
+      ) {
+        setSettingsError("Choose a valid gallery expiry time in the future.");
+        setSettingsStatus("");
+        return;
+      }
+      expiresAt = expiryDate.toISOString();
+    }
+
+    setIsSavingSettings(true);
+    setSettingsError("");
+    setSettingsStatus("");
+    try {
+      const updated = await updateGallery(galleryId, { name, expiresAt });
+      setGallery((current) => ({ ...current, ...updated }));
+      setSettingsName(name);
+      setSettingsStatus("Gallery settings saved.");
+    } catch (caughtError) {
+      setSettingsError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Unable to save gallery settings.",
+      );
+    } finally {
+      setIsSavingSettings(false);
+    }
+  }
+
   return (
-    <main className="page-shell">
-      {searchParams.get("created") === "1" && !hasActiveAccess ? (
-        <section className="gallery-setup-banner" aria-label="Gallery created">
-          <p className="eyebrow">
-            01 Created / 02 Photographs / 03 Access / 04 Publish
-          </p>
-          <h2>Your gallery is created.</h2>
-          <p>
-            Next, add your photographs. No client access has been issued by
-            creating this draft.
-          </p>
-          <a className="primary-button" href="#photo-upload">
-            Add photographs ↓
-          </a>
-        </section>
-      ) : null}
-      <div className="panel">
-        <div className="panel-header compact-header gallery-workspace-header">
+    <main className="page-shell studio-gallery-workspace">
+      <div className="panel gallery-workspace-shell">
+        <div id="gallery-top" className="panel-header compact-header gallery-workspace-header">
           <div>
             <p className="eyebrow">Gallery workspace</p>
             <h1>{String(gallery?.name ?? "Loading gallery…")}</h1>
@@ -974,6 +1024,56 @@ function PhotographerGalleryWorkspace() {
             Back to galleries
           </button>
         </div>
+
+        <nav className="gallery-section-nav" aria-label="Gallery sections">
+          <a href="#photo-upload">Photos</a>
+          <a href="#client-access">Client access</a>
+          <a href="#gallery-publication">Publish</a>
+        </nav>
+
+        <GalleryWorkflowOverview
+          photoCount={photoTotal}
+          hasAccess={hasActiveAccess && accessStatus === "available"}
+          published={gallery.publicationStatus === "published"}
+        />
+
+        <details className="panel gallery-settings-panel">
+          <summary className="gallery-settings-summary">
+            <span>
+              <span className="eyebrow">Gallery settings</span>
+              <span className="muted">Name and gallery-wide access expiry</span>
+            </span>
+          </summary>
+          <form className="toolbar-stack gallery-settings-form" onSubmit={(event) => void handleSaveSettings(event)}>
+            <label className="field">
+              <span>Gallery name</span>
+              <input
+                value={settingsName}
+                onChange={(event) => setSettingsName(event.target.value)}
+                maxLength={200}
+                required
+                disabled={Boolean(gallery?.archivedAt)}
+              />
+            </label>
+            <label className="field">
+              <span>Gallery expires (optional)</span>
+              <input
+                type="datetime-local"
+                value={galleryExpiry}
+                onChange={(event) => setGalleryExpiry(event.target.value)}
+                disabled={Boolean(gallery?.archivedAt)}
+              />
+              <small className="muted">After this time, the client can no longer access the gallery, even with an active share link. Leave blank for no gallery-wide expiry.</small>
+            </label>
+            {settingsError ? <div className="error-box">{settingsError}</div> : null}
+            {settingsStatus ? <output className="muted" aria-live="polite">{settingsStatus}</output> : null}
+            {!gallery?.archivedAt ? (
+              <button type="submit" className="secondary-button" disabled={isSavingSettings || !settingsName.trim()}>
+                {isSavingSettings ? "Saving settings…" : "Save settings"}
+              </button>
+            ) : <p className="muted">Archived galleries cannot be edited.</p>}
+          </form>
+        </details>
 
         <section
           id="photo-upload"
@@ -1160,46 +1260,56 @@ function PhotographerGalleryWorkspace() {
           </nav>
         </section>
 
-        {accessStatus === "loading" ? (
-          <p className="muted">Checking client access…</p>
-        ) : null}
-        {accessStatus === "forbidden" ? (
-          <p className="muted">
-            You do not have permission to manage client access for this gallery.
-          </p>
-        ) : null}
-        {accessStatus === "error" ? (
-          <div className="error-box">{accessError}</div>
-        ) : null}
-        {accessStatus === "available" ? (
-          <section
-            className="gallery-access-setup"
-            aria-label="Prepare client access"
-          >
-            <h2>Prepare client access</h2>
+        <section id="client-access" aria-label="Client access">
+          <div className="panel-header compact-header">
+            <div>
+              <p className="eyebrow">Client access</p>
+              <h2>Share this gallery</h2>
+            </div>
+          </div>
+          {accessStatus === "loading" ? (
+            <p className="muted">Checking client access…</p>
+          ) : null}
+          {accessStatus === "forbidden" ? (
             <p className="muted">
-              Choose what your client can do. The link opens only after you
-              publish the gallery.
+              You do not have permission to manage client access for this gallery.
             </p>
+          ) : null}
+          {accessStatus === "error" ? (
+            <div className="error-box" role="alert">{accessError}</div>
+          ) : null}
+          {accessStatus === "available" ? (
             <div className="toolbar-stack">
               <label className="field compact-field">
                 <span>What the client can do</span>
                 <select
                   value={permission}
+                  disabled={isIssuingAccess}
                   onChange={(event) =>
-                    setPermission(
-                      event.target.value as "view" | "view_download",
-                    )
+                    setPermission(event.target.value as "view" | "view_download")
                   }
                 >
                   <option value="view">View</option>
                   <option value="view_download">View + download</option>
                 </select>
               </label>
+              <label className="field compact-field">
+                <span>Share link expires (optional)</span>
+                <input
+                  type="datetime-local"
+                  value={linkExpiry}
+                  disabled={isIssuingAccess}
+                  onChange={(event) => setLinkExpiry(event.target.value)}
+                />
+                <small className="muted">
+                  Leave blank for a link with no separate expiry. Gallery-wide
+                  expiry still applies.
+                </small>
+              </label>
               <button
                 type="button"
                 className="primary-button"
-                disabled={isIssuingAccess || isUploadingPhotos || isPublishing}
+                disabled={isIssuingAccess || isPublishing || isUploadingPhotos}
                 onClick={handleAccessGrant}
               >
                 {isIssuingAccess
@@ -1211,95 +1321,93 @@ function PhotographerGalleryWorkspace() {
                     : "Issue access link"}
               </button>
             </div>
-          </section>
-        ) : null}
-        {hasActiveAccess ? (
-          <p className="muted">
-            Creating a new link replaces the current link and PIN and ends
-            existing client sessions. Saved client feedback and selections will
-            remain. New credentials are shown only once.
-          </p>
-        ) : null}
-
-        {accessCredentials ? (
-          <section
-            className="panel access-credentials-panel"
-            aria-live="polite"
-          >
-            <div className="panel-header">
-              <div>
-                <p className="eyebrow">Share with client</p>
-                <h2>Access issued</h2>
-                <p className="muted">
-                  Send the link and PIN separately. This PIN is shown only in
-                  this response.
-                </p>
-              </div>
-            </div>
-            <label className="field access-credential-field">
-              <span>Client access link</span>
-              <span className="access-credential-control">
-                <input
-                  readOnly
-                  value={clientAccessUrl}
-                  onFocus={(event) => event.currentTarget.select()}
-                  aria-label="Client access link"
-                />
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={() => void copyAccessValue(clientAccessUrl, "Link")}
-                >
-                  Copy link
-                </button>
-              </span>
-            </label>
-            <label className="field access-credential-field">
-              <span>Six-digit PIN — send separately</span>
-              <span className="access-credential-control">
-                <input
-                  readOnly
-                  value={accessCredentials.pin}
-                  onFocus={(event) => event.currentTarget.select()}
-                  aria-label="Six-digit gallery PIN"
-                />
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={() =>
-                    void copyAccessValue(accessCredentials.pin, "PIN")
-                  }
-                >
-                  Copy PIN
-                </button>
-              </span>
-            </label>
-            {accessCopyStatus ? (
-              <output className="muted" aria-live="polite">
-                {accessCopyStatus}
-              </output>
-            ) : null}
-            {gallery?.publicationStatus !== "published" ? (
-              <p className="muted">
-                Clients can open this link only after the gallery is published.
-              </p>
-            ) : null}
+          ) : null}
+          {hasActiveAccess ? (
             <p className="muted">
-              For privacy, send this link and PIN in separate messages. Keep
-              this screen open until you’ve shared both.
+              Creating a new link replaces the current link and PIN and ends
+              existing client sessions. Saved client feedback and selections
+              remain. New credentials are shown only once.
             </p>
-          </section>
-        ) : null}
+          ) : null}
+          {accessCredentials ? (
+            <div className="panel access-credentials-panel" aria-live="polite">
+              <div className="panel-header">
+                <div>
+                  <p className="eyebrow">Share with client</p>
+                  <h2>Access issued</h2>
+                  <p className="muted">
+                    Send the link and PIN separately. This PIN is shown only in
+                    this response.
+                  </p>
+                </div>
+              </div>
+              <label className="field access-credential-field">
+                <span>Client access link</span>
+                <span className="access-credential-control">
+                  <input
+                    readOnly
+                    value={clientAccessUrl}
+                    onFocus={(event) => event.currentTarget.select()}
+                    aria-label="Client access link"
+                  />
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    onClick={() => void copyAccessValue(clientAccessUrl, "Link")}
+                  >
+                    Copy link
+                  </button>
+                </span>
+              </label>
+              <label className="field access-credential-field">
+                <span>Six-digit PIN — send separately</span>
+                <span className="access-credential-control">
+                  <input
+                    readOnly
+                    value={accessCredentials.pin}
+                    onFocus={(event) => event.currentTarget.select()}
+                    aria-label="Six-digit gallery PIN"
+                  />
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    onClick={() =>
+                      void copyAccessValue(accessCredentials.pin, "PIN")
+                    }
+                  >
+                    Copy PIN
+                  </button>
+                </span>
+              </label>
+              {accessCopyStatus ? (
+                <output className="muted" aria-live="polite">
+                  {accessCopyStatus}
+                </output>
+              ) : null}
+              {gallery?.publicationStatus !== "published" ? (
+                <p className="muted">
+                  Clients can open this link only after the gallery is published.
+                </p>
+              ) : null}
+              <p className="muted">
+                For privacy, send this link and PIN in separate messages. Keep
+                this screen open until you’ve shared both.
+              </p>
+            </div>
+          ) : null}
+        </section>
 
-        <GalleryPublicationPanel
-          published={gallery.publicationStatus === "published"}
-          hasPhotos={photoTotal > 0}
-          hasAccess={hasActiveAccess && accessStatus === "available"}
-          busy={isPublishing || isIssuingAccess}
-          waitingForPhotos={waitingForPhotos}
-          error={publishError}
-          onPublish={() => void handlePublish()}
-        />
+        <div id="gallery-publication">
+          <GalleryPublicationPanel
+            published={gallery.publicationStatus === "published"}
+            hasPhotos={photoTotal > 0}
+            hasAccess={hasActiveAccess && accessStatus === "available"}
+            busy={isPublishing || isIssuingAccess}
+            waitingForPhotos={waitingForPhotos}
+            error={publishError}
+            onPublish={() => void handlePublish()}
+          />
+        </div>
 
         {error ? <div className="error-box">{error}</div> : null}
 

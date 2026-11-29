@@ -714,7 +714,7 @@ function ClientSelectionReviewPage() {
             <p className="gallery-intro">
               {selectionStatus === "submitted"
                 ? "Your choices have been sent. Contact your photographer if you need to change them."
-                : "A final look before you send these choices. You can remove a photograph or go back to add more."}
+                : "A final look before you send these choices. You can remove a photograph or go back to add more; sending locks this shortlist."}
             </p>
           </div>
           {removingPhotoId || isSubmitting ? (
@@ -1090,6 +1090,8 @@ function ClientDeliveryPage() {
     );
   }
 
+  if (!delivery) return null;
+
   // Match delivery items with loaded photos to get preview URLs
   const deliveredItems = delivery.items.map((item) => {
     const match = photos.find((p) => p.photoId === item.photoId);
@@ -1447,9 +1449,9 @@ function ClientGalleryWorkspace() {
             <p className="eyebrow">Your photographs</p>
             <h1>{galleryName}</h1>
             <p className="gallery-intro">
-              Open a photograph for a closer look or to leave a note. Use Select
-              to choose favourites, then Review selection to check and send
-              them.
+              {selectionStatus === "submitted"
+                ? "Your shortlist is with your photographer. You can still browse your photographs and leave a note."
+                : "Open a photograph for a closer look or to leave a note. Use Select to choose favourites, then Review selection to check and send them."}
             </p>
           </div>
           {deliveryIsReleased ? (
