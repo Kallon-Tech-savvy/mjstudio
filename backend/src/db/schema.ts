@@ -13,6 +13,8 @@ export const migrationSql = [
     );
   `,
 
+  `CREATE UNIQUE INDEX IF NOT EXISTS users_email_identity_unique ON users (lower(email));`,
+
   `
     CREATE TABLE IF NOT EXISTS studios (
       id UUID PRIMARY KEY,
