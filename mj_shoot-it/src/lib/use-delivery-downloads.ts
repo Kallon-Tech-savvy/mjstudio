@@ -120,6 +120,13 @@ export function useDeliveryDownloads(
         setError(
           "Downloads are temporarily limited. Wait for the timer, then resume the remaining files.",
         );
+      } else if (
+        caught instanceof ApiError &&
+        (caught.status === 401 || caught.status === 403)
+      ) {
+        setError(
+          "Download access could not be verified. Reopen your latest invitation or contact your photographer for download access. Files already handed to your browser are unchanged.",
+        );
       } else {
         setError(
           "Downloads paused. Your progress is kept on this page. Check your connection and resume, or retry a photograph individually.",

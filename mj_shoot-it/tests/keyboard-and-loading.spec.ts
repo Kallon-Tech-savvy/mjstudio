@@ -40,9 +40,12 @@ async function reviewWorkspace(page: Page, saveGate?: Promise<void>) {
         selectionStatus: "submitted",
       });
     if (path.endsWith("/delivery"))
-      return route.fulfill({
-        status: 404,
-        json: { error: { message: "No delivery" } },
+      return ok({
+        status: "pending",
+        approvedCount: 0,
+        totalSelectedCount: 2,
+        canPrepare: false,
+        items: [],
       });
     return ok([]);
   });
