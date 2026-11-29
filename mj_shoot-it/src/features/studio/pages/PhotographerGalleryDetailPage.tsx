@@ -226,7 +226,11 @@ function StudioPhotoViewerModal({
         ) : null}
       </div>
 
-      {error ? <div className="error-box">{error}</div> : null}
+      {error ? (
+        <div className="error-box" role="alert">
+          {error}
+        </div>
+      ) : null}
 
       <div className="inline-actions">
         <button
@@ -1109,7 +1113,9 @@ function PhotographerGalleryWorkspace() {
               </small>
             </label>
             {settingsError ? (
-              <div className="error-box">{settingsError}</div>
+              <div className="error-box" role="alert">
+                {settingsError}
+              </div>
             ) : null}
             {settingsStatus ? (
               <output className="muted" aria-live="polite">
@@ -1472,7 +1478,11 @@ function PhotographerGalleryWorkspace() {
           />
         </div>
 
-        {error ? <div className="error-box">{error}</div> : null}
+        {error ? (
+          <div className="error-box" role="alert">
+            {error}
+          </div>
+        ) : null}
 
         {gallery?.selectionStatus === "submitted" ? (
           <StudioSelectionReview

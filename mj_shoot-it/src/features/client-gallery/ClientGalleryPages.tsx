@@ -199,6 +199,9 @@ function ClientPhotoViewer({
   photos,
   photoId,
   selectedPhotoIds,
+  actionError,
+  selectionSaving,
+  selectionLocked,
   onSelectToggle,
   onClose,
   onNavigate,
@@ -212,6 +215,9 @@ function ClientPhotoViewer({
   photos: ClientPhoto[];
   photoId: string;
   selectedPhotoIds: Set<string>;
+  actionError: string;
+  selectionSaving: boolean;
+  selectionLocked: boolean;
   onSelectToggle: (photoId: string) => void;
   onClose: () => void;
   onNavigate: (photoId: string) => void;
@@ -250,7 +256,7 @@ function ClientPhotoViewer({
   const previousPhotoId = previousPhoto?.photoId;
 
   const handleNext = useCallback(async () => {
-    if (sendLock.current) return;
+    if (sendLock.current || selectionSaving) return;
     if (nextPhoto) {
       onNavigate(nextPhoto.photoId);
       return;
@@ -260,7 +266,7 @@ function ClientPhotoViewer({
       if (firstNewPhotoId && mounted.current && !sendLock.current)
         onNavigate(firstNewPhotoId);
     }
-  }, [hasMorePhotos, nextPhoto, onLoadMore, onNavigate]);
+  }, [hasMorePhotos, nextPhoto, onLoadMore, onNavigate, selectionSaving]);
 
   useEffect(() => {
     let active = true;
@@ -289,7 +295,7 @@ function ClientPhotoViewer({
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (sendLock.current) return;
+      if (sendLock.current || selectionSaving) return;
       if (
         event.target instanceof HTMLElement &&
         event.target.closest("input, textarea, select, [contenteditable]")
@@ -306,14 +312,14 @@ function ClientPhotoViewer({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [canAdvance, handleNext, onNavigate, previousPhotoId]);
+  }, [canAdvance, handleNext, onNavigate, previousPhotoId, selectionSaving]);
 
   const handleTouchStart = (event: TouchEvent<HTMLDivElement>) => {
     setTouchStartX(event.changedTouches[0]?.clientX ?? null);
   };
 
   const handleTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
-    if (sendLock.current) return;
+    if (sendLock.current || selectionSaving) return;
     if (touchStartX === null) return;
     const endX = event.changedTouches[0]?.clientX ?? touchStartX;
     const distance = endX - touchStartX;
@@ -325,7 +331,7 @@ function ClientPhotoViewer({
   };
 
   const handlePhotoFeedback = async () => {
-    if (!feedback.trim() || sendLock.current) return;
+    if (!feedback.trim() || sendLock.current || selectionSaving) return;
     sendLock.current = true;
     setIsFeedbackSubmitting(true);
     setFeedbackError("");
@@ -353,7 +359,7 @@ function ClientPhotoViewer({
         className="viewer-backdrop"
         label="Photograph viewer"
         onRequestClose={onClose}
-        closeDisabled={isFeedbackSubmitting}
+        closeDisabled={isFeedbackSubmitting || selectionSaving}
       >
         <div
           className={`viewer-panel${isFeedbackOpen ? " is-writing-note" : ""}`}
@@ -363,14 +369,16 @@ function ClientPhotoViewer({
             <button
               type="button"
               className="viewer-close"
-              disabled={isFeedbackSubmitting}
+              disabled={isFeedbackSubmitting || selectionSaving}
               onClick={onClose}
             >
               Close
             </button>
           </div>
           <div className="viewer-error">
-            <div className="error-box">{error}</div>
+            <div className="error-box" role="alert">
+              {error}
+            </div>
           </div>
         </div>
       </ModalDialog>
@@ -382,13 +390,13 @@ function ClientPhotoViewer({
       className="viewer-backdrop"
       label="Photograph viewer"
       onRequestClose={onClose}
-      closeDisabled={isFeedbackSubmitting}
+      closeDisabled={isFeedbackSubmitting || selectionSaving}
     >
       <button
         type="button"
         className="viewer-dismiss"
         tabIndex={-1}
-        disabled={isFeedbackSubmitting}
+        disabled={isFeedbackSubmitting || selectionSaving}
         aria-label="Close photograph viewer"
         onClick={onClose}
       />
@@ -407,7 +415,7 @@ function ClientPhotoViewer({
           <button
             type="button"
             className="viewer-close"
-            disabled={isFeedbackSubmitting}
+            disabled={isFeedbackSubmitting || selectionSaving}
             onClick={onClose}
           >
             Close
@@ -438,7 +446,7 @@ function ClientPhotoViewer({
             type="button"
             className="viewer-nav viewer-nav-previous"
             onClick={() => previousPhoto && onNavigate(previousPhoto.photoId)}
-            disabled={!previousPhoto || isFeedbackSubmitting}
+            disabled={!previousPhoto || isFeedbackSubmitting || selectionSaving}
             aria-label="Previous photograph"
           >
             Previous
@@ -449,16 +457,27 @@ function ClientPhotoViewer({
             className={`viewer-select ${isSelected ? "is-selected" : ""}`}
             onClick={() => onSelectToggle(photoId)}
             aria-pressed={isSelected}
-            disabled={!photo || isFeedbackSubmitting}
+            disabled={
+              !photo ||
+              isFeedbackSubmitting ||
+              selectionSaving ||
+              selectionLocked
+            }
           >
-            {isSelected ? "Selected" : "Select photograph"}
+            {selectionLocked
+              ? "Selection sent"
+              : selectionSaving
+                ? "Saving choice…"
+                : isSelected
+                  ? "Selected"
+                  : "Select photograph"}
           </button>
 
           <button
             type="button"
             className="viewer-nav viewer-nav-next"
             onClick={() => void handleNext()}
-            disabled={!canAdvance || isFeedbackSubmitting}
+            disabled={!canAdvance || isFeedbackSubmitting || selectionSaving}
             aria-label="Next photograph"
           >
             Next
@@ -468,12 +487,23 @@ function ClientPhotoViewer({
             type="button"
             className="viewer-feedback-trigger"
             onClick={() => setIsFeedbackOpen((open) => !open)}
-            disabled={!photo || isFeedbackSubmitting}
+            disabled={!photo || isFeedbackSubmitting || selectionSaving}
           >
             {isFeedbackOpen ? "Close note" : "Leave a note"}
           </button>
         </nav>
 
+        {actionError ? (
+          <p className="error-box" role="alert">
+            {actionError}
+          </p>
+        ) : null}
+        {selectionLocked ? (
+          <p className="muted">
+            Your choices have been sent. You can still browse and leave a note
+            for your photographer.
+          </p>
+        ) : null}
         {isFeedbackOpen ? (
           <form
             className="viewer-feedback"
@@ -492,7 +522,7 @@ function ClientPhotoViewer({
               onChange={(event) => onFeedbackChange(event.target.value)}
               placeholder="Tell your photographer what you'd like changed or reviewed."
               maxLength={5000}
-              disabled={isFeedbackSubmitting}
+              disabled={isFeedbackSubmitting || selectionSaving}
             />
             {feedbackError ? (
               <div className="viewer-feedback-error" role="alert">
@@ -507,14 +537,16 @@ function ClientPhotoViewer({
                   onFeedbackChange("");
                   setIsFeedbackOpen(false);
                 }}
-                disabled={isFeedbackSubmitting}
+                disabled={isFeedbackSubmitting || selectionSaving}
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 className="viewer-feedback-submit"
-                disabled={isFeedbackSubmitting || !feedback.trim()}
+                disabled={
+                  isFeedbackSubmitting || selectionSaving || !feedback.trim()
+                }
               >
                 {isFeedbackSubmitting ? "Sending…" : "Send note"}
               </button>
@@ -1462,7 +1494,7 @@ function ClientGalleryWorkspace() {
             </button>
           </section>
         ) : null}
-        {error ? (
+        {error && !viewerPhotoId ? (
           <div className="error-box" role="alert">
             {error}
           </div>
@@ -1498,7 +1530,10 @@ function ClientGalleryWorkspace() {
                   <button
                     type="button"
                     className="photo-thumb"
-                    onClick={() => setViewerPhotoId(photo.photoId)}
+                    onClick={() => {
+                      setError("");
+                      setViewerPhotoId(photo.photoId);
+                    }}
                     aria-label={`Open photograph ${photo.position + 1}${selected ? ", selected" : ""}`}
                   >
                     <ClientPhotoImage
@@ -1655,8 +1690,14 @@ function ClientGalleryWorkspace() {
           photos={photos}
           photoId={viewerPhotoId}
           selectedPhotoIds={selectedPhotoIds}
+          actionError={error}
+          selectionSaving={Boolean(savingPhotoId)}
+          selectionLocked={selectionStatus === "submitted"}
           onSelectToggle={(id) => void handleSelectionToggle(id)}
-          onNavigate={setViewerPhotoId}
+          onNavigate={(id) => {
+            setError("");
+            setViewerPhotoId(id);
+          }}
           onClose={() => setViewerPhotoId(null)}
           totalPhotos={totalPhotos}
           hasMorePhotos={hasMorePhotos}
