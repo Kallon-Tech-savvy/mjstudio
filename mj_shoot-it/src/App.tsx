@@ -158,6 +158,8 @@ function HomePage() {
 function PhotographerLoginPage() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -168,7 +170,7 @@ function PhotographerLoginPage() {
     setIsSubmitting(true);
 
     try {
-      await photographerLogin({ email, password });
+      await photographerLogin({ email, password, rememberMe });
       navigate("/photographer/dashboard", { replace: true });
     } catch (caughtError) {
       setError(
@@ -198,6 +200,7 @@ function PhotographerLoginPage() {
             <span>Email</span>
             <input
               type="email"
+              autoComplete="username"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               placeholder="photographer@studio.com"
@@ -205,16 +208,41 @@ function PhotographerLoginPage() {
             />
           </label>
 
-          <label className="field">
-            <span>Password</span>
+          <div className="field">
+            <label htmlFor="login-password">Password</label>
+            <div className="password-control">
+              <input
+                id="login-password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="••••••••"
+                required
+              />
+              <button
+                type="button"
+                className="secondary-button password-toggle"
+                aria-controls="login-password"
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((current) => !current)}
+              >
+                {showPassword ? "Hide password" : "Show password"}
+              </button>
+            </div>
+          </div>
+          <label className="remember-login">
             <input
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder="••••••••"
-              required
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(event) => setRememberMe(event.target.checked)}
+              aria-describedby="remember-login-help"
             />
+            Keep me signed in
           </label>
+          <p id="remember-login-help" className="field-help">
+            Up to 30 days on this device. Leave unchecked on shared devices.
+          </p>
 
           {error ? (
             <div className="error-box" role="alert">

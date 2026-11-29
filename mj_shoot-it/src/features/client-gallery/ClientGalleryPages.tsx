@@ -10,6 +10,7 @@ import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { ActionButton } from "@/components/ActionButton";
 import { ClientDeliveryStatus } from "@/components/ClientDeliveryStatus";
 import { ClientPhotoImage } from "@/components/ClientPhotoImage";
+import { CollectionControls } from "@/components/CollectionControls";
 import { GalleryJourney } from "@/components/GalleryJourney";
 import { ModalDialog } from "@/components/ModalDialog";
 import {
@@ -28,6 +29,7 @@ import {
   submitSelection,
   verifyClientAccess,
 } from "@/lib/api";
+import type { ClientPhotoFilters } from "@/lib/collection-filters";
 import { loadClientPhotosForIds } from "@/lib/load-client-photos";
 import { useDeliveryDownloads } from "@/lib/use-delivery-downloads";
 import { useRetryableLoad } from "@/lib/use-retryable-load";
@@ -1479,6 +1481,16 @@ function ClientGalleryWorkspace() {
   const { galleryId } = useParams();
   const choiceFeedback = useSuccessFeedback<string>(galleryId);
   const [galleryName, setGalleryName] = useState("Gallery");
+  const [photoFilters, setPhotoFilters] = useState<ClientPhotoFilters>({});
+  const [applyingFilters, setApplyingFilters] = useState(false);
+  const browseRequest = useRef(0);
+  const browseLocked = useRef(false);
+  useEffect(
+    () => () => {
+      browseRequest.current += 1;
+    },
+    [],
+  );
   const [photos, setPhotos] = useState<ClientPhoto[]>([]);
   const [deliveryIsReleased, setDeliveryIsReleased] = useState(false);
   const [canDownload, setCanDownload] = useState(false);
@@ -1635,17 +1647,69 @@ function ClientGalleryWorkspace() {
     }
   };
 
+  async function applyPhotoFilters(filters: ClientPhotoFilters) {
+    if (
+      !galleryId ||
+      browseLocked.current ||
+      applyingFilters ||
+      isLoadingMore ||
+      savingPhotoId
+    )
+      return;
+    browseLocked.current = true;
+    const version = ++browseRequest.current;
+    setApplyingFilters(true);
+    setError("");
+    try {
+      const response = await listClientPhotos(galleryId, 1, 20, filters);
+      if (version !== browseRequest.current) return;
+      setPhotos(response.items);
+      setTotalPhotos(response.total);
+      setCurrentPage(1);
+      setPhotoFilters(filters);
+      setViewerPhotoId(null);
+    } catch (caught) {
+      if (version === browseRequest.current)
+        setError(
+          caught instanceof ApiError &&
+            (caught.status === 401 || caught.status === 403)
+            ? "Gallery access could not be verified. Reopen your latest invitation or contact your photographer."
+            : "Could not apply photo filters. Your previous photos and choices are unchanged. Try again.",
+        );
+    } finally {
+      if (version === browseRequest.current) {
+        setApplyingFilters(false);
+        browseLocked.current = false;
+      }
+    }
+  }
+
   const hasMorePhotos = photos.length < totalPhotos;
 
   const handleLoadMore = async (): Promise<string | null> => {
-    if (!galleryId || isLoadingMore || !hasMorePhotos) return null;
+    if (
+      !galleryId ||
+      browseLocked.current ||
+      isLoadingMore ||
+      applyingFilters ||
+      !hasMorePhotos
+    )
+      return null;
 
+    browseLocked.current = true;
+    const version = ++browseRequest.current;
     const nextPage = currentPage + 1;
     setIsLoadingMore(true);
     setError("");
 
     try {
-      const response = await listClientPhotos(galleryId, nextPage, 20);
+      const response = await listClientPhotos(
+        galleryId,
+        nextPage,
+        20,
+        photoFilters,
+      );
+      if (version !== browseRequest.current) return null;
       const incoming = response.items ?? [];
       const existingIds = new Set(photos.map((photo) => photo.photoId));
       const newPhotos = incoming.filter(
@@ -1664,7 +1728,10 @@ function ClientGalleryWorkspace() {
       );
       return null;
     } finally {
-      setIsLoadingMore(false);
+      if (version === browseRequest.current) {
+        setIsLoadingMore(false);
+        browseLocked.current = false;
+      }
     }
   };
 
@@ -1832,15 +1899,27 @@ function ClientGalleryWorkspace() {
           <strong>{selectedPhotoIds.size} selected</strong>
           <span>
             {totalPhotos} {totalPhotos === 1 ? "photograph" : "photographs"}
+            {photoFilters.q ? " matching your search" : ""}
           </span>
         </div>
 
+        <CollectionControls
+          kind="clientPhotos"
+          value={photoFilters}
+          busy={applyingFilters || isLoadingMore || Boolean(savingPhotoId)}
+          onApply={(filters) => void applyPhotoFilters(filters)}
+        />
         <div
           id="gallery-photos"
           tabIndex={-1}
           className="photo-grid client-photo-grid"
         >
-          {photos.length === 0 ? (
+          {photos.length === 0 && photoFilters.q ? (
+            <div className="empty-state">
+              <h2>No matching photographs</h2>
+              <p>Clear filters to return to all photographs in this gallery.</p>
+            </div>
+          ) : photos.length === 0 ? (
             <div className="empty-state">
               <strong>Your gallery is taking shape.</strong>
               <span>
@@ -1955,7 +2034,7 @@ function ClientGalleryWorkspace() {
               type="button"
               className="button-ghost"
               onClick={() => void handleLoadMore()}
-              disabled={isLoadingMore}
+              disabled={isLoadingMore || applyingFilters}
             >
               {isLoadingMore ? "Loading…" : "Load more photographs"}
             </button>

@@ -82,7 +82,20 @@ async function studio(
           json: { error: { message: "Please retry loading" } },
         });
       }
-      return respond(options.galleries ?? []);
+      const query =
+        new URL(route.request().url()).searchParams.get("q")?.toLowerCase() ??
+        "";
+      const rows = (options.galleries ?? []) as Array<{
+        name?: string;
+        clientName?: string;
+      }>;
+      return respond(
+        rows.filter((row) =>
+          `${row.name ?? ""} ${row.clientName ?? ""}`
+            .toLowerCase()
+            .includes(query),
+        ),
+      );
     }
     if (path === `/api/galleries/${gallery.id}`) return respond(gallery);
     if (path.endsWith("/delivery"))
@@ -200,9 +213,12 @@ test("recent galleries: filter, empty results, and focus the new gallery form", 
     page.getByRole("link", { name: /Augusta · Portraits/ }),
   ).toBeVisible();
   await page.getByRole("searchbox").fill("Paul");
+  await page
+    .getByRole("button", { name: "Apply filters", exact: true })
+    .click();
   await expect(
     page.getByText(
-      "No matches on this page. Try another name or browse another page.",
+      "No galleries match these filters. Clear filters to see all galleries.",
     ),
   ).toBeVisible();
   await page.getByRole("button", { name: "+ New gallery" }).click();

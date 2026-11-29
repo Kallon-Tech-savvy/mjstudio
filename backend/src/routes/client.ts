@@ -1,3 +1,4 @@
+import { clientPhotoFiltersSchema } from '../services/catalog-filters.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { CLIENT_COOKIE, clientCookieName, clientCookiePath, clientRequestToken, requireClientAuth, type AuthenticatedRequest } from '../middleware/authentication.js';
@@ -64,8 +65,13 @@ export function clientRouter(services: ApplicationServices) {
     catch (error) { next(error); }
   });
   router.get('/galleries/:galleryId/photos', auth, async (req: AuthenticatedRequest, res, next) => {
-    try { const { galleryId } = parseInput(galleryParamSchema, req.params); const page = parseInput(paginationSchema, req.query); const currentPage = page.page ?? 1; const limit = page.limit ?? 20; await services.clientSessions.assertGallery(req.client!, galleryId); const result = await services.catalog.listClientPhotos(req.client!, galleryId, currentPage, limit); res.json({ ...collectionEnvelope(result.items), meta: { count: result.items.length, total: result.total, page: currentPage, limit } }); }
-    catch (error) { next(error); }
+    try {
+      const { galleryId } = parseInput(galleryParamSchema, req.params);
+      const { page, limit, ...filters } = parseInput(paginationSchema.extend(clientPhotoFiltersSchema.shape), req.query);
+      await services.clientSessions.assertGallery(req.client!, galleryId);
+      const result = await services.catalog.listClientPhotos(req.client!, galleryId, page, limit, filters);
+      res.json({ ...collectionEnvelope(result.items), meta: { count: result.items.length, total: result.total, page, limit } });
+    } catch (error) { next(error); }
   });
   router.put('/galleries/:galleryId/photos/:photoId/selection', auth, async (req: AuthenticatedRequest, res, next) => {
     try { const { galleryId } = parseInput(galleryParamSchema, req.params); const { photoId } = parseInput(photoParamSchema, req.params); requireJsonBody(req.body); const { selected } = parseInput(selectionSchema, req.body, 'INVALID_SELECTION'); await services.clientSessions.assertGallery(req.client!, galleryId); res.json(successEnvelope(await services.selections.setSelection(req.client!, photoId, selected))); }

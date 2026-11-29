@@ -1,3 +1,9 @@
+import type {
+  ClientPhotoFilters,
+  GalleryFilters,
+  PhotoFilters,
+} from "./collection-filters";
+import { filterQuery } from "./collection-filters";
 export type ApiEnvelope<T> = {
   data: T;
   meta?: Record<string, unknown>;
@@ -249,6 +255,7 @@ export async function getPhotographerMe(): Promise<{
 export async function photographerLogin(input: {
   email: string;
   password: string;
+  rememberMe?: boolean;
 }): Promise<{ user: PhotographerUser; authenticated: boolean }> {
   return apiRequest<{ user: PhotographerUser; authenticated: boolean }>(
     "/auth/login",
@@ -280,9 +287,10 @@ export async function listClients(
 export async function listGalleries(
   page = 1,
   limit = 20,
+  filters: GalleryFilters = {},
 ): Promise<{ items: GalleryRecord[]; total: number }> {
   return apiCollectionRequest(
-    `/galleries?page=${page}&limit=${limit}`,
+    `/galleries?page=${page}&limit=${limit}${filterQuery(filters)}`,
     normalizeGallery,
   );
 }
@@ -350,9 +358,10 @@ export async function listGalleryPhotos(
   galleryId: string,
   page = 1,
   limit = 20,
+  filters: PhotoFilters = {},
 ): Promise<{ items: PhotoRecord[]; total: number }> {
   return apiCollectionRequest(
-    `/galleries/${galleryId}/photos?page=${page}&limit=${limit}`,
+    `/galleries/${galleryId}/photos?page=${page}&limit=${limit}${filterQuery(filters)}`,
     (item) => normalizePhoto(item, galleryId),
   );
 }
@@ -561,9 +570,10 @@ export async function listClientPhotos(
   galleryId: string,
   page = 1,
   limit = 20,
+  filters: ClientPhotoFilters = {},
 ): Promise<{ items: ClientPhoto[]; total: number }> {
   return apiCollectionRequest<ClientPhoto>(
-    `/client/galleries/${galleryId}/photos?page=${page}&limit=${limit}`,
+    `/client/galleries/${galleryId}/photos?page=${page}&limit=${limit}${filterQuery(filters)}`,
     (item) => ({
       photoId: String(item.photoId ?? item.id ?? ""),
       position: Number(item.position ?? 0),

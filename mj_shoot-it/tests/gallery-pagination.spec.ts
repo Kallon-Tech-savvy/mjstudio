@@ -46,15 +46,10 @@ for (const width of [390, 1280]) {
     });
     await page.goto("/photographer/galleries");
     await expect(page.getByText("Page 1 of 2 · 21 galleries")).toBeVisible();
-    await page.getByLabel("Find on this page").fill("missing");
-    await expect(
-      page.getByText("No matches on this page.", { exact: false }),
-    ).toBeVisible();
     await page.getByRole("button", { name: "Next page" }).click();
     await expect(page.getByRole("alert")).toContainText(
       "Unable to load this page.",
     );
-    await page.getByLabel("Find on this page").fill("");
     await expect(
       page.getByRole("link", { name: /Portrait session 0 / }),
     ).toBeVisible();

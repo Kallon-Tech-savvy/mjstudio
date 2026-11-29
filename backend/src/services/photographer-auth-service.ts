@@ -30,12 +30,12 @@ export interface PasswordVerifier {
 export class PhotographerAuthService {
   constructor(private readonly database: Database, private readonly passwords: PasswordVerifier, private readonly createId: () => string = randomUUID) {}
 
-  async login(email: string, password: string) {
+  async login(email: string, password: string, rememberMe = false) {
     const identity = await this.passwords.verify(email, password);
     if (!identity) throw new UnauthorizedError('Invalid email or password.', 'INVALID_CREDENTIALS');
     const sessionToken = randomBytes(32).toString('base64url');
     const sessionId = this.createId();
-    const expiresAt = new Date(Date.now() + 8 * 60 * 60 * 1000);
+    const expiresAt = new Date(Date.now() + (rememberMe === true ? 30 * 24 : 8) * 60 * 60 * 1000);
     const created = await this.database.query(
       `INSERT INTO photographer_sessions (id, user_id, token_hash, expires_at)
        VALUES ($1, $2, $3, $4) RETURNING id`, [sessionId, identity.userId, hash(sessionToken), expiresAt]);

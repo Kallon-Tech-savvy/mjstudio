@@ -1,3 +1,4 @@
+import { photoFiltersSchema } from '../services/catalog-filters.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { requirePhotographerAuth, type AuthenticatedRequest } from '../middleware/authentication.js';
@@ -23,8 +24,12 @@ export function photosRouter(services: ApplicationServices) {
     } catch (error) { next(error); }
   });
   router.get('/galleries/:galleryId/photos', auth, async (req: AuthenticatedRequest, res, next) => {
-    try { const { galleryId } = parseInput(galleryParamSchema, req.params); const page = parseInput(paginationSchema, req.query); const currentPage = page.page ?? 1; const limit = page.limit ?? 20; const result = await services.photos.list(req.user!, galleryId, currentPage, limit); res.json({ ...collectionEnvelope(result.items), meta: { count: result.items.length, total: result.total, page: currentPage, limit } }); }
-    catch (error) { next(error); }
+    try {
+      const { galleryId } = parseInput(galleryParamSchema, req.params);
+      const { page, limit, ...filters } = parseInput(paginationSchema.extend(photoFiltersSchema.shape), req.query);
+      const result = await services.photos.list(req.user!, galleryId, page, limit, filters);
+      res.json({ ...collectionEnvelope(result.items), meta: { count: result.items.length, total: result.total, page, limit } });
+    } catch (error) { next(error); }
   });
   router.put('/galleries/:galleryId/photos/reorder', auth, async (req: AuthenticatedRequest, res, next) => {
     try { const { galleryId } = parseInput(galleryParamSchema, req.params); requireJsonBody(req.body); const { photoIds } = parseInput(reorderSchema, req.body, 'INVALID_PHOTO_ORDER'); res.json(successEnvelope({ photoIds: await services.photos.reorder(req.user!, galleryId, photoIds) })); }

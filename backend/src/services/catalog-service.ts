@@ -1,3 +1,4 @@
+import { galleryFilters, photoFilters, clientPhotoFilters, galleryOrder, photoOrder, clientPhotoOrder, type GalleryFilters, type PhotoFilters, type ClientPhotoFilters } from './catalog-filters.js';
 import type { PhotographerContext, ClientContext } from '../auth/context.js';
 import { ForbiddenError, NotFoundError, ValidationError } from '../errors.js';
 import type { Database } from './service-common.js';
@@ -61,8 +62,9 @@ export class CatalogService {
     return result.rows[0];
   }
 
-  async listGalleries(actor: PhotographerContext, page: number, limit: number) {
+  async listGalleries(actor: PhotographerContext, page: number, limit: number, filters: GalleryFilters = {}) {
     validatePage(page, limit);
+    const options = galleryFilters(filters);
     const offset = (page - 1) * limit;
     const [items, count] = await Promise.all([
       this.database.query(
@@ -91,18 +93,24 @@ export class CatalogService {
               ORDER BY a.created_at DESC
               LIMIT 1
            ) ga ON TRUE
-          WHERE g.studio_id = $2 AND g.archived_at IS NULL ORDER BY g.created_at DESC, g.id LIMIT $3 OFFSET $4`,
-        [actor.userId, actor.studioId, limit, offset]),
+          WHERE g.studio_id = $2 AND g.archived_at IS NULL
+            AND strpos(lower(g.name || ' ' || c.name), lower($5)) > 0
+            AND ($6 = 'all' OR g.publication_status = $6)
+          ORDER BY ${galleryOrder[options.sort]} LIMIT $3 OFFSET $4`,
+        [actor.userId, actor.studioId, limit, offset, options.q, options.visibility]),
       this.database.query<{ count: string }>(
-        `SELECT COUNT(*)::text AS count FROM galleries g JOIN gallery_members gm ON gm.gallery_id = g.id AND gm.user_id = $1
+        `SELECT COUNT(*)::text AS count FROM galleries g JOIN clients c ON c.id = g.client_id JOIN gallery_members gm ON gm.gallery_id = g.id AND gm.user_id = $1
           JOIN studio_members sm ON sm.studio_id = g.studio_id AND sm.user_id = $1
-          WHERE g.studio_id = $2 AND g.archived_at IS NULL`, [actor.userId, actor.studioId]),
+          WHERE g.studio_id = $2 AND g.archived_at IS NULL
+            AND strpos(lower(g.name || ' ' || c.name), lower($3)) > 0
+            AND ($4 = 'all' OR g.publication_status = $4)`, [actor.userId, actor.studioId, options.q, options.visibility]),
     ]);
     return { items: items.rows, total: Number(count.rows[0]?.count ?? 0) };
   }
 
-  async listPhotos(actor: PhotographerContext, galleryId: string, page: number, limit: number) {
+  async listPhotos(actor: PhotographerContext, galleryId: string, page: number, limit: number, filters: PhotoFilters = {}) {
     validatePage(page, limit);
+    const options = photoFilters(filters);
     const offset = (page - 1) * limit;
     const membership = await this.database.query(
       `SELECT 1 FROM galleries g JOIN gallery_members gm ON gm.gallery_id = g.id AND gm.user_id = $1
@@ -112,8 +120,10 @@ export class CatalogService {
     const [items, count] = await Promise.all([
       this.database.query(
         `SELECT id, gallery_id AS "galleryId", filename, status, position, created_at AS "createdAt"
-           FROM photos WHERE gallery_id = $1 AND deleted_at IS NULL ORDER BY position, id LIMIT $2 OFFSET $3`, [galleryId, limit, offset]),
-      this.database.query<{ count: string }>('SELECT COUNT(*)::text AS count FROM photos WHERE gallery_id = $1 AND deleted_at IS NULL', [galleryId]),
+           FROM photos WHERE gallery_id = $1 AND deleted_at IS NULL
+             AND strpos(lower(filename), lower($4)) > 0 AND ($5 = 'all' OR status = $5)
+           ORDER BY ${photoOrder[options.sort]} LIMIT $2 OFFSET $3`, [galleryId, limit, offset, options.q, options.status]),
+      this.database.query<{ count: string }>(`SELECT COUNT(*)::text AS count FROM photos WHERE gallery_id = $1 AND deleted_at IS NULL AND strpos(lower(filename), lower($2)) > 0 AND ($3 = 'all' OR status = $3)`, [galleryId, options.q, options.status]),
     ]);
     return { items: items.rows, total: Number(count.rows[0]?.count ?? 0) };
   }
@@ -231,8 +241,9 @@ export class CatalogService {
     };
   }
 
-  async listClientPhotos(client: ClientContext, galleryId: string, page: number, limit: number) {
+  async listClientPhotos(client: ClientContext, galleryId: string, page: number, limit: number, filters: ClientPhotoFilters = {}) {
     validatePage(page, limit);
+    const options = clientPhotoFilters(filters);
     if (client.galleryId !== galleryId) throw new NotFoundError('GALLERY_NOT_FOUND', 'Gallery not found.');
     if (!this.photoRepresentations) throw new Error('Photo representation service is not configured.');
     const offset = (page - 1) * limit;
@@ -249,17 +260,21 @@ export class CatalogService {
               JOIN galleries g ON g.id = ga.gallery_id
               WHERE cs.id = $4 AND ga.id = $5 AND ga.gallery_id = p.gallery_id AND cs.revoked_at IS NULL AND ga.revoked_at IS NULL
                 AND g.publication_status = 'published' AND g.archived_at IS NULL
+                AND (g.expires_at IS NULL OR g.expires_at > NOW())
                 AND (cs.expires_at IS NULL OR cs.expires_at > NOW()) AND (ga.expires_at IS NULL OR ga.expires_at > NOW()))
-          ORDER BY p.position, p.id LIMIT $2 OFFSET $3`, [galleryId, limit, offset, client.clientSessionId, client.galleryAccessId]),
+            AND strpos(lower(p.filename), lower($6)) > 0
+          ORDER BY ${clientPhotoOrder[options.sort]} LIMIT $2 OFFSET $3`, [galleryId, limit, offset, client.clientSessionId, client.galleryAccessId, options.q]),
       this.database.query<{ count: string }>(
         `SELECT COUNT(*)::text AS count FROM photos p WHERE p.gallery_id = $1 AND p.deleted_at IS NULL AND p.status = 'active'
           AND EXISTS (SELECT 1 FROM client_sessions cs JOIN gallery_access ga ON ga.id = cs.gallery_access_id
             JOIN galleries g ON g.id = ga.gallery_id
             WHERE cs.id = $2 AND ga.id = $3 AND ga.gallery_id = p.gallery_id AND cs.revoked_at IS NULL AND ga.revoked_at IS NULL
               AND g.publication_status = 'published' AND g.archived_at IS NULL
+                AND (g.expires_at IS NULL OR g.expires_at > NOW())
               AND (cs.expires_at IS NULL OR cs.expires_at > NOW()) AND (ga.expires_at IS NULL OR ga.expires_at > NOW()))
           AND EXISTS (SELECT 1 FROM photo_assets pa WHERE pa.photo_id = p.id AND pa.type = 'thumbnail' AND pa.state = 'current'
-            AND pa.upload_status = 'uploaded' AND pa.processing_status = 'ready')`, [galleryId, client.clientSessionId, client.galleryAccessId]),
+            AND pa.upload_status = 'uploaded' AND pa.processing_status = 'ready')
+          AND strpos(lower(p.filename), lower($4)) > 0`, [galleryId, client.clientSessionId, client.galleryAccessId, options.q]),
     ]);
     const resolvedItems = await Promise.all(items.rows.map(async (item) => ({
       photoId: item.id,
@@ -271,7 +286,7 @@ export class CatalogService {
         width: item.thumbnailWidth,
         height: item.thumbnailHeight,
         mimeType: item.thumbnailMimeType,
-      }, 1800),
+      }, 600),
     })));
     return { items: resolvedItems, total: Number(count.rows[0]?.count ?? 0) };
   }

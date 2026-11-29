@@ -8,6 +8,7 @@ import { successEnvelope } from '../utils/response.js';
 
 const loginSchema = z.object({
   email: z.string().trim().email({ message: 'Email is required.' }),
+  rememberMe: z.boolean().default(false),
   password: z.string().min(8, 'Password must be at least 8 characters long.'),
 });
 
@@ -29,9 +30,9 @@ export function authRouter(services: ApplicationServices) {
     try {
       const payload = validateLoginPayload(req.body);
       await services.rateLimits.assertAllowed(`login:${req.ip}`, 'login');
-      const result = await services.auth.login(payload.email, payload.password);
+      const result = await services.auth.login(payload.email, payload.password, payload.rememberMe);
       res.cookie(PHOTOGRAPHER_COOKIE, result.sessionToken, {
-        httpOnly: true, secure: true, sameSite: 'lax', path: '/', expires: result.expiresAt,
+        httpOnly: true, secure: true, sameSite: 'lax', path: '/', ...(payload.rememberMe ? { expires: result.expiresAt } : {}),
       });
       const { userId, email, displayName, studioId, role } = result.context;
       res.status(200).json(successEnvelope({ user: { userId, email, displayName, studioId, role }, authenticated: true }));

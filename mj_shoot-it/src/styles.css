@@ -3504,3 +3504,76 @@ button:enabled:active {
     scale: none;
   }
 }
+
+.password-control {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.password-control input {
+  flex: 1;
+  min-width: 0;
+}
+.password-toggle {
+  flex: 0 0 auto;
+  padding-inline: 10px;
+  font-size: 0.85rem;
+}
+.remember-login {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+}
+.remember-login input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--brand);
+}
+.collection-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  padding-block: 1rem;
+}
+.collection-controls .field {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+.collection-controls .collection-search {
+  flex-basis: 220px;
+}
+.collection-controls input,
+.collection-controls select {
+  width: 100%;
+  min-height: 44px;
+}
+.collection-control-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.collection-controls > .field-help {
+  flex: 1 0 100%;
+  margin: 0;
+}
+@media (max-width: 480px) {
+  .collection-controls .field,
+  .collection-controls .collection-search {
+    flex-basis: 100%;
+  }
+  .collection-control-actions {
+    width: 100%;
+  }
+}
+.collection-controls-panel {
+  margin-block: 0.75rem;
+}
+.collection-controls-panel > summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 10px;
+  font-weight: 600;
+}
