@@ -1,9 +1,11 @@
 # Vercel deployment
 
-MJ Studio uses Vercel Services (currently Beta) to deploy the Vite frontend and
-Express API together under one HTTPS origin. The root `vercel.json` sends `/api`
-and its descendants to the backend before the frontend catch-all. Frontend deep
-links resolve to `index.html`; API errors must never resolve to HTML.
+MJ Studio uses Vercel's Build Output API to package the Vite frontend and an
+isolated Express function under one HTTPS origin. The root `vercel.json` builds
+both applications; `scripts/package-vercel.mjs` writes routing, static assets,
+an explicit `.mjs` API entry, migration assets and production-only dependencies
+into `.vercel/output`. `/api` and its descendants reach the API before the SPA
+fallback; existing static files are served before frontend deep links.
 
 ## Current stage
 
@@ -16,8 +18,8 @@ these dependencies and the real studio/client journey have been verified.
 ## Project and environment
 
 Use the `mjstudio` project in the `kallon-tech-savvys-projects` team. Keep Root
-Directory at the repository root and Node.js at 22.x, matching CI. Each service
-installs from its own lockfile. Do not set the root to `mj_shoot-it`, because that
+Directory at the repository root and Node.js at 22.x, matching CI. Both applications
+install from their own lockfiles. Do not set the root to `mj_shoot-it`, because that
 would omit the backend and root routing configuration.
 
 Configure `DATABASE_URL` directly in Vercel's project environment settings. Use the
@@ -36,9 +38,11 @@ grant trusted-origin access. Leave `VITE_API_BASE_URL` unset to use same-origin
 ## API lifecycle
 
 `backend/src/index.ts` defines the Express app for Vercel. The backend build
-bundles application modules into `dist/vercel/index.mjs`, loaded by the explicit
-`backend/vercel.mjs` deployment entry. This preserves ESM semantics when Vercel
-relocates files; merely including the source package metadata was insufficient. The local development
+bundles application modules into `dist/vercel/index.mjs`. The packaging script
+copies this into the isolated API function with explicit Node.js 22 configuration,
+production-only dependencies and SQL assets. No source framework autodetection is
+used for runtime packaging.
+The local development
 entry remains `backend/src/server.ts`. The hosted entry does not open a listener,
 exit the process, use local file storage, apply migrations, or start polling loops.
 It initializes the real database-backed services on the first request, shares that

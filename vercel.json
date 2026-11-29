@@ -1,44 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "services": {
-    "frontend": {
-      "root": "mj_shoot-it",
-      "framework": "vite",
-      "installCommand": "npm ci",
-      "buildCommand": "npm run build",
-      "outputDirectory": "dist",
-      "rewrites": [
-        {
-          "source": "/(.*)",
-          "destination": "/index.html"
-        }
-      ]
-    },
-    "backend": {
-      "root": "backend",
-      "framework": "express",
-      "entrypoint": "vercel.mjs",
-      "installCommand": "npm ci",
-      "functions": {
-        "vercel.mjs": {
-          "includeFiles": "dist/vercel/migrations/**/*.sql"
-        }
-      },
-      "buildCommand": "npm run build"
-    }
-  },
-  "rewrites": [
-    {
-      "source": "/api/:path*",
-      "destination": {
-        "service": "backend"
-      }
-    },
-    {
-      "source": "/:path*",
-      "destination": {
-        "service": "frontend"
-      }
-    }
-  ]
+  "framework": null,
+  "installCommand": "npm run install:all",
+  "buildCommand": "npm run build && node scripts/package-vercel.mjs"
 }
