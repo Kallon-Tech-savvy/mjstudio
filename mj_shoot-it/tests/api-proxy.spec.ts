@@ -1,9 +1,18 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:http";
+import { stripVTControlCharacters } from "node:util";
 import { expect, test } from "@playwright/test";
 
 async function frontend(target: string) {
+  // Exercise the colored startup output used by GitHub's CI environment too.
+  const environment: NodeJS.ProcessEnv = {
+    ...process.env,
+    API_PROXY_TARGET: target,
+    VITE_API_BASE_URL: "/api",
+    FORCE_COLOR: "1",
+  };
+  delete environment.NO_COLOR;
   const child = spawn(
     process.execPath,
     [
@@ -16,11 +25,7 @@ async function frontend(target: string) {
     ],
     {
       cwd: process.cwd(),
-      env: {
-        ...process.env,
-        API_PROXY_TARGET: target,
-        VITE_API_BASE_URL: "/api",
-      },
+      env: environment,
       stdio: ["ignore", "pipe", "pipe"],
     },
   );
@@ -35,8 +40,12 @@ async function frontend(target: string) {
         clearTimeout(timer);
         reject(new Error("Test frontend exited before startup"));
       });
+      let output = "";
       child.stdout.on("data", (chunk) => {
-        const match = String(chunk).match(/http:\/\/127\.0\.0\.1:\d+/);
+        output += String(chunk);
+        const match = stripVTControlCharacters(output).match(
+          /http:\/\/127\.0\.0\.1:\d+/,
+        );
         if (match) {
           clearTimeout(timer);
           resolve(match[0]);
