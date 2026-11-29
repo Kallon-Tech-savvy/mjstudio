@@ -86,6 +86,39 @@ afterEach(async () => {
 afterAll(async () => { await pool.end(); });
 
 describe('PostgreSQL gallery journey', () => {
+  it('downloads first published uploads before selection, preparation or release', async () => {
+    const f = await publishedFixture();
+    const sign = { createDownloadCapability: async () => ({ url: 'https://example.test/original.jpg', expiresAt: new Date() }) };
+    const downloads = new DownloadService(pool, sign as PhotoStorage);
+    const available = await deliveries.getClientDelivery(f.client, f.galleryId);
+    expect(available.isReleased).toBe(false);
+    expect(available.items.map(item => item.photoId)).toEqual([f.photoId]);
+    await expect(downloads.create(f.client, f.photoId)).resolves.toMatchObject({ url: 'https://example.test/original.jpg' });
+    const records = await pool.query('SELECT COUNT(*)::int AS count FROM gallery_deliveries WHERE gallery_id = $1', [f.galleryId]);
+    expect(records.rows[0].count).toBe(0);
+  });
+
+  it.each(['view-only', 'expired', 'gallery-expired', 'session-expired', 'revoked', 'session-revoked', 'unpublished', 'archived', 'deleted', 'unfinished', 'foreign-photo'] as const)(
+    'rejects first-upload downloads across the %s boundary', async boundary => {
+      const f = await publishedFixture(boundary === 'view-only' ? 'view' : 'view_download');
+      let photoId = f.photoId;
+      if (boundary === 'expired') await pool.query("UPDATE gallery_access SET created_at = NOW() - INTERVAL '1 day', expires_at = NOW() - INTERVAL '1 second' WHERE id = $1", [f.client.galleryAccessId]);
+      if (boundary === 'gallery-expired') await pool.query("UPDATE galleries SET created_at = NOW() - INTERVAL '1 day', expires_at = NOW() - INTERVAL '1 second' WHERE id = $1", [f.galleryId]);
+      if (boundary === 'session-expired') await pool.query("UPDATE client_sessions SET created_at = NOW() - INTERVAL '1 day', expires_at = NOW() - INTERVAL '1 second' WHERE id = $1", [f.client.clientSessionId]);
+      if (boundary === 'revoked') await pool.query('UPDATE gallery_access SET revoked_at = NOW() WHERE id = $1', [f.client.galleryAccessId]);
+      if (boundary === 'session-revoked') await pool.query('UPDATE client_sessions SET revoked_at = NOW() WHERE id = $1', [f.client.clientSessionId]);
+      if (boundary === 'unpublished') await pool.query("UPDATE galleries SET publication_status = 'unpublished' WHERE id = $1", [f.galleryId]);
+      if (boundary === 'archived') await pool.query('UPDATE galleries SET archived_at = NOW() WHERE id = $1', [f.galleryId]);
+      if (boundary === 'deleted') await pool.query('UPDATE photos SET deleted_at = NOW() WHERE id = $1', [photoId]);
+      if (boundary === 'unfinished') await pool.query("DELETE FROM photo_assets WHERE photo_id = $1 AND type = 'preview'", [photoId]);
+      if (boundary === 'foreign-photo') photoId = (await publishedFixture()).photoId;
+      let signed = false;
+      const sign = { createDownloadCapability: async () => { signed = true; return { url: 'https://example.test/forbidden', expiresAt: new Date() }; } };
+      await expect(new DownloadService(pool, sign as PhotoStorage).create(f.client, photoId)).rejects.toBeDefined();
+      expect(signed).toBe(false);
+    },
+  );
+
   it.each(['gallery', 'invitation'] as const)('rejects %s expiry at verification and for an existing session', async (boundary) => {
     const f = await publishedFixture();
     const grant = await access.reset(f.actor, f.galleryId, 'view_download');

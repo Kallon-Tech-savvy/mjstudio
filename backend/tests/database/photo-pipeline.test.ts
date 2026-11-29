@@ -312,7 +312,8 @@ describe('real image, storage and PostgreSQL pipeline', () => {
     expect(preview.status).toBe(200);
     expect(await sharp(preview.body).metadata()).toMatchObject({ format: 'webp', width: 1200, height: 800 });
     const downloads = new DownloadService(pool, f.storage);
-    await expect(downloads.create(client, f.photoId)).rejects.toMatchObject({ code: 'DOWNLOAD_NOT_READY' });
+    const firstUpload = await downloads.create(client, f.photoId);
+    expect((await binaryResponse(f.app, firstUpload.url)).status).toBe(200);
     const selections = new SelectionService(pool);
     await selections.setSelection(client, f.photoId, true);
     await selections.submitSelection(client);

@@ -3321,3 +3321,17 @@ button,
     grid-template-columns: 1fr;
   }
 }
+
+.download-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.download-choice input {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+}

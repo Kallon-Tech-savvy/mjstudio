@@ -957,11 +957,12 @@ function ClientDeliveryWorkspace() {
   const [photos, setPhotos] = useState<ClientPhoto[]>([]);
   const [galleryName, setGalleryName] = useState("Gallery");
   const [canDownload, setCanDownload] = useState(false);
+  const [downloadIds, setDownloadIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const downloads = useDeliveryDownloads(
     galleryId,
     delivery?.items ?? [],
-    canDownload && Boolean(delivery?.isReleased),
+    canDownload,
   );
   const [loadError, setLoadError] = useState("");
 
@@ -973,20 +974,34 @@ function ClientDeliveryWorkspace() {
         setLoadError("");
         setCanDownload(false);
         try {
-          const [galleryRes, deliveryRes] = await Promise.all([
+          const [galleryRes, deliveryRes, selectionRes] = await Promise.all([
             getClientGallery(galleryId),
             getClientDelivery(galleryId),
+            getClientSelection(galleryId).catch(() => null),
           ]);
-          const loadedPhotos = deliveryRes.isReleased
-            ? await loadClientPhotosForIds(
-                galleryId,
-                new Set(deliveryRes.items.map((item) => item.photoId)),
-              )
-            : [];
+          const loadedPhotos =
+            deliveryRes.items.length > 0
+              ? await loadClientPhotosForIds(
+                  galleryId,
+                  new Set(deliveryRes.items.map((item) => item.photoId)),
+                )
+              : [];
           if (!isCurrent()) return;
           setGalleryName(String(galleryRes.name ?? "Gallery"));
           setCanDownload(galleryRes.permission === "view_download");
           setDelivery(deliveryRes);
+          const favourites = new Set(
+            selectionRes?.items
+              ?.filter((item) => item.selected)
+              .map((item) => item.photoId) ?? [],
+          );
+          setDownloadIds(
+            new Set(
+              deliveryRes.items
+                .filter((item) => favourites.has(item.photoId))
+                .map((item) => item.photoId),
+            ),
+          );
           setPhotos(loadedPhotos);
         } catch (err) {
           if (isCurrent())
@@ -1034,20 +1049,20 @@ function ClientDeliveryWorkspace() {
       </main>
     );
 
-  if (!delivery || !delivery.isReleased) {
+  if (!delivery || delivery.items.length === 0) {
     return (
       <main className="page-shell">
         <div className="panel">
           <p className="eyebrow">{galleryName}</p>
           <h1>Your photographs are being prepared</h1>
           <p className="muted">
-            Your photographer is currently finishing your gallery. Once
-            released, your final photographs will appear here.
+            Your photographer is preparing your photographs. Ready uploads will
+            appear here.
           </p>
           <p id="delivery-wait-help">
             {canDownload
-              ? "Your invitation permits downloads. Your photographer must still release the final set before files can be downloaded."
-              : "This is a view-only invitation. Your photographer must release the final set to make it visible, and issue download access if you need files."}
+              ? "Your invitation permits downloads. Files appear when uploaded, processed and published. No selection or final release is required."
+              : "This is a view-only invitation. Ready uploads appear here once published. Ask your photographer for download access if you need files."}
           </p>
           <button
             type="button"
@@ -1085,16 +1100,29 @@ function ClientDeliveryWorkspace() {
   return (
     <main className="page-shell client-delivery-shell">
       <div className="panel">
-        <GalleryJourney stage="delivery" />
+        {delivery.isReleased ? (
+          <GalleryJourney stage="delivery" />
+        ) : (
+          <p className="eyebrow">
+            Ready gallery uploads · Optional final review
+          </p>
+        )}
         <div className="panel-header compact-header">
           <div>
             <p className="eyebrow">{galleryName}</p>
-            <h1>Your Final Photographs</h1>
+            <h1>
+              {delivery.isReleased
+                ? "Your Final Photographs"
+                : "Your Photographs"}
+            </h1>
             <p className="muted">
-              {deliveredItems.length} final photographs released on{" "}
+              {deliveredItems.length} photographs
+              {delivery.isReleased ? " released on " : " available now"}{" "}
               {delivery.releasedAt
                 ? new Date(delivery.releasedAt).toLocaleDateString()
-                : "recently"}
+                : delivery.isReleased
+                  ? "recently"
+                  : ""}
               .
             </p>
           </div>
@@ -1105,6 +1133,20 @@ function ClientDeliveryWorkspace() {
             >
               Back to gallery
             </Link>
+            {canDownload ? (
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={
+                  downloads.busy ||
+                  downloads.secondsUntilRetry > 0 ||
+                  downloadIds.size === 0
+                }
+                onClick={() => void downloads.downloadSelected(downloadIds)}
+              >
+                Download selected ({downloadIds.size})
+              </button>
+            ) : null}
             {canDownload && deliveredItems.length > 0 ? (
               <button
                 type="button"
@@ -1124,6 +1166,13 @@ function ClientDeliveryWorkspace() {
           </div>
         </div>
 
+        {canDownload ? (
+          <p className="field-help">
+            Tick the photographs you want, then choose Download selected. Saved
+            favourites are preselected when available. These download choices do
+            not change the favourites sent to your photographer.
+          </p>
+        ) : null}
         {downloads.busy ? (
           <button
             className="secondary-button"
@@ -1158,10 +1207,10 @@ function ClientDeliveryWorkspace() {
         ) : null}
         {canDownload && deliveredItems.length > 1 ? (
           <p className="muted">
-            Download all starts one file per photograph. Your browser may ask to
-            allow multiple downloads. Files are prepared gradually. Keep this
-            page open to preserve progress; check your browser to confirm each
-            file was saved.
+            Download all and Download selected save individual photographs,
+            never a ZIP. Your browser may ask to allow multiple downloads. Files
+            are prepared gradually. Keep this page open to preserve progress;
+            check your browser to confirm each file was saved.
           </p>
         ) : null}
 
@@ -1186,6 +1235,25 @@ function ClientDeliveryWorkspace() {
               <div className="photo-meta client-delivery-meta">
                 <strong>Photograph {item.position + 1}</strong>
                 <small>{item.filename}</small>
+                {canDownload ? (
+                  <label className="download-choice">
+                    <input
+                      type="checkbox"
+                      checked={downloadIds.has(item.photoId)}
+                      disabled={downloads.busy}
+                      aria-label={`Select photograph ${item.position + 1} for download`}
+                      onChange={() =>
+                        setDownloadIds((current) => {
+                          const next = new Set(current);
+                          if (next.has(item.photoId)) next.delete(item.photoId);
+                          else next.add(item.photoId);
+                          return next;
+                        })
+                      }
+                    />{" "}
+                    Select for download
+                  </label>
+                ) : null}
                 {canDownload ? (
                   <button
                     type="button"

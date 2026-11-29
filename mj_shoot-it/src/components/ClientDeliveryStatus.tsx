@@ -30,7 +30,9 @@ export function ClientDeliveryStatus({
           <h2>
             {verified && released
               ? "Your final photographs are ready"
-              : "When can I download?"}
+              : canDownload
+                ? "Download your photographs"
+                : "When can I download?"}
           </h2>
         </div>
         <span className="tag">
@@ -38,12 +40,16 @@ export function ClientDeliveryStatus({
         </span>
       </div>
       <div className="inline-actions">
-        {verified && released ? (
+        {canDownload || (verified && released) ? (
           <Link
             className="primary-button"
             to={`/client/gallery/${galleryId}/delivery`}
           >
-            {canDownload ? "Download final photos" : "View final photos"}
+            {canDownload
+              ? released && verified
+                ? "Download final photos"
+                : "Download photos"
+              : "View final photos"}
             <span aria-hidden="true"> ↓</span>
           </Link>
         ) : (
@@ -78,7 +84,7 @@ export function ClientDeliveryStatus({
           <dt>Your link permits</dt>
           <dd>
             {canDownload
-              ? "Downloading released final photographs"
+              ? "Downloading published, ready photographs"
               : "Viewing photographs only"}
           </dd>
         </div>
@@ -104,13 +110,20 @@ export function ClientDeliveryStatus({
               ? canDownload
                 ? "Final photographs are ready to download."
                 : "Final photographs are ready to view. This link is view only."
-              : "Waiting for your photographer to release the final photographs."}
+              : canDownload
+                ? "Ready uploads can be downloaded now. Final delivery is a separate, optional step."
+                : "Waiting for your photographer to release the final photographs."}
       </output>
       {loading ? null : error ? (
         <p role="alert">
           We couldn’t check whether your final photos are ready. Your saved
           choices are unchanged by this check. Retry below; if access has
           expired, reopen your latest invitation.
+        </p>
+      ) : canDownload && !released ? (
+        <p>
+          Happy with the first uploads? Download them now. Selecting favourites
+          and sending requests to your photographer are optional.
         </p>
       ) : released ? (
         <p>
@@ -123,16 +136,17 @@ export function ClientDeliveryStatus({
           {submitted
             ? "Your selection has been sent. Next, your photographer reviews and releases the final photographs."
             : "Next, choose your favourites and send your selection. Your photographer then reviews and releases the final photographs."}{" "}
-          Download permission alone does not release files.
+          Clients with download permission can download published, ready uploads
+          without sending a selection or waiting for final release.
         </p>
       )}
 
       <p id="download-boundary-help" className="field-help">
         {!canDownload
-          ? "Downloads require a download-enabled invitation and released final photographs. Contact your photographer for access."
+          ? "Downloads require a download-enabled invitation. Contact your photographer for access."
           : released && verified
             ? "On the next page, use Download all or Download beside a photograph. The browser confirms whether files were saved."
-            : "Downloads unlock here when your photographer releases the final set. Selecting favourites and sending them are separate steps."}
+            : "Open Download photos to save all, selected, or individual ready uploads as separate files. No ZIP and no final release required."}
       </p>
     </section>
   );

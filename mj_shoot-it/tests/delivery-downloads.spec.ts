@@ -1,6 +1,12 @@
 import { expect, type Page, test } from "@playwright/test";
 
-async function deliveryFixture(page: Page, count: number, failSecond = false) {
+async function deliveryFixture(
+  page: Page,
+  count: number,
+  failSecond = false,
+  released = true,
+  favourites: string[] = [],
+) {
   const requests: string[] = [];
   const requestTimes: number[] = [];
   let limited = failSecond;
@@ -42,10 +48,15 @@ async function deliveryFixture(page: Page, count: number, failSecond = false) {
     }
     if (path.endsWith("/selection"))
       return route.fulfill({
-        json: { data: { status: "submitted", items: [] } },
+        json: {
+          data: {
+            status: "submitted",
+            items: favourites.map((photoId) => ({ photoId, selected: true })),
+          },
+        },
       });
     if (path.endsWith("/delivery"))
-      return route.fulfill({ json: { data: { isReleased: true, items } } });
+      return route.fulfill({ json: { data: { isReleased: released, items } } });
     if (path.endsWith("/photos"))
       return route.fulfill({
         json: {
@@ -120,9 +131,12 @@ test("paces 64 files below the download limit and requires an explicit restart",
   page,
 }) => {
   test.setTimeout(60_000);
-  await page.clock.install();
+  const time = new Date();
+  await page.clock.install({ time });
+  await page.clock.pauseAt(time);
   const { requests, requestTimes } = await deliveryFixture(page, 64);
   await page.getByRole("button", { name: "Download all", exact: true }).click();
+  await page.clock.runFor(1);
   await expect(page.getByLabel("Download progress")).toContainText("1 of 64");
   for (let count = 2; count <= 64; count += 1) {
     await page.clock.runFor(1100);
@@ -215,4 +229,84 @@ test("a changed permission stops the queue with an access-specific next step", a
   );
   await expect(page.getByLabel("Download progress")).toContainText("1 of 3");
   expect(requests).toEqual(["photo-0"]);
+});
+
+for (const width of [390, 1440]) {
+  test(`first uploads can be downloaded individually or as selected files without release (${width}px)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const { requests } = await deliveryFixture(page, 3, false, false);
+    await expect(
+      page.getByRole("heading", { name: "Your Photographs", exact: true }),
+    ).toBeVisible();
+    await page
+      .getByRole("checkbox", {
+        name: "Select photograph 1 for download",
+        exact: true,
+      })
+      .check();
+    await page
+      .getByRole("checkbox", {
+        name: "Select photograph 3 for download",
+        exact: true,
+      })
+      .check();
+    const filenames: string[] = [];
+    page.on("download", (download) =>
+      filenames.push(download.suggestedFilename()),
+    );
+    await page
+      .getByRole("button", { name: "Download selected (2)", exact: true })
+      .click();
+    await expect.poll(() => requests.length).toBe(2);
+    expect(requests).toEqual(["photo-0", "photo-2"]);
+    await expect.poll(() => filenames.length).toBe(2);
+    expect(filenames).toEqual(["synthetic-0.txt", "synthetic-2.txt"]);
+    await expect(
+      page.getByRole("button", { name: "Download photograph 2", exact: true }),
+    ).toBeEnabled();
+    await page
+      .getByRole("button", { name: "Download photograph 2", exact: true })
+      .click();
+    await expect.poll(() => requests.length).toBe(3);
+    expect(requests[2]).toBe("photo-1");
+  });
+}
+
+test("download choices start from saved favourites and do not rewrite proofing selections", async ({
+  page,
+}) => {
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/selection") && request.method() !== "GET")
+      writes.push(request.method());
+  });
+  const { requests } = await deliveryFixture(page, 3, false, false, [
+    "photo-2",
+  ]);
+  await expect(
+    page.getByRole("checkbox", {
+      name: "Select photograph 3 for download",
+      exact: true,
+    }),
+  ).toBeChecked();
+  await page
+    .getByRole("checkbox", {
+      name: "Select photograph 3 for download",
+      exact: true,
+    })
+    .uncheck();
+  await page
+    .getByRole("checkbox", {
+      name: "Select photograph 2 for download",
+      exact: true,
+    })
+    .check();
+  await page
+    .getByRole("button", { name: "Download selected (1)", exact: true })
+    .click();
+  await expect.poll(() => requests.length).toBe(1);
+  expect(requests).toEqual(["photo-1"]);
+  expect(writes).toEqual([]);
 });

@@ -36,7 +36,7 @@ async function studio(page: Page, failRefresh = false) {
       }
       return ok({
         id: "delivery",
-        status: prepared ? "ready" : "pending",
+        status: prepared ? "preparing" : "pending",
         canPrepare: approved && !released,
         approvedCount: approved ? 1 : 0,
         totalSelectedCount: 1,
@@ -120,11 +120,14 @@ test("approval updates readiness and separates preparation from client release",
   await delivery
     .getByRole("button", { name: "Prepare final photographs" })
     .click();
+  await expect(
+    delivery.getByRole("button", { name: "Release to client", exact: true }),
+  ).toBeEnabled();
   await expect(delivery).toContainText("Prepared · not released");
   await expect(delivery.getByText("Ready for download")).toHaveCount(0);
   await delivery.screenshot({ path: "/tmp/mjstudio-studio-delivery.png" });
   await expect(delivery).toContainText(
-    "View + download links allow downloading after release",
+    "View + download links allow downloading published, ready photographs immediately",
   );
   await delivery.getByRole("button", { name: "Release to client" }).click();
   await expect(delivery.getByText("Final photographs released")).toBeVisible();
