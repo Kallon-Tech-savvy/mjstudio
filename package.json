@@ -6,7 +6,7 @@
   "license": "ISC",
   "author": "Alhaji C M Kallon",
   "scripts": {
-    "install:all": "npm ci --prefix backend && npm ci --prefix mj_shoot-it",
+    "install:all": "npm ci --include=dev --prefix backend && npm ci --include=dev --prefix mj_shoot-it",
     "dev:backend": "npm run dev --prefix backend",
     "dev:frontend": "npm run dev --prefix mj_shoot-it",
     "check:repository": "node scripts/check-repository.mjs",
