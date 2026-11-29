@@ -96,7 +96,7 @@ export function StudioDeliverySection({
 }) {
   const released = Boolean(delivery?.releasedAt);
   const prepared =
-    delivery?.status === "ready" &&
+    (delivery?.status === "preparing" || delivery?.status === "ready") &&
     Boolean(delivery.items.length) &&
     delivery.items.every((item) => item.status === "ready");
   const blocked = isProcessing || isRefreshing || Boolean(refreshError);
@@ -140,7 +140,8 @@ export function StudioDeliverySection({
       </ol>
       <p className="muted">
         View-only links allow viewing. View + download links allow downloading
-        after release. Check the permission in{" "}
+        published, ready photographs immediately. Final release is optional for
+        downloads. Check the permission in{" "}
         <a href="#client-access">Client access</a>; a replacement invitation
         must be shared with the client.
       </p>
@@ -173,7 +174,7 @@ export function StudioDeliverySection({
           <button
             type="button"
             className="primary-button"
-            disabled={blocked || !prepared || !delivery?.canPrepare}
+            disabled={blocked || !prepared}
             onClick={onRelease}
           >
             {processingAction === "release"
@@ -187,7 +188,7 @@ export function StudioDeliverySection({
           ) : null}
           <p className="field-help">
             {prepared
-              ? "Next: release this prepared set. Until then, the client cannot download it."
+              ? "Next: release this prepared set. Clients with download permission can already download published, ready uploads."
               : delivery?.canPrepare
                 ? "All selected photographs are approved. Next: prepare the final set."
                 : (delivery?.totalSelectedCount ?? 0) === 0

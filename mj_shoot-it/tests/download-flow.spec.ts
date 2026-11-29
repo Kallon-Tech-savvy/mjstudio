@@ -115,15 +115,18 @@ for (const width of [390, 1440]) {
             expect(downloads).toHaveLength(0);
           }
         } else {
-          await expect(
-            status.getByRole("button", { name: "Download final photos" }),
-          ).toBeDisabled();
-          await expect(status).toContainText(
-            "Download permission alone does not release files",
-          );
-          await status
-            .getByRole("link", { name: "View delivery status" })
-            .click();
+          if (permission === "view_download") {
+            await status
+              .getByRole("link", { name: "Download photos", exact: true })
+              .click();
+          } else {
+            await expect(
+              status.getByRole("button", { name: "Download final photos" }),
+            ).toBeDisabled();
+            await status
+              .getByRole("link", { name: "View delivery status" })
+              .click();
+          }
           await expect(
             page.getByRole("heading", {
               name: "Your photographs are being prepared",

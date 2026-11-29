@@ -203,23 +203,13 @@ export class DownloadService {
         JOIN galleries g ON g.id = p.gallery_id
         JOIN client_sessions cs ON cs.id = $3 JOIN gallery_access ga ON ga.id = cs.gallery_access_id
        WHERE p.id = $1 AND p.gallery_id = $2 AND p.deleted_at IS NULL AND p.status = 'active'
-         AND pa.type = 'original' AND pa.state = 'current' AND pa.upload_status = 'uploaded'
+         AND pa.type = 'original' AND pa.state = 'current' AND pa.upload_status = 'uploaded' AND pa.processing_status = 'not_required'
          AND EXISTS (SELECT 1 FROM photo_assets pv WHERE pv.photo_id = p.id AND pv.type = 'preview' AND pv.state = 'current' AND pv.upload_status = 'uploaded' AND pv.processing_status = 'ready')
          AND EXISTS (SELECT 1 FROM photo_assets pt WHERE pt.photo_id = p.id AND pt.type = 'thumbnail' AND pt.state = 'current' AND pt.upload_status = 'uploaded' AND pt.processing_status = 'ready')
          AND g.publication_status = 'published' AND g.archived_at IS NULL
+         AND (g.expires_at IS NULL OR g.expires_at > NOW())
          AND ga.id = $4 AND ga.gallery_id = p.gallery_id AND ga.permission = 'view_download'
          AND ga.revoked_at IS NULL AND cs.revoked_at IS NULL
-         AND EXISTS (
-           SELECT 1
-             FROM gallery_deliveries gd
-             JOIN gallery_delivery_items gdi ON gdi.delivery_id = gd.id
-            WHERE gd.gallery_id = p.gallery_id
-              AND gd.client_id = g.client_id
-              AND gd.released_at IS NOT NULL
-              AND gd.status IN ('ready', 'completed')
-              AND gdi.photo_id = p.id
-              AND gdi.status = 'ready'
-         )
          AND (ga.expires_at IS NULL OR ga.expires_at > NOW()) AND (cs.expires_at IS NULL OR cs.expires_at > NOW())`,
       [photoId, client.galleryId, client.clientSessionId, client.galleryAccessId]);
     const photo = result.rows[0];

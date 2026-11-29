@@ -1,48 +1,59 @@
-# Delivery interaction contract
+# Photo downloads and optional final delivery
 
-Download permission and release are separate server-enforced conditions. A
-`view_download` invitation authorizes downloads of released final photographs;
-it does not release a selection, prepared set or gallery originals.
+A `view_download` invitation authorizes individual downloads of published,
+processed gallery originals. Clients can accept the first uploads without
+submitting favourites or waiting for proofing, preparation or final release.
+Final delivery remains an optional curated set with its own explicit release.
 
 ## Client boundaries
 
-| Invitation | Final set | Visible action | Explanation and recovery |
-| --- | --- | --- | --- |
-| Download allowed | Released | Download final photos → Download all / individual Download | File names identify each download. Handoff progress reports browser actions, not confirmed disk saves. |
-| Download allowed | Not released | Disabled Download final photos + View delivery status | The photographer must approve, prepare and release the final set. Permission alone does not release files. |
-| View only | Released | View final photos | The invitation permits viewing. Ask the photographer for download access. |
-| View only | Not released | Disabled Download final photos + View delivery status | Release makes finals visible; a download-enabled invitation is also required for files. |
-| Either | Check pending/failed | Download unavailable + status retry | An unverified status cannot unlock downloads. A status refresh preserves saved choices and note drafts. |
+| Situation | Action and feedback |
+| --- | --- |
+| Download-enabled invitation, ready published uploads | Download photos → Download all, Download selected, or the named photograph. Each file downloads separately; no ZIP. |
+| Final set released | Download final photos opens the curated final set. Invitation permission still controls downloading. |
+| View-only invitation | Photos can be viewed; download controls are hidden and direct download requests are rejected. Ask the photographer for download access. |
+| No ready uploads | Explain that files appear once uploaded, processed and published. No selection is required. |
+| Expired/revoked access, unpublished/archived gallery, deleted/unfinished or foreign photo | The server rejects the individual download request without issuing a storage capability. |
+| Final-delivery status cannot be checked | Offer a status retry. Download-enabled clients can still open Download photos, whose availability and file requests are independently verified. |
 
-The gallery always exposes a dedicated Final photographs / Downloads panel near
-the title. The journey marks choosing, review/send, photographer review, and final
-photographs separately; a released set highlights the final stage. Its primary
-action precedes detailed explanation so it is visible on a
-phone. Access permission and photographer release have distinct labels. Refreshing
-availability announces the result without reloading the selection or notes.
+Saved favourites are preselected on the download page when available. Download
+checkboxes are local choices and do not change the favourites sent to the studio.
+Selections sent for proofing remain locked, but downloads do not require editing
+or resubmitting those selections. The download page lists the complete available
+set, rather than only the currently loaded gallery page.
 
-## Studio mapping and feedback
+Multiple-file downloads use the existing paced queue, pause/resume, rate-limit
+countdown and permission-specific errors. Progress reports files handed to the
+browser, not confirmed disk saves. Browsers may require permission for multiple
+downloads. A failed request stops the queue; the client can resume remaining files
+or download one file individually.
 
-| Action | Before acting | System feedback / next step |
+## Studio mapping
+
+| Action | Prerequisite | Feedback |
 | --- | --- | --- |
-| Save review | Approve or request revision against the selected photograph | Saved review updates server-derived delivery readiness immediately. A failed refresh says the review was saved and offers Check delivery status without requiring another review save. |
-| Prepare | All selected photographs must be approved | Prepared · not released. The client cannot download the set yet. |
-| Release | A prepared set with ready items and current eligibility is required | Final photographs released. The client's invitation still determines viewing versus downloads. |
-| Issue/reset access | View only and View + download are distinct permissions | A replacement invitation must be shared with the client. Changing an unsaved form option is not treated as a changed client permission. |
-| Download | Open released finals; choose all or an individual named file | Existing paced queue progress, pause/resume and failure recovery remain. Permission failures now direct the client to the latest invitation or photographer. |
+| Publish and issue download access | Ready uploaded photos and a download-enabled invitation | Clients can download the first published uploads immediately. Share the invitation with the client. |
+| Save proofing review | Selected photo eligible for review | Refresh readiness; distinguish a saved review from a failed readiness refresh. |
+| Prepare optional finals | All selected photos approved | `preparing` with ready items means Prepared · not released. Enable Release to client for that prepared set. |
+| Release optional finals | Prepared nonempty set; every item remains ready and approved | Server marks the final set released; viewing/downloading follows invitation permission. |
+| Reset access | Choose view-only or download permission explicitly | Share the replacement invitation. Old access is revoked. |
 
-Preparation and release controls remain visible with disabled prerequisites rather
-than disappearing. Prepared files are never labelled Ready for download before
-release. Failed readiness refresh disables both actions until a successful check.
-The server remains authoritative; client visibility does not grant permissions.
+Preparation returns `preparing`; `ready` is assigned upon release. The interface
+must accept the prepared state rather than waiting for the post-release status
+before enabling Release to client. Failed readiness refresh still blocks studio
+mutations until successfully checked. The server revalidates prepared items.
 
 ## Verification and limits
 
-Browser fixtures cover both invitation permissions and both release states at
-390px and 1440px, visible primary actions, real browser download events for a
-synthetic file, no download requests when blocked, and release refresh without
-losing a saved favourite. Studio fixtures cover approval → preparation → release
-without reload and refresh-failure recovery without repeating the review write.
-Existing database authorization and release policies are unchanged. Screenshots
-use synthetic content. This is not confirmation that an operating system saved a
-file or that production storage is configured.
+Browser regressions cover prepare → release using the actual `preparing` status,
+first-upload downloads without release, selected files excluding unticked photos,
+individual files, both invitation permissions, narrow/mobile and desktop layouts,
+queue recovery, and preserving favourites while refreshing release status.
+PostgreSQL regressions verify downloads before any selection/delivery record and
+reject view-only, expired/revoked sessions and invitations, expired galleries,
+unpublished/archived galleries, deleted/unfinished photos and foreign photos.
+The real local-storage pipeline verifies an original can be served before final
+release, while keeping explicit final preparation/release operational.
+
+These checks do not certify production storage or confirm operating-system saves.
+No database migration is needed for this policy and interface change.

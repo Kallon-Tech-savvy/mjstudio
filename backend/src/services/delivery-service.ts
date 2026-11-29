@@ -276,9 +276,30 @@ export class DeliveryService {
 
     const delivery = deliveryRes.rows[0];
     if (!delivery) {
+      // Published, processed uploads are available independently of final proofing.
+      // Download authorization is still checked for each individual file request.
+      const available = await this.database.query(
+        `SELECT p.id, p.id AS "photoId", p.position, p.filename
+           FROM photos p
+           JOIN galleries g ON g.id = p.gallery_id
+          WHERE p.gallery_id = $1 AND p.deleted_at IS NULL AND p.status = 'active'
+            AND g.publication_status = 'published' AND g.archived_at IS NULL
+            AND (g.expires_at IS NULL OR g.expires_at > NOW())
+            AND EXISTS (SELECT 1 FROM photo_assets pa WHERE pa.photo_id = p.id
+              AND pa.type = 'original' AND pa.state = 'current' AND pa.upload_status = 'uploaded'
+              AND pa.processing_status = 'not_required')
+            AND EXISTS (SELECT 1 FROM photo_assets pa WHERE pa.photo_id = p.id
+              AND pa.type = 'preview' AND pa.state = 'current' AND pa.upload_status = 'uploaded'
+              AND pa.processing_status = 'ready')
+            AND EXISTS (SELECT 1 FROM photo_assets pa WHERE pa.photo_id = p.id
+              AND pa.type = 'thumbnail' AND pa.state = 'current' AND pa.upload_status = 'uploaded'
+              AND pa.processing_status = 'ready')
+          ORDER BY p.position, p.id`,
+        [galleryId],
+      );
       return {
         isReleased: false,
-        items: [],
+        items: available.rows,
       };
     }
 

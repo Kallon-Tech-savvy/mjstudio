@@ -68,16 +68,24 @@ export function useDeliveryDownloads(
     return () => window.clearInterval(timer);
   }, [retryAt]);
 
-  const run = async (singlePhotoId?: string) => {
+  const run = async (singlePhotoId?: string, selectedIds?: Set<string>) => {
     if (!galleryId || !enabled || locked.current || Date.now() < retryAt)
       return;
     let pending = singlePhotoId
       ? items.filter((item) => item.photoId === singlePhotoId)
-      : items.filter((item) => !completed.current.has(item.photoId));
+      : items.filter(
+          (item) =>
+            (!selectedIds || selectedIds.has(item.photoId)) &&
+            !completed.current.has(item.photoId),
+        );
     if (!singlePhotoId && pending.length === 0) {
-      completed.current.clear();
-      setCompletedCount(0);
-      pending = items;
+      if (selectedIds) {
+        for (const id of selectedIds) completed.current.delete(id);
+      } else completed.current.clear();
+      setCompletedCount(completed.current.size);
+      pending = selectedIds
+        ? items.filter((item) => selectedIds.has(item.photoId))
+        : items;
     }
     if (pending.length === 0) return;
     locked.current = true;
@@ -158,6 +166,7 @@ export function useDeliveryDownloads(
       );
     },
     downloadAll: () => run(),
+    downloadSelected: (ids: Set<string>) => run(undefined, ids),
     downloadSingle: (photoId: string) => run(photoId),
   };
 }
