@@ -2,11 +2,12 @@
 export function GalleryJourney({
   stage,
 }: {
-  stage: "choose" | "review" | "delivery";
+  stage: "choose" | "review" | "waiting" | "delivery";
 }) {
   const stages = [
     { id: "choose", label: "Choose favourites" },
     { id: "review", label: "Review & send" },
+    { id: "waiting", label: "Photographer review" },
     { id: "delivery", label: "Final photographs" },
   ] as const;
   return (

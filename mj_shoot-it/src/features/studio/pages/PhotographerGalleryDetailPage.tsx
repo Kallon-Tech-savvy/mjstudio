@@ -105,7 +105,7 @@ function StudioPhotoViewerModal({
   onNavigate: (index: number) => void;
   onReviewUpdate: (
     updated: Awaited<ReturnType<typeof setStudioPhotoReview>>,
-  ) => void;
+  ) => Promise<void>;
 }) {
   const [status, setStatus] = useState<"approved" | "needs_revision">(
     selectedPhoto.reviewStatus === "needs_revision"
@@ -114,6 +114,7 @@ function StudioPhotoViewerModal({
   );
   const [note, setNote] = useState(selectedPhoto.reviewNote ?? "");
   const [isSaving, setIsSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -133,6 +134,7 @@ function StudioPhotoViewerModal({
     }
 
     setIsSaving(true);
+    setSaveStatus("");
     setError("");
     try {
       const updated = await setStudioPhotoReview(
@@ -141,7 +143,8 @@ function StudioPhotoViewerModal({
         status,
         note.trim() || null,
       );
-      onReviewUpdate(updated);
+      await onReviewUpdate(updated);
+      setSaveStatus("Review saved. Delivery readiness refreshed.");
     } catch (caughtError) {
       setError(
         caughtError instanceof Error
@@ -232,6 +235,7 @@ function StudioPhotoViewerModal({
         </div>
       ) : null}
 
+      {saveStatus ? <output aria-live="polite">{saveStatus}</output> : null}
       <div className="inline-actions">
         <button
           type="button"
@@ -314,6 +318,29 @@ function PhotographerGalleryWorkspace() {
   );
   const [delivery, setDelivery] = useState<StudioDeliveryDetails | null>(null);
   const [isProcessingDelivery, setIsProcessingDelivery] = useState(false);
+  const [deliveryAction, setDeliveryAction] = useState<
+    "prepare" | "release" | null
+  >(null);
+  const [isRefreshingDelivery, setIsRefreshingDelivery] = useState(false);
+  const [deliveryRefreshError, setDeliveryRefreshError] = useState("");
+  const refreshDeliveryStatus = async () => {
+    if (!galleryId) return false;
+    setIsRefreshingDelivery(true);
+    setDeliveryRefreshError("");
+    try {
+      const updated = await getStudioDelivery(galleryId);
+      setDelivery(updated);
+      return true;
+    } catch {
+      setDeliveryRefreshError(
+        "Delivery readiness could not be checked. Your saved reviews are unchanged. Check delivery status before preparing or releasing files.",
+      );
+      return false;
+    } finally {
+      setIsRefreshingDelivery(false);
+    }
+  };
+
   const [photoUploads, setPhotoUploads] = useState<PhotoUploadItem[]>([]);
   const [isUploadingPhotos, setIsUploadingPhotos] = useState(false);
   const [photoUploadError, setPhotoUploadError] = useState("");
@@ -733,6 +760,7 @@ function PhotographerGalleryWorkspace() {
   const handlePrepareDelivery = async () => {
     if (!galleryId || isProcessingDelivery) return;
     setIsProcessingDelivery(true);
+    setDeliveryAction("prepare");
     setError("");
     try {
       setDelivery(await prepareStudioDelivery(galleryId));
@@ -742,12 +770,14 @@ function PhotographerGalleryWorkspace() {
       );
     } finally {
       setIsProcessingDelivery(false);
+      setDeliveryAction(null);
     }
   };
 
   const handleReleaseDelivery = async () => {
     if (!galleryId || isProcessingDelivery) return;
     setIsProcessingDelivery(true);
+    setDeliveryAction("release");
     setError("");
     try {
       setDelivery(await releaseStudioDelivery(galleryId));
@@ -757,6 +787,7 @@ function PhotographerGalleryWorkspace() {
       );
     } finally {
       setIsProcessingDelivery(false);
+      setDeliveryAction(null);
     }
   };
 
@@ -1496,6 +1527,10 @@ function PhotographerGalleryWorkspace() {
           <StudioDeliverySection
             delivery={delivery}
             isProcessing={isProcessingDelivery}
+            processingAction={deliveryAction}
+            isRefreshing={isRefreshingDelivery}
+            refreshError={deliveryRefreshError}
+            onRefresh={() => void refreshDeliveryStatus()}
             onPrepare={() => void handlePrepareDelivery()}
             onRelease={() => void handleReleaseDelivery()}
           />
@@ -1515,7 +1550,7 @@ function PhotographerGalleryWorkspace() {
             feedbackList={feedback}
             onClose={() => setSelectedPhotoIndex(null)}
             onNavigate={(index) => setSelectedPhotoIndex(index)}
-            onReviewUpdate={(updated) => {
+            onReviewUpdate={async (updated) => {
               setSelection((prev) =>
                 prev.map((item) =>
                   item.photoId === updated.photoId
@@ -1528,6 +1563,10 @@ function PhotographerGalleryWorkspace() {
                     : item,
                 ),
               );
+              if (!(await refreshDeliveryStatus()))
+                throw new Error(
+                  "Review saved, but delivery readiness could not be refreshed. Close this viewer and use Check delivery status to retry.",
+                );
             }}
           />
         ) : null}

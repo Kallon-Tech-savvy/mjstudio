@@ -78,16 +78,33 @@ export function StudioSelectionReview({
 export function StudioDeliverySection({
   delivery,
   isProcessing,
+  processingAction,
+  isRefreshing,
+  refreshError,
+  onRefresh,
   onPrepare,
   onRelease,
 }: {
   delivery: StudioDeliveryDetails | null;
   isProcessing: boolean;
+  processingAction: "prepare" | "release" | null;
+  isRefreshing: boolean;
+  refreshError: string;
+  onRefresh: () => void;
   onPrepare: () => void;
   onRelease: () => void;
 }) {
+  const released = Boolean(delivery?.releasedAt);
+  const prepared =
+    delivery?.status === "ready" &&
+    Boolean(delivery.items.length) &&
+    delivery.items.every((item) => item.status === "ready");
+  const blocked = isProcessing || isRefreshing || Boolean(refreshError);
   return (
-    <section className="studio-delivery-section panel">
+    <section
+      className="studio-delivery-section panel"
+      aria-label="Final delivery"
+    >
       <div className="panel-header compact-header">
         <div>
           <p className="eyebrow">Final delivery</p>
@@ -97,53 +114,97 @@ export function StudioDeliverySection({
             {delivery?.totalSelectedCount ?? 0} selected photographs approved.
           </p>
         </div>
-        <span className={`tag status-${delivery?.status || "pending"}`}>
-          {delivery?.releasedAt
+        <span className="tag">
+          {released
             ? "Released"
-            : delivery?.status === "ready"
-              ? "Ready for release"
-              : "Pending proofing"}
+            : prepared
+              ? "Prepared · not released"
+              : delivery?.canPrepare
+                ? "Ready to prepare"
+                : (delivery?.totalSelectedCount ?? 0) === 0
+                  ? "Waiting for client selection"
+                  : "Awaiting approval"}
         </span>
       </div>
-
-      <div className="studio-delivery-controls">
-        {delivery?.releasedAt ? (
-          <div className="success-box delivery-success">
-            <strong>Delivered to client</strong>
-            <span>
-              Released on {new Date(delivery.releasedAt).toLocaleString()}.
-            </span>
-          </div>
-        ) : delivery?.canPrepare ? (
-          <div className="studio-delivery-actions">
-            <button
-              type="button"
-              className="primary-button"
-              disabled={isProcessing}
-              onClick={onPrepare}
-            >
-              {isProcessing ? "Preparing…" : "Prepare final photographs"}
-            </button>
-            {delivery.status === "ready" || delivery.items.length ? (
-              <button
-                type="button"
-                className="primary-button"
-                disabled={isProcessing}
-                onClick={onRelease}
-              >
-                {isProcessing ? "Releasing…" : "Release to client"}
-              </button>
-            ) : null}
-          </div>
-        ) : (
-          <p className="muted">
-            Approve each selected photograph in Proofing to prepare the final
-            delivery.
+      <ol className="delivery-flow-steps">
+        <li>
+          <strong>Approve</strong> each selected photograph in Proofing.
+        </li>
+        <li>
+          <strong>Prepare</strong> the approved final set. This does not share
+          files.
+        </li>
+        <li>
+          <strong>Release</strong> the final set so the client can open it.
+        </li>
+      </ol>
+      <p className="muted">
+        View-only links allow viewing. View + download links allow downloading
+        after release. Check the permission in{" "}
+        <a href="#client-access">Client access</a>; a replacement invitation
+        must be shared with the client.
+      </p>
+      {refreshError ? (
+        <p className="error-box" role="alert">
+          {refreshError}
+        </p>
+      ) : null}
+      {released ? (
+        <output className="success-box delivery-success" aria-live="polite">
+          <strong>Final photographs released</strong>
+          <span>
+            Released on {new Date(delivery?.releasedAt ?? "").toLocaleString()}.
+            The client can open their final photographs; download availability
+            follows their invitation permission.
+          </span>
+        </output>
+      ) : (
+        <div className="studio-delivery-actions">
+          <button
+            type="button"
+            className="primary-button"
+            disabled={blocked || !delivery?.canPrepare || prepared}
+            onClick={onPrepare}
+          >
+            {processingAction === "prepare"
+              ? "Preparing…"
+              : "Prepare final photographs"}
+          </button>
+          <button
+            type="button"
+            className="primary-button"
+            disabled={blocked || !prepared || !delivery?.canPrepare}
+            onClick={onRelease}
+          >
+            {processingAction === "release"
+              ? "Releasing…"
+              : "Release to client"}
+          </button>
+          {prepared ? (
+            <output aria-live="polite">
+              Final set prepared. It has not been released to the client.
+            </output>
+          ) : null}
+          <p className="field-help">
+            {prepared
+              ? "Next: release this prepared set. Until then, the client cannot download it."
+              : delivery?.canPrepare
+                ? "All selected photographs are approved. Next: prepare the final set."
+                : (delivery?.totalSelectedCount ?? 0) === 0
+                  ? "Next: the client sends their favourites. You can then approve, prepare and release the final set."
+                  : "Approve each selected photograph in Proofing to prepare the final delivery."}
           </p>
-        )}
-      </div>
-
-      {delivery?.items && delivery.items.length > 0 ? (
+        </div>
+      )}
+      <button
+        type="button"
+        className="secondary-button"
+        disabled={isProcessing || isRefreshing}
+        onClick={onRefresh}
+      >
+        {isRefreshing ? "Checking delivery…" : "Check delivery status"}
+      </button>
+      {delivery?.items?.length ? (
         <ul className="list-stack">
           {delivery.items.map((item) => (
             <li key={item.id} className="list-row">
@@ -151,7 +212,9 @@ export function StudioDeliverySection({
                 <strong>Photograph {item.position + 1}</strong>
                 <small>{item.filename}</small>
               </div>
-              <span className="tag status-approved">Ready for download</span>
+              <span className="tag">
+                {released ? "Released to client" : "Prepared · not released"}
+              </span>
             </li>
           ))}
         </ul>

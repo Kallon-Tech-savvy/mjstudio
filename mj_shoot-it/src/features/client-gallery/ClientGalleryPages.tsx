@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { ClientDeliveryStatus } from "@/components/ClientDeliveryStatus";
 import { ClientPhotoImage } from "@/components/ClientPhotoImage";
 import { GalleryJourney } from "@/components/GalleryJourney";
 import { ModalDialog } from "@/components/ModalDialog";
@@ -723,7 +724,9 @@ function ClientSelectionReviewPage() {
   return (
     <main className="page-shell client-gallery-shell">
       <div className="client-gallery selection-review-page">
-        <GalleryJourney stage="review" />
+        <GalleryJourney
+          stage={selectionStatus === "submitted" ? "waiting" : "review"}
+        />
         <header className="gallery-header">
           <div>
             <p className="eyebrow">Your shortlist</p>
@@ -1041,6 +1044,20 @@ function ClientDeliveryWorkspace() {
             Your photographer is currently finishing your gallery. Once
             released, your final photographs will appear here.
           </p>
+          <p id="delivery-wait-help">
+            {canDownload
+              ? "Your invitation permits downloads. Your photographer must still release the final set before files can be downloaded."
+              : "This is a view-only invitation. Your photographer must release the final set to make it visible, and issue download access if you need files."}
+          </p>
+          <button
+            type="button"
+            className="primary-button"
+            disabled
+            aria-describedby="delivery-wait-help"
+          >
+            Download final photos
+          </button>
+
           <div style={{ marginTop: "20px" }}>
             <Link
               to={`/client/gallery/${galleryId}`}
@@ -1168,6 +1185,7 @@ function ClientDeliveryWorkspace() {
               </div>
               <div className="photo-meta client-delivery-meta">
                 <strong>Photograph {item.position + 1}</strong>
+                <small>{item.filename}</small>
                 {canDownload ? (
                   <button
                     type="button"
@@ -1438,7 +1456,15 @@ function ClientGalleryWorkspace() {
   return (
     <main className="page-shell client-gallery-shell">
       <div className="client-gallery">
-        <GalleryJourney stage="choose" />
+        <GalleryJourney
+          stage={
+            deliveryIsReleased && !deliveryError && !deliveryLoading
+              ? "delivery"
+              : selectionStatus === "submitted"
+                ? "waiting"
+                : "choose"
+          }
+        />
         <header className="gallery-header">
           <div>
             <p className="eyebrow">Your photographs</p>
@@ -1449,16 +1475,17 @@ function ClientGalleryWorkspace() {
                 : "Open a photograph for a closer look or to leave a note. Your choices save as you go. Use Select to choose favourites, then Review selection to check and send them."}
             </p>
           </div>
-          {deliveryIsReleased ? (
-            <Link
-              to={`/client/gallery/${galleryId}/delivery`}
-              className="primary-button delivery-ready-link"
-            >
-              {canDownload ? "Download final photos" : "View final photos"}
-            </Link>
-          ) : null}
         </header>
 
+        <ClientDeliveryStatus
+          galleryId={galleryId}
+          canDownload={canDownload}
+          released={deliveryIsReleased}
+          submitted={selectionStatus === "submitted"}
+          loading={deliveryLoading}
+          error={deliveryError}
+          onRefresh={retryDelivery}
+        />
         <section className="journey-guidance" aria-label="Selection guidance">
           <strong>
             {selectionStatus === "submitted"
@@ -1471,29 +1498,7 @@ function ClientGalleryWorkspace() {
               : "Choices save as you go. Select again to remove a favourite. Your photographer receives your final selection when you send it from the review page."}
           </p>
         </section>
-        {deliveryLoading ? (
-          <output aria-live="polite" className="muted">
-            Checking final photo availability…
-          </output>
-        ) : null}
-        {deliveryError ? (
-          <section
-            className="empty-state delivery-status-notice"
-            aria-label="Delivery status"
-          >
-            <p role="alert">
-              We couldn’t check whether your final photos are ready.
-            </p>
-            <p>You can still review photographs and save your choices.</p>
-            <button
-              type="button"
-              className="button-ghost"
-              onClick={retryDelivery}
-            >
-              Check delivery again
-            </button>
-          </section>
-        ) : null}
+
         {error && !viewerPhotoId ? (
           <div className="error-box" role="alert">
             {error}

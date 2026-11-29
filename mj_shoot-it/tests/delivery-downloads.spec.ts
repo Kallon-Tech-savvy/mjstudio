@@ -195,3 +195,24 @@ test("pausing a queue preserves progress and resumes without starting earlier fi
   await expect(page.getByLabel("Download progress")).toContainText("3 of 3");
   expect(requests).toEqual(["photo-0", "photo-1", "photo-2"]);
 });
+
+test("a changed permission stops the queue with an access-specific next step", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const { requests } = await deliveryFixture(page, 3);
+  await page.route("**/photos/photo-1/download", (route) =>
+    route.fulfill({
+      status: 403,
+      json: { error: { code: "FORBIDDEN", message: "Forbidden" } },
+    }),
+  );
+  await page.getByRole("button", { name: "Download all", exact: true }).click();
+  await expect(page.getByLabel("Download progress")).toContainText("1 of 3");
+  await page.clock.runFor(1100);
+  await expect(page.getByRole("alert")).toContainText(
+    "contact your photographer for download access",
+  );
+  await expect(page.getByLabel("Download progress")).toContainText("1 of 3");
+  expect(requests).toEqual(["photo-0"]);
+});
