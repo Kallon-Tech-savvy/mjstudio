@@ -1,3 +1,4 @@
+import type { PhotoFilters } from './catalog-filters.js';
 import { randomUUID } from 'node:crypto';
 import type { PhotographerContext } from '../auth/context.js';
 import { ensureGalleryPermission, type GalleryPermission } from '../application/policies/gallery.policy.js';
@@ -75,13 +76,13 @@ export class PhotoService {
     return row.gallery_id;
   }
 
-  async list(actor: PhotographerContext, galleryId: string, page: number, limit: number) {
-    return this.catalogList(actor, galleryId, page, limit);
+  async list(actor: PhotographerContext, galleryId: string, page: number, limit: number, filters: PhotoFilters = {}) {
+    return this.catalogList(actor, galleryId, page, limit, filters);
   }
 
-  private async catalogList(actor: PhotographerContext, galleryId: string, page: number, limit: number) {
+  private async catalogList(actor: PhotographerContext, galleryId: string, page: number, limit: number, filters: PhotoFilters) {
     const { CatalogService } = await import('./catalog-service.js');
-    return new CatalogService(this.database).listPhotos(actor, galleryId, page, limit);
+    return new CatalogService(this.database).listPhotos(actor, galleryId, page, limit, filters);
   }
 
   async update(actor: PhotographerContext, galleryId: string, photoId: string, input: { filename: string }) {

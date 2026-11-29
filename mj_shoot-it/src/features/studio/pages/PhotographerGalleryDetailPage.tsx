@@ -8,6 +8,7 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import { ActionButton } from "@/components/ActionButton";
+import { CollectionControls } from "@/components/CollectionControls";
 import { ModalDialog } from "@/components/ModalDialog";
 import {
   StudioDeliverySection,
@@ -42,6 +43,7 @@ import {
   updateGallery,
   uploadPhotoFile,
 } from "@/lib/api";
+import type { PhotoFilters } from "@/lib/collection-filters";
 import { useRetryableLoad } from "@/lib/use-retryable-load";
 import { useSuccessFeedback } from "@/lib/use-success-feedback";
 import { GalleryPublicationPanel } from "../components/GalleryPublicationPanel";
@@ -299,6 +301,7 @@ function PhotographerGalleryWorkspace() {
   }, [gallery, searchParams]);
   const [photos, setPhotos] = useState<PhotoRecord[]>([]);
   const [photoPage, setPhotoPage] = useState(1);
+  const [photoFilters, setPhotoFilters] = useState<PhotoFilters>({});
   const [photoTotal, setPhotoTotal] = useState(0);
   const [photoLibraryError, setPhotoLibraryError] = useState("");
   const photoLibraryRequest = useRef(0);
@@ -408,20 +411,52 @@ function PhotographerGalleryWorkspace() {
   const refreshPhotoLibrary = async (
     targetPage: number,
     isCurrent: () => boolean = () => true,
+    filters: PhotoFilters = photoFilters,
   ) => {
     if (!galleryId) return;
-    let response = await listGalleryPhotos(galleryId, targetPage, 20);
+    let response = await listGalleryPhotos(galleryId, targetPage, 20, filters);
     const validPage = Math.min(
       targetPage,
       Math.max(1, Math.ceil(response.total / 20)),
     );
     if (validPage !== targetPage)
-      response = await listGalleryPhotos(galleryId, validPage, 20);
+      response = await listGalleryPhotos(galleryId, validPage, 20, filters);
     if (!isCurrent()) return;
     setPhotos(response.items);
     setPhotoPage(validPage);
     setPhotoTotal(response.total);
   };
+
+  async function applyPhotoFilters(filters: PhotoFilters) {
+    if (
+      photoLibraryLock.current ||
+      isUploadingPhotos ||
+      isPublishing ||
+      checkingUploadId
+    )
+      return;
+    photoLibraryLock.current = true;
+    const version = ++photoLibraryRequest.current;
+    const isCurrent = () => version === photoLibraryRequest.current;
+    setCheckingUploadId("photo-filters");
+    setPhotoLibraryError("");
+    try {
+      await refreshPhotoLibrary(1, isCurrent, filters);
+      if (isCurrent()) setPhotoFilters(filters);
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 401) {
+        navigate("/photographer/login", { replace: true });
+        return;
+      }
+      if (isCurrent())
+        setPhotoLibraryError(
+          "Could not apply photo filters. Previous results are unchanged. Try again.",
+        );
+    } finally {
+      if (isCurrent()) setCheckingUploadId(null);
+      photoLibraryLock.current = false;
+    }
+  }
 
   const handlePhotoFiles = async (files: FileList | null) => {
     if (
@@ -565,12 +600,22 @@ function PhotographerGalleryWorkspace() {
     }
 
     try {
-      const photoSummary = await listGalleryPhotos(galleryId, 1, 1);
+      const photoSummary = await listGalleryPhotos(
+        galleryId,
+        1,
+        1,
+        photoFilters,
+      );
       const lastPage =
         acceptedUploads > 0
           ? Math.max(1, Math.ceil(photoSummary.total / 20))
           : 1;
-      const refreshedPhotos = await listGalleryPhotos(galleryId, lastPage, 20);
+      const refreshedPhotos = await listGalleryPhotos(
+        galleryId,
+        lastPage,
+        20,
+        photoFilters,
+      );
       setPhotos(refreshedPhotos.items);
       setPhotoPage(lastPage);
       setPhotoTotal(refreshedPhotos.total);
@@ -1370,6 +1415,30 @@ function PhotographerGalleryWorkspace() {
           aria-busy={Boolean(checkingUploadId)}
         >
           <h2>Saved photographs</h2>
+          <CollectionControls
+            kind="studioPhotos"
+            value={photoFilters}
+            busy={
+              isUploadingPhotos || isPublishing || Boolean(checkingUploadId)
+            }
+            onApply={(filters) => void applyPhotoFilters(filters)}
+          />
+          {photoFilters.q ||
+          (photoFilters.status && photoFilters.status !== "all") ? (
+            <output className="muted" aria-live="polite">
+              {photoTotal}{" "}
+              {photoTotal === 1 ? "photograph matches" : "photographs match"}{" "}
+              the current filters.
+            </output>
+          ) : null}
+          {photos.length === 0 &&
+          (photoFilters.q ||
+            (photoFilters.status && photoFilters.status !== "all")) ? (
+            <p className="muted">
+              No photographs match these filters. Clear filters to see all saved
+              photos.
+            </p>
+          ) : null}
           <p className="muted">
             These uploads are saved to this gallery. Check unfinished
             photographs before choosing the files again.

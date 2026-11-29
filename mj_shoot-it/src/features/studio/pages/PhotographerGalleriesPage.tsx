@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { CollectionControls } from "@/components/CollectionControls";
 import {
   ApiError,
   type ClientRecord,
@@ -7,6 +8,7 @@ import {
   getPhotographerMe,
   listGalleries,
 } from "@/lib/api";
+import type { GalleryFilters } from "@/lib/collection-filters";
 import { loadStudioClients } from "@/lib/load-studio-clients";
 import { NewGalleryForm } from "../components/NewGalleryForm";
 
@@ -19,6 +21,7 @@ export default function PhotographerGalleriesPage() {
   const [loaded, setLoaded] = useState(false);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
+  const [collectionEmpty, setCollectionEmpty] = useState(false);
   const requestVersion = useRef(0);
   const retryPage = useRef(1);
   const [creating, setCreating] = useState(false);
@@ -31,7 +34,12 @@ export default function PhotographerGalleriesPage() {
       input?.focus({ preventScroll: true });
     });
   };
-  const [query, setQuery] = useState("");
+  const [filters, setFilters] = useState<GalleryFilters>({});
+  const [appliedFilters, setAppliedFilters] = useState<GalleryFilters>({});
+  const hasFilters = Boolean(
+    appliedFilters.q ||
+      (appliedFilters.visibility && appliedFilters.visibility !== "all"),
+  );
 
   const load = useCallback(
     async (targetPage = 1) => {
@@ -47,7 +55,7 @@ export default function PhotographerGalleriesPage() {
           return;
         }
         const [response, clientResponse] = await Promise.all([
-          listGalleries(targetPage, 20),
+          listGalleries(targetPage, 20, filters),
           loadStudioClients(),
         ]);
         if (version !== requestVersion.current) return;
@@ -57,10 +65,12 @@ export default function PhotographerGalleriesPage() {
           return;
         }
         setGalleries(response.items ?? []);
+        setAppliedFilters(filters);
         setTotal(response.total);
+        if (!filters.q && (!filters.visibility || filters.visibility === "all"))
+          setCollectionEmpty(response.total === 0);
         setPage(targetPage);
         setLoaded(true);
-        setQuery("");
         setClients(clientResponse);
       } catch (caught) {
         if (version !== requestVersion.current) return;
@@ -77,7 +87,7 @@ export default function PhotographerGalleriesPage() {
         if (version === requestVersion.current) setLoading(false);
       }
     },
-    [navigate],
+    [navigate, filters],
   );
 
   useEffect(() => {
@@ -86,13 +96,8 @@ export default function PhotographerGalleriesPage() {
       requestVersion.current += 1;
     };
   }, [load]);
-  const visible = galleries.filter((gallery) =>
-    `${gallery.name} ${gallery.clientName ?? ""}`
-      .toLowerCase()
-      .includes(query.trim().toLowerCase()),
-  );
 
-  const showCreator = creating || (loaded && total === 0);
+  const showCreator = creating || (loaded && collectionEmpty && !hasFilters);
 
   return (
     <main className="page-shell studio-library">
@@ -184,19 +189,19 @@ export default function PhotographerGalleriesPage() {
                   Galleries <span className="library-count">{total}</span>
                 </h2>
               </div>
-              {galleries.length > 0 ? (
-                <label className="field library-search">
-                  <span>Find on this page</span>
-                  <input
-                    type="search"
-                    placeholder="Gallery or client name"
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                  />
-                </label>
-              ) : null}
             </header>
-            {galleries.length === 0 ? (
+            <CollectionControls
+              kind="galleries"
+              value={appliedFilters}
+              busy={loading}
+              onApply={setFilters}
+            />
+            {galleries.length === 0 && hasFilters ? (
+              <output className="library-message" aria-live="polite">
+                No galleries match these filters. Clear filters to see all
+                galleries.
+              </output>
+            ) : galleries.length === 0 ? (
               <div className="library-empty">
                 <span aria-hidden="true">01 /</span>
                 <div>
@@ -207,14 +212,9 @@ export default function PhotographerGalleriesPage() {
                   </p>
                 </div>
               </div>
-            ) : visible.length === 0 ? (
-              <output className="library-message">
-                No matches on this page. Try another name or browse another
-                page.
-              </output>
             ) : (
               <ul className="gallery-card-grid">
-                {visible.map((gallery, index) => (
+                {galleries.map((gallery, index) => (
                   <li key={gallery.galleryId}>
                     <Link
                       className="gallery-library-card"
@@ -252,7 +252,7 @@ export default function PhotographerGalleriesPage() {
               <button
                 type="button"
                 className="button-ghost"
-                disabled={loading || page <= 1}
+                disabled={loading || Boolean(error) || page <= 1}
                 onClick={() => void load(page - 1)}
               >
                 Previous page
@@ -265,7 +265,7 @@ export default function PhotographerGalleriesPage() {
               <button
                 type="button"
                 className="button-ghost"
-                disabled={loading || page * 20 >= total}
+                disabled={loading || Boolean(error) || page * 20 >= total}
                 onClick={() => void load(page + 1)}
               >
                 Next page

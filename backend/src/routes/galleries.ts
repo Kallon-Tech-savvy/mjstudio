@@ -1,3 +1,4 @@
+import { galleryFiltersSchema } from '../services/catalog-filters.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { requirePhotographerAuth, type AuthenticatedRequest } from '../middleware/authentication.js';
@@ -18,8 +19,11 @@ export function galleriesRouter(services: ApplicationServices) {
     catch (error) { next(error); }
   });
   router.get('/', auth, async (req: AuthenticatedRequest, res, next) => {
-    try { const page = parseInput(paginationSchema, req.query); const currentPage = page.page ?? 1; const limit = page.limit ?? 20; const result = await services.catalog.listGalleries(req.user!, currentPage, limit); res.json({ ...collectionEnvelope(result.items), meta: { count: result.items.length, total: result.total, page: currentPage, limit } }); }
-    catch (error) { next(error); }
+    try {
+      const { page, limit, ...filters } = parseInput(paginationSchema.extend(galleryFiltersSchema.shape), req.query);
+      const result = await services.catalog.listGalleries(req.user!, page, limit, filters);
+      res.json({ ...collectionEnvelope(result.items), meta: { count: result.items.length, total: result.total, page, limit } });
+    } catch (error) { next(error); }
   });
   router.get('/:galleryId/selection', auth, async (req: AuthenticatedRequest, res, next) => {
     try {

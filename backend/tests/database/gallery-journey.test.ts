@@ -518,3 +518,58 @@ describe('Gallery/client invitation identity', () => {
     await request(app).get(`/api/client/galleries/${b.galleryId}`).set('Cookie', cookies).expect(200);
   });
 });
+
+describe('Scoped collection filters and stable sorting', () => {
+  it('searches all accessible galleries before pagination and keeps counts scoped', async () => {
+    const f = await fixture();
+    const catalog = new CatalogService(pool);
+    const clientId = (await pool.query('SELECT client_id FROM galleries WHERE id = $1', [f.galleryId])).rows[0].client_id;
+    for (let index = 0; index < 22; index++) await galleries.create(f.actor, { clientId, name: `Filler ${index}` });
+    const target = await galleries.create(f.actor, { newClient: { name: 'Unique target client' }, name: 'Zebra portraits' });
+    await readyPhoto(target.id); await access.create(f.actor, target.id, { permission: 'view' }); await galleries.publish(f.actor, target.id);
+    const other = await fixture();
+    await galleries.create(other.actor, { newClient: { name: 'Unique target client' }, name: 'Zebra portraits' });
+    const result = await catalog.listGalleries(f.actor, 1, 1, { q: 'TARGET CLIENT', visibility: 'published', sort: 'name_asc' });
+    expect(result.total).toBe(1); expect(result.items.map(item => item.id)).toEqual([target.id]);
+    expect((await catalog.listGalleries(f.actor, 1, 100, { visibility: 'unpublished' })).total).toBe(23);
+    expect((await catalog.listGalleries(f.actor, 1, 20, { q: "' OR 1=1 --" })).total).toBe(0);
+    expect((await catalog.listGalleries(f.actor, 1, 20, { q: '%' })).total).toBe(0);
+    const first = await galleries.create(f.actor, { clientId, name: 'Same name' });
+    const second = await galleries.create(f.actor, { clientId, name: 'Same name' });
+    await pool.query('UPDATE galleries SET created_at = $1 WHERE id = ANY($2::uuid[])', [new Date('2026-01-01'), [first.id, second.id]]);
+    const page1 = await catalog.listGalleries(f.actor, 1, 1, { q: 'Same name', sort: 'newest' });
+    const page2 = await catalog.listGalleries(f.actor, 2, 1, { q: 'Same name', sort: 'newest' });
+    expect(page1.total).toBe(2); expect(page2.total).toBe(2);
+    expect(new Set([page1.items[0].id, page2.items[0].id]).size).toBe(2);
+    expect((await catalog.listGalleries(f.actor, 1, 1, { q: 'Same name', sort: 'newest' })).items[0].id).toBe(page1.items[0].id);
+  });
+
+  it('filters and sorts studio/client photos across pages without changing choices or leaking unfinished images', async () => {
+    const f = await publishedFixture();
+    const names = ['Alpha.jpg', 'literal_%_portrait.jpg', ...Array.from({ length: 19 }, (_, index) => `filler-${index}.jpg`), 'later-target.jpg'];
+    for (let index = 0; index < names.length; index++) {
+      const photoId = await readyPhoto(f.galleryId, false, index + 1);
+      await pool.query('UPDATE photos SET filename = $2 WHERE id = $1', [photoId, names[index]]);
+    }
+    await pool.query("INSERT INTO photos (id,gallery_id,filename,position,status) VALUES ($1,$2,'processing-target.jpg',24,'processing'),($3,$2,'missing-thumbnail.jpg',25,'active')", [randomUUID(), f.galleryId, randomUUID()]);
+    await pool.query('UPDATE photo_assets SET width = 10, height = 10 WHERE photo_id IN (SELECT id FROM photos WHERE gallery_id = $1)', [f.galleryId]);
+    const { PhotoRepresentationService } = await import('../../src/services/photo-representation-service.js');
+    const representations = new PhotoRepresentationService({ createViewCapability: async (key: string, ttl: number) => {
+      expect(ttl).toBeLessThanOrEqual(600);
+      return { url: `https://example.test/${key}`, expiresAt: new Date(Date.now() + ttl * 1000) };
+    } } as PhotoStorage);
+    const catalog = new CatalogService(pool, representations);
+    const studio = await catalog.listPhotos(f.actor, f.galleryId, 1, 1, { q: 'target', status: 'processing', sort: 'newest' });
+    expect(studio.total).toBe(1); expect(studio.items[0].filename).toBe('processing-target.jpg');
+    const target = await catalog.listClientPhotos(f.client, f.galleryId, 1, 1, { q: 'TARGET', sort: 'name_desc' });
+    expect(target.total).toBe(1); expect(target.items[0].filename).toBe('later-target.jpg');
+    const literal = await catalog.listClientPhotos(f.client, f.galleryId, 1, 20, { q: '_%_' });
+    expect(literal.total).toBe(1); expect(literal.items[0].filename).toBe('literal_%_portrait.jpg');
+    const all = await catalog.listClientPhotos(f.client, f.galleryId, 1, 2, { sort: 'name_asc' });
+    expect(all.total).toBe(23); expect(all.items[0].filename).toBe('Alpha.jpg');
+    await selections.setSelection(f.client, f.photoId, true);
+    await catalog.listClientPhotos(f.client, f.galleryId, 1, 1, { q: 'Alpha' });
+    expect((await selections.getSelection(f.client)).items).toContainEqual(expect.objectContaining({ photoId: f.photoId, selected: true }));
+    await expect(catalog.listClientPhotos(f.client, (await fixture()).galleryId, 1, 20, { q: 'target' })).rejects.toMatchObject({ code: 'GALLERY_NOT_FOUND' });
+  });
+});
