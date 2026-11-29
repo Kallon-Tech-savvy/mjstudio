@@ -216,7 +216,11 @@ function PhotographerLoginPage() {
             />
           </label>
 
-          {error ? <div className="error-box">{error}</div> : null}
+          {error ? (
+            <div className="error-box" role="alert">
+              {error}
+            </div>
+          ) : null}
 
           <button
             className="primary-button"

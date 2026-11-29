@@ -8,6 +8,32 @@ import { errorHandler } from '../src/middleware/error-handler.js';
 const withCode = (message: string, code: string) => Object.assign(new Error(message), { code });
 
 describe('database connection errors', () => {
+  it.each(['(ENOTFOUND) tenant/user synthetic-tenant not found', 'Tenant or user not found'])(
+    'returns a safe unavailable response for a fatal pooler identity error: %s', async (message) => {
+      const error = Object.assign(new Error(message), { code: 'XX000', severity: 'FATAL' });
+      expect(isDatabaseConnectionError(error)).toBe(true);
+      const app = express();
+      app.get('/pooler', (_req, _res, next) => next(error));
+      app.use(errorHandler);
+      const response = await request(app).get('/pooler');
+      expect(response.status).toBe(503);
+      expect(response.body.error.code).toBe('DATABASE_UNAVAILABLE');
+      expect(JSON.stringify(response.body)).not.toContain('synthetic-tenant');
+      expect(JSON.stringify(response.body)).not.toContain('XX000');
+    },
+  );
+
+  it('keeps unrelated PostgreSQL internal failures as unexpected errors', async () => {
+    const error = Object.assign(new Error('Unexpected database internal failure'), { code: 'XX000', severity: 'FATAL' });
+    expect(isDatabaseConnectionError(error)).toBe(false);
+    const app = express();
+    app.get('/internal', (_req, _res, next) => next(error));
+    app.use(errorHandler);
+    const response = await request(app).get('/internal');
+    expect(response.status).toBe(500);
+    expect(response.body.error.code).toBe('INTERNAL_SERVER_ERROR');
+  });
+
   it('recognises connection-level failures, including AggregateError from dual-stack lookups', () => {
     expect(isDatabaseConnectionError(withCode('connect ECONNREFUSED', 'ECONNREFUSED'))).toBe(true);
     expect(isDatabaseConnectionError(withCode('getaddrinfo ENOTFOUND', 'ENOTFOUND'))).toBe(true);

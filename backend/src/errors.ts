@@ -75,8 +75,17 @@ const DB_CONNECTION_CODES = new Set([
   '28P01', '28000', '3D000', '53300', '57P01', '57P02', '57P03',
 ]);
 
+/** Supavisor reports unresolved pooler identities as fatal XX000 errors. */
+export function isDatabasePoolerIdentityError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  const diagnostic = err as Error & { code?: unknown; severity?: unknown };
+  return diagnostic.code === 'XX000' && diagnostic.severity === 'FATAL'
+    && /\btenant(?:\/user| or user)\b.*\bnot found\b/i.test(diagnostic.message);
+}
+
 export function isDatabaseConnectionError(err: unknown): boolean {
   if (!(err instanceof Error)) return false;
+  if (isDatabasePoolerIdentityError(err)) return true;
   const code = (err as { code?: unknown }).code;
   if (typeof code === 'string' && (DB_CONNECTION_CODES.has(code) || code.startsWith('08'))) return true;
   const nested = (err as { errors?: unknown }).errors;
