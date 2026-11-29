@@ -16,7 +16,7 @@ describe('GalleryAccessService reset persistence', () => {
     const transaction = {
       query: vi.fn(async (sql: string, values?: unknown[]) => {
         statements.push({ sql, values });
-        if (sql.includes('SELECT id FROM galleries')) return { rows: [{ id: 'gallery-1' }] };
+        if (sql.includes('SELECT id, client_id FROM galleries')) return { rows: [{ id: 'gallery-1', client_id: 'client-1' }] };
         if (sql.includes('SELECT id, expires_at FROM gallery_access')) {
           return { rows: [{ id: 'previous-grant', expires_at: null }] };
         }
@@ -72,7 +72,7 @@ describe('GalleryAccessService reset persistence', () => {
     const transaction = {
       query: vi.fn(async (sql: string, values?: unknown[]) => {
         statements.push({ sql, values });
-        if (sql.includes('SELECT id FROM galleries')) return { rows: [{ id: 'gallery-1' }] };
+        if (sql.includes('SELECT id, client_id FROM galleries')) return { rows: [{ id: 'gallery-1', client_id: 'client-1' }] };
         if (sql.includes('SELECT id, expires_at FROM gallery_access')) return { rows: current };
         if (sql.includes('SELECT id FROM gallery_access')) return { rows: [{ id: grantId }] };
         return { rows: [] };

@@ -39,7 +39,7 @@ export class GalleryAccessService {
     const membership = await resolveGalleryMembership(this.database, actor, galleryId);
     ensureGalleryPermission(actor, membership, membership.galleryRole, 'gallery.access.view');
     const result = await this.database.query(
-      `SELECT id, gallery_id AS "galleryId", permission, expires_at AS "expiresAt", revoked_at AS "revokedAt", created_at AS "createdAt"
+      `SELECT id, gallery_id AS "galleryId", client_id AS "clientId", permission, expires_at AS "expiresAt", revoked_at AS "revokedAt", created_at AS "createdAt"
          FROM gallery_access WHERE gallery_id = $1 ORDER BY created_at DESC`, [galleryId]);
     return result.rows;
   }
@@ -82,7 +82,7 @@ export class GalleryAccessService {
     const pinHash = await hashPin(pin);
     const grantId = this.createId();
     await inTransaction(this.database, async (transaction) => {
-      const gallery = await transaction.query('SELECT id FROM galleries WHERE id = $1 AND studio_id = $2 FOR UPDATE', [galleryId, actor.studioId]);
+      const gallery = await transaction.query('SELECT id, client_id FROM galleries WHERE id = $1 AND studio_id = $2 FOR UPDATE', [galleryId, actor.studioId]);
       if (!gallery.rows[0]) throw new NotFoundError('GALLERY_NOT_FOUND', 'Gallery not found.');
       const current = await transaction.query<{ id: string; expires_at: Date | null }>(
         'SELECT id, expires_at FROM gallery_access WHERE gallery_id = $1 AND revoked_at IS NULL FOR UPDATE', [galleryId]);
@@ -104,8 +104,8 @@ export class GalleryAccessService {
         throw new ConflictError('INVALID_GALLERY_ACCESS', 'Gallery already has active access; reset it instead.');
       }
       await transaction.query(
-        'INSERT INTO gallery_access (id, gallery_id, secret_token_hash, pin_hash, permission, expires_at) VALUES ($1, $2, $3, $4, $5, $6)',
-        [grantId, galleryId, hashCredential(secretToken), pinHash, permission, expiresAt],
+        'INSERT INTO gallery_access (id, gallery_id, secret_token_hash, pin_hash, permission, expires_at, client_id) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+        [grantId, galleryId, hashCredential(secretToken), pinHash, permission, expiresAt, gallery.rows[0].client_id],
       );
       if (previousGrantId) {
         await transaction.query(
@@ -128,7 +128,7 @@ export class GalleryAccessService {
     });
     // Credentials are returned only in this authenticated issuance response.
     // Persist only hashes; the frontend must show the plaintext once and never log it.
-    return { id: grantId, permission, expiresAt, secretToken, pin };
+    return { id: grantId, galleryId, permission, expiresAt, secretToken, pin };
   }
 }
 
@@ -139,7 +139,7 @@ export class ClientSessionService {
     await this.pinAttemptLimiter.assertAllowed(abuseKey);
     await this.pinAttemptLimiter.assertAllowed(`secret:${secretToken}`);
     const grant = await this.database.query<{ id: string; pin_hash: string; gallery_id: string }>(
-      `SELECT ga.id, ga.pin_hash, ga.gallery_id FROM gallery_access ga JOIN galleries g ON g.id = ga.gallery_id
+      `SELECT ga.id, ga.pin_hash, ga.gallery_id FROM gallery_access ga JOIN galleries g ON g.id = ga.gallery_id AND g.client_id = ga.client_id
         WHERE ga.secret_token_hash = $1 AND ga.revoked_at IS NULL AND g.publication_status = 'published'
           AND g.archived_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > NOW())
           AND (ga.expires_at IS NULL OR ga.expires_at > NOW())`, [hashCredential(secretToken)]);
@@ -159,7 +159,7 @@ export class ClientSessionService {
         [access.gallery_id]);
       if (!gallery.rows[0]) throw new NotFoundError('INVALID_GALLERY_ACCESS', 'Gallery access could not be verified.');
       const current = await transaction.query(
-        `SELECT ga.id FROM gallery_access ga JOIN galleries g ON g.id = ga.gallery_id
+        `SELECT ga.id FROM gallery_access ga JOIN galleries g ON g.id = ga.gallery_id AND g.client_id = ga.client_id
           WHERE ga.id = $1 AND ga.revoked_at IS NULL AND g.publication_status = 'published'
             AND g.archived_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > NOW())
             AND (ga.expires_at IS NULL OR ga.expires_at > NOW()) FOR UPDATE OF ga`,
@@ -183,7 +183,7 @@ export class ClientSessionService {
               cs.expires_at AS session_expires_at, ga.expires_at AS access_expires_at
          FROM client_sessions cs
          JOIN gallery_access ga ON ga.id = cs.gallery_access_id
-         JOIN galleries g ON g.id = ga.gallery_id
+         JOIN galleries g ON g.id = ga.gallery_id AND g.client_id = ga.client_id
         WHERE cs.session_token_hash = $1 AND cs.revoked_at IS NULL AND ga.revoked_at IS NULL
           AND g.archived_at IS NULL AND g.publication_status = 'published'
           AND (g.expires_at IS NULL OR g.expires_at > NOW())
@@ -216,7 +216,7 @@ export class ClientSessionService {
     canAccessGalleryBySession(context, galleryId);
     const current = await this.database.query(
       `SELECT 1 FROM client_sessions cs JOIN gallery_access ga ON ga.id = cs.gallery_access_id
-        JOIN galleries g ON g.id = ga.gallery_id
+        JOIN galleries g ON g.id = ga.gallery_id AND g.client_id = ga.client_id
         WHERE cs.id = $1 AND ga.id = $2 AND ga.gallery_id = $3 AND cs.revoked_at IS NULL AND ga.revoked_at IS NULL
           AND g.publication_status = 'published' AND g.archived_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > NOW())
           AND (cs.expires_at IS NULL OR cs.expires_at > NOW()) AND (ga.expires_at IS NULL OR ga.expires_at > NOW())`,
