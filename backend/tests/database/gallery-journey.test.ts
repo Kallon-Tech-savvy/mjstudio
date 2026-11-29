@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { Pool } from 'pg';
+import request from 'supertest';
+import { createApp } from '../../src/app.js';
+import { unavailableServices } from '../../src/services/container.js';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { buildPhotographerContext, type PhotographerContext } from '../../src/auth/context.js';
 import { GalleryService } from '../../src/services/gallery-service.js';
@@ -83,6 +86,60 @@ afterEach(async () => {
 afterAll(async () => { await pool.end(); });
 
 describe('PostgreSQL gallery journey', () => {
+  it.each(['gallery', 'invitation'] as const)('rejects %s expiry at verification and for an existing session', async (boundary) => {
+    const f = await publishedFixture();
+    const grant = await access.reset(f.actor, f.galleryId, 'view_download');
+    const session = await sessions.create(grant.secretToken, grant.pin, randomUUID());
+    const client = await sessions.resolve(session.sessionToken);
+    const app = createApp({ ...unavailableServices(), clientSessions: sessions }, { allowedOrigins: ['http://localhost:3000'] });
+    const verified = await request(app).post('/api/client/access/verify')
+      .set('Origin', 'http://localhost:3000').send({ secret: grant.secretToken, pin: grant.pin }).expect(201);
+    const cookieHeader = verified.headers['set-cookie'];
+    const sessionCookie = (Array.isArray(cookieHeader) ? cookieHeader[0] : cookieHeader).split(';')[0];
+    const table = boundary === 'gallery' ? 'galleries' : 'gallery_access';
+    const id = boundary === 'gallery' ? f.galleryId : grant.id;
+    await pool.query(`UPDATE ${table} SET created_at = NOW() - INTERVAL '1 day', expires_at = NOW() - INTERVAL '1 second' WHERE id = $1`, [id]);
+    const before = await pool.query('SELECT COUNT(*)::int AS count FROM client_sessions WHERE gallery_access_id = $1', [grant.id]);
+    await expect(sessions.create(grant.secretToken, grant.pin, randomUUID()).then(
+      () => 'accepted', (error: { code: string }) => error.code,
+    )).resolves.toBe('INVALID_GALLERY_ACCESS');
+    await expect(sessions.resolve(session.sessionToken)).rejects.toMatchObject({ statusCode: 401 });
+    await expect(sessions.assertGallery(client, f.galleryId)).rejects.toMatchObject({ statusCode: 401 });
+    const after = await pool.query('SELECT COUNT(*)::int AS count FROM client_sessions WHERE gallery_access_id = $1', [grant.id]);
+    expect(after.rows[0].count).toBe(before.rows[0].count);
+    const denied = await request(app).post('/api/client/access/verify')
+      .set('Origin', 'http://localhost:3000').send({ secret: grant.secretToken, pin: grant.pin }).expect(404);
+    expect(denied.body.error.code).toBe('INVALID_GALLERY_ACCESS');
+    expect(denied.headers['set-cookie']).toBeUndefined();
+    await request(app).get(`/api/client/galleries/${f.galleryId}`).set('Cookie', sessionCookie).expect(401);
+  });
+
+  it('rechecks gallery expiry if it changes while PIN verification is in progress', async () => {
+    const f = await publishedFixture();
+    const grant = await access.reset(f.actor, f.galleryId, 'view_download');
+    const expiring = await pool.connect();
+    let verification: Promise<unknown> | undefined;
+    try {
+      await expiring.query('BEGIN');
+      const { rows: [{ pid }] } = await expiring.query('SELECT pg_backend_pid() AS pid');
+      await expiring.query("UPDATE galleries SET created_at = NOW() - INTERVAL '1 day', expires_at = NOW() - INTERVAL '1 second' WHERE id = $1", [f.galleryId]);
+      let settled = false;
+      verification = sessions.create(grant.secretToken, grant.pin, randomUUID()).then(
+        (value) => { settled = true; return value; },
+        (error: unknown) => { settled = true; return error; },
+      );
+      expect(await waitForBlockedRequest(pid, () => settled), 'verification must wait for gallery access changes').toBe(true);
+      await expiring.query('COMMIT');
+      expect(await verification).toMatchObject({ code: 'INVALID_GALLERY_ACCESS', statusCode: 404 });
+      const count = await pool.query('SELECT COUNT(*)::int AS count FROM client_sessions WHERE gallery_access_id = $1', [grant.id]);
+      expect(count.rows[0].count).toBe(0);
+    } finally {
+      await expiring.query('ROLLBACK');
+      expiring.release();
+      await verification;
+    }
+  });
+
   it('creates one gallery and client for concurrent attempts and a later lost-response retry', async () => {
     const { actor } = await fixture();
     const input = { requestId: randomUUID(), name: 'Retry portraits', newClient: { name: 'Retry client' } };

@@ -18,12 +18,16 @@ async function studio(
     failCreate?: boolean;
     loseResponse?: boolean;
     failLoad?: boolean;
+    clientPages?: object[][];
+    failClientPage?: number;
+    clientTotal?: number;
   } = {},
 ) {
   const posts: unknown[] = [];
   let failCreate = options.failCreate;
   let loseResponse = options.loseResponse;
   let failLoad = options.failLoad;
+  let failClientPage = options.failClientPage;
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     const respond = (data: unknown, status = 200) =>
@@ -32,7 +36,28 @@ async function studio(
       return respond({
         user: { userId: "photographer-test", studioId: "studio-test" },
       });
-    if (path === "/api/clients") return respond(clients);
+    if (path === "/api/clients") {
+      const requestedPage = Number(
+        new URL(route.request().url()).searchParams.get("page") ?? 1,
+      );
+      if (requestedPage === failClientPage) {
+        failClientPage = undefined;
+        return route.fulfill({
+          status: 503,
+          json: { error: { message: "Client roster unavailable" } },
+        });
+      }
+      if (options.clientPages)
+        return route.fulfill({
+          json: {
+            data: options.clientPages[requestedPage - 1] ?? [],
+            meta: {
+              total: options.clientTotal ?? options.clientPages.flat().length,
+            },
+          },
+        });
+      return respond(clients);
+    }
     if (path === "/api/galleries" && route.request().method() === "POST") {
       posts.push(route.request().postDataJSON());
       if (loseResponse) {
@@ -240,4 +265,75 @@ test("lost creation response retries the same attempt without allowing edits", a
   expect((posts[0] as { requestId: string }).requestId).toMatch(
     /^[0-9a-f-]{36}$/,
   );
+});
+
+for (const width of [390, 1440]) {
+  test(`finds client 101 and creates a gallery without duplicating them (${width}px)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const firstPage = Array.from({ length: 100 }, (_, index) => ({
+      id: `client-${index}`,
+      name: `Client ${index}`,
+    }));
+    const posts = await studio(page, {
+      clientPages: [firstPage, [{ id: "client-101", name: "Augusta" }]],
+    });
+    await nameShoot(page);
+    await page.getByRole("combobox").fill("Augusta");
+    await expect(
+      page.getByRole("option", { name: "Augusta", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole("option", { name: /Create/ })).toHaveCount(0);
+    await chooseAugusta(page);
+    await page.getByRole("button", { name: "Create gallery →" }).click();
+    await expect(page).toHaveURL(/gallery-augusta\?created=1#photo-upload$/);
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).toMatchObject({ clientId: "client-101" });
+    expect(posts[0]).not.toHaveProperty("newClient");
+  });
+}
+
+test("a later client page failure blocks creation and retry loads the complete roster", async ({
+  page,
+}) => {
+  const firstPage = Array.from({ length: 100 }, (_, index) => ({
+    id: `client-${index}`,
+    name: `Client ${index}`,
+  }));
+  await studio(page, {
+    clientPages: [firstPage, [{ id: "client-101", name: "Augusta" }]],
+    failClientPage: 2,
+  });
+  await expect(page.getByRole("alert")).toContainText(
+    "Client roster unavailable",
+  );
+  await expect(page.getByLabel("Gallery name", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await nameShoot(page);
+  await page.getByRole("combobox").fill("Augusta");
+  await expect(
+    page.getByRole("option", { name: "Augusta", exact: true }),
+  ).toBeVisible();
+});
+
+test("a repeated client page fails safely rather than showing a partial roster", async ({
+  page,
+}) => {
+  const clients = Array.from({ length: 100 }, (_, index) => ({
+    id: `client-${index}`,
+    name: `Client ${index}`,
+  }));
+  const requestedPages: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === "/api/clients")
+      requestedPages.push(url.searchParams.get("page") ?? "1");
+  });
+  await studio(page, { clientPages: [clients, clients], clientTotal: 101 });
+  await expect(page.getByRole("alert")).toContainText(
+    "client list changed while loading",
+  );
+  await expect(page.getByLabel("Gallery name", { exact: true })).toHaveCount(0);
+  expect(requestedPages).toEqual(["1", "2"]);
 });

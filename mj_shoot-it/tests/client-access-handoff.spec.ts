@@ -148,3 +148,57 @@ for (const accepted of [true, false]) {
     expect(calls).toBe(1);
   });
 }
+
+for (const width of [390, 1440]) {
+  test(`invitation refresh explains recovery and allows replacing a mismatched link (${width}px)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/client/access#secret=synthetic-original-key");
+    await expect(
+      page.getByText("Your private gallery link is ready.", { exact: false }),
+    ).toBeVisible();
+    await page.reload();
+    await expect(
+      page.getByText("Reopen the original invitation", { exact: false }),
+    ).toBeVisible();
+    await expect(page.getByLabel("Private access key")).toBeEditable();
+    await page.goto("/client/access#secret=synthetic-old-key");
+    await page.reload();
+    await page.getByLabel("Six-digit gallery PIN").fill("123456");
+    await page
+      .getByRole("button", { name: "Use a different access key" })
+      .click();
+    await expect(page.getByLabel("Private access key")).toBeFocused();
+    await expect(page.getByLabel("Private access key")).toHaveValue("");
+    await expect(page.getByLabel("Six-digit gallery PIN")).toHaveValue("");
+    await page
+      .getByLabel("Private access key")
+      .fill("synthetic-replacement-key");
+    await page.getByLabel("Six-digit gallery PIN").fill("654321");
+    let received: unknown;
+    await page.route("**/api/client/access/verify", async (route) => {
+      received = route.request().postDataJSON();
+      return route.fulfill({
+        status: 404,
+        json: {
+          error: {
+            code: "INVALID_GALLERY_ACCESS",
+            message: "Access unavailable",
+          },
+        },
+      });
+    });
+    await page.getByRole("button", { name: "Open gallery" }).click();
+    await expect(page.getByRole("alert")).toContainText("latest gallery link");
+    expect(received).toEqual({
+      secret: "synthetic-replacement-key",
+      pin: "654321",
+    });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+  });
+}

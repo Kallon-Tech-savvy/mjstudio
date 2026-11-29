@@ -48,6 +48,7 @@ function startPhotoDownload(url: string, filename: string) {
 function ClientAccessPage() {
   const navigate = useNavigate();
   const [hasLinkSecret, setHasLinkSecret] = useState(false);
+  const accessKeyInput = useRef<HTMLInputElement>(null);
   const verifying = useRef(false);
   const active = useRef(true);
   useEffect(() => {
@@ -84,14 +85,16 @@ function ClientAccessPage() {
 
     try {
       const access = await verifyClientAccess({ secret, pin });
-      if (!active.current) return;
+      if (!active.current || window.location.pathname !== "/client/access")
+        return;
       if (!access.authenticated || !access.galleryId)
         throw new Error("Gallery access was not confirmed. Please try again.");
       navigate(`/client/gallery/${encodeURIComponent(access.galleryId)}`, {
         replace: true,
       });
     } catch (caughtError) {
-      if (!active.current) return;
+      if (!active.current || window.location.pathname !== "/client/access")
+        return;
       setError(
         caughtError instanceof ApiError &&
           caughtError.code === "INVALID_GALLERY_ACCESS"
@@ -120,14 +123,31 @@ function ClientAccessPage() {
 
         <form className="stack" onSubmit={handleSubmit}>
           {hasLinkSecret ? (
-            <p className="muted">
-              Your private gallery link is ready. Enter the matching PIN to
-              continue.
-            </p>
+            <div className="stack">
+              <p className="muted">
+                Your private gallery link is ready. Enter the matching PIN to
+                continue.
+              </p>
+              <button
+                className="secondary-button"
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => {
+                  setHasLinkSecret(false);
+                  setSecret("");
+                  setPin("");
+                  setError("");
+                  requestAnimationFrame(() => accessKeyInput.current?.focus());
+                }}
+              >
+                Use a different access key
+              </button>
+            </div>
           ) : (
             <label className="field">
               <span>Private access key</span>
               <input
+                ref={accessKeyInput}
                 value={secret}
                 onChange={(event) => setSecret(event.target.value)}
                 placeholder="Paste your private access key"
@@ -137,8 +157,9 @@ function ClientAccessPage() {
                 required
               />
               <small id="access-key-help">
-                If you received a gallery link, open that link instead. It fills
-                in your access key for you.
+                Reopen the original invitation from your photographer if you
+                refreshed this page or have a gallery link. It fills in your
+                access key for you.
               </small>
             </label>
           )}

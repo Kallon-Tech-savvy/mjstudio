@@ -5,9 +5,9 @@ import {
   type ClientRecord,
   type GalleryRecord,
   getPhotographerMe,
-  listClients,
   listGalleries,
 } from "@/lib/api";
+import { loadStudioClients } from "@/lib/load-studio-clients";
 import { NewGalleryForm } from "../components/NewGalleryForm";
 
 export default function PhotographerGalleriesPage() {
@@ -48,7 +48,7 @@ export default function PhotographerGalleriesPage() {
         }
         const [response, clientResponse] = await Promise.all([
           listGalleries(targetPage, 20),
-          listClients(1, 100),
+          loadStudioClients(),
         ]);
         if (version !== requestVersion.current) return;
         const lastPage = Math.max(1, Math.ceil(response.total / 20));
@@ -61,7 +61,7 @@ export default function PhotographerGalleriesPage() {
         setPage(targetPage);
         setLoaded(true);
         setQuery("");
-        setClients(clientResponse.items ?? []);
+        setClients(clientResponse);
       } catch (caught) {
         if (version !== requestVersion.current) return;
         if (caught instanceof ApiError && caught.status === 401) {
