@@ -35,16 +35,21 @@ grant trusted-origin access. Leave `VITE_API_BASE_URL` unset to use same-origin
 
 ## API lifecycle
 
-`backend/src/index.ts` exports the Express app for Vercel. The local development
+`backend/src/index.ts` defines the Express app for Vercel. The backend build
+bundles application modules into `dist/vercel/index.mjs`, loaded by the explicit
+`backend/vercel.mjs` deployment entry. This preserves ESM semantics when Vercel
+relocates files; merely including the source package metadata was insufficient. The local development
 entry remains `backend/src/server.ts`. The hosted entry does not open a listener,
 exit the process, use local file storage, apply migrations, or start polling loops.
 It initializes the real database-backed services on the first request, shares that
 initialization between concurrent requests, and reuses it in the warm instance.
-Startup failures return JSON 503 `DEPLOYMENT_NOT_READY`, `Cache-Control: no-store`
+Environment parsing is also deferred inside initialization, so malformed variables
+do not crash module loading or expose their values. Startup failures return JSON 503 `DEPLOYMENT_NOT_READY`, `Cache-Control: no-store`
 and a 15-second retry hint. Initialization is retried after a bounded cooldown;
 logs report safe configuration categories without database URLs or credentials.
 
-SQL migration files are explicitly included in the function bundle for the
+SQL migration files are copied beside the bundled entry and explicitly included
+in the function bundle for the
 read-only migration ledger check. Apply missing migrations deliberately to the
 intended database using the existing migration command, then redeploy/retry. The
 runtime never silently fixes or marks migration history.

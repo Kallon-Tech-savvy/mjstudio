@@ -10,6 +10,20 @@ function runtime() {
 }
 
 describe('Vercel API startup', () => {
+  it('exports a safe handler even when deployment configuration is malformed', async () => {
+    vi.resetModules();
+    vi.stubEnv('DATABASE_URL', 'invalid-private-configuration');
+    try {
+      const { default: app } = await import('../src/index.js');
+      const response = await request(app).get('/api/health').expect(503);
+      expect(response.body.error.code).toBe('DEPLOYMENT_NOT_READY');
+      expect(JSON.stringify(response.body)).not.toContain('invalid-private-configuration');
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
+  });
+
   it('shares startup between concurrent requests and reuses the warm app', async () => {
     const initialize = vi.fn(async () => runtime());
     const app = createServerlessApp(initialize, vi.fn());

@@ -9,3 +9,5 @@ const result = spawnSync(process.execPath, [
 ], { cwd: fileURLToPath(root), stdio: 'inherit' });
 if (result.status !== 0) process.exit(result.status ?? 1);
 await cp(new URL('src/db/migrations/', root), new URL('dist/db/migrations/', root), { recursive: true });
+
+await import("./build-vercel.mjs");

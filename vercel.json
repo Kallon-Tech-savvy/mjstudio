@@ -17,13 +17,14 @@
     "backend": {
       "root": "backend",
       "framework": "express",
-      "entrypoint": "src/index.ts",
+      "entrypoint": "vercel.mjs",
       "installCommand": "npm ci",
       "functions": {
-        "src/index.ts": {
-          "includeFiles": "{package.json,src/db/migrations/**/*.sql}"
+        "vercel.mjs": {
+          "includeFiles": "dist/vercel/migrations/**/*.sql"
         }
-      }
+      },
+      "buildCommand": "npm run build"
     }
   },
   "rewrites": [
