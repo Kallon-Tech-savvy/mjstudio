@@ -153,6 +153,13 @@ for (const width of [390, 1440]) {
     await expect(dialog.getByRole("status")).toContainText(
       "Retouch request sent",
     );
+    await expect(dialog.locator(".viewer-feedback-trigger")).toHaveAttribute(
+      "data-feedback",
+      "success",
+    );
+    await expect(
+      dialog.getByRole("button", { name: "Request sent", exact: true }),
+    ).toBeVisible();
     expect(calls.notes[1]).toEqual({
       message: "Please soften the background.",
       requestType: "retouch",
@@ -248,6 +255,15 @@ test("studio controls explain their boundaries and persist independent settings"
     selectionEnabled: false,
     downloadsEnabled: true,
   });
+  await expect(
+    page.getByRole("button", { name: "Settings saved", exact: true }),
+  ).toHaveAttribute("data-feedback", "success");
+  await page
+    .getByRole("textbox", { name: "Gallery name", exact: true })
+    .fill("Next edit");
+  await expect(
+    page.getByRole("button", { name: "Save settings", exact: true }),
+  ).toHaveAttribute("data-feedback", "idle");
 });
 
 test("a photographer changing controls during a visit closes the affected action after rejection", async ({
@@ -361,4 +377,71 @@ test("studio can check newly received retouch requests without reloading or mark
   await expect(feedback.getByRole("status")).toContainText(
     "does not mark a request completed",
   );
+});
+
+test("choice feedback waits for confirmation, resets, and never celebrates failure", async ({
+  page,
+}) => {
+  await client(page);
+  let release!: () => void;
+  let fail = false;
+  await page.route(
+    "**/api/client/galleries/actions/photos/photo/selection",
+    async (route) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await route.fulfill(
+        fail
+          ? {
+              status: 503,
+              json: { error: { message: "Choice was not saved." } },
+            }
+          : { json: { data: { selected: true } } },
+      );
+    },
+  );
+  const choice = page.locator(".photo-select-button");
+  await choice.click();
+  await expect(choice).toHaveAttribute("data-feedback", "pending");
+  await expect(choice).toHaveAttribute("aria-busy", "true");
+  await expect(choice).toBeDisabled();
+  release();
+  await expect(choice).toHaveAttribute("data-feedback", "success");
+  await expect(choice.locator(".action-button-indicator")).toHaveText("✓");
+  await expect(choice).toHaveAttribute("aria-pressed", "true");
+  await expect(choice).toHaveAttribute("data-feedback", "idle", {
+    timeout: 4000,
+  });
+  fail = true;
+  await choice.click();
+  await expect(choice).toHaveAttribute("data-feedback", "pending");
+  release();
+  await expect(
+    page.getByText("Choice was not saved.", { exact: true }),
+  ).toBeVisible();
+  await expect(choice).toHaveAttribute("data-feedback", "idle");
+  await expect(choice).toHaveAttribute("aria-pressed", "true");
+});
+
+test("download confirmation means browser handoff and respects reduced motion", async ({
+  page,
+}) => {
+  await client(page);
+  const button = page.getByRole("button", {
+    name: "Download photograph 1",
+    exact: true,
+  });
+  const download = page.waitForEvent("download");
+  await button.click();
+  await download;
+  await expect(button).toHaveAttribute("data-feedback", "success");
+  await expect(button).toContainText("Sent to browser");
+  await expect(button).toHaveCSS("animation-name", "none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const secondDownload = page.waitForEvent("download");
+  await button.click();
+  await secondDownload;
+  await expect(button).toHaveAttribute("data-feedback", "success");
+  await expect(button).toHaveCSS("animation-name", "action-confirm");
 });

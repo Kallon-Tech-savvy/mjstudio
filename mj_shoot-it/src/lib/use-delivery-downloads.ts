@@ -4,6 +4,7 @@ import {
   type ClientDeliveryItem,
   downloadDeliveryPhoto,
 } from "./api";
+import { useSuccessFeedback } from "./use-success-feedback";
 
 // Stay below the server's 60 requests per minute, including single-file actions.
 const REQUEST_INTERVAL_MS = 1100;
@@ -42,6 +43,7 @@ export function useDeliveryDownloads(
   items: ClientDeliveryItem[],
   enabled: boolean,
 ) {
+  const handoffFeedback = useSuccessFeedback<string>(galleryId);
   const completed = useRef(new Set<string>());
   const controller = useRef<AbortController | null>(null);
   const locked = useRef(false);
@@ -102,6 +104,7 @@ export function useDeliveryDownloads(
     const isCurrent = () =>
       !operation.signal.aborted && window.location.pathname === route;
     setBusy(true);
+    handoffFeedback.reset();
     setHasAttempted(true);
     setError("");
     setDownloadingPhotoId(singlePhotoId ?? null);
@@ -122,6 +125,7 @@ export function useDeliveryDownloads(
         if (!response.download_url)
           throw new Error("A download link was not returned.");
         handToBrowser(response.download_url, item.filename || "photograph");
+        handoffFeedback.confirm(item.photoId);
         completed.current.add(item.photoId);
         setCompletedCount(completed.current.size);
       }
@@ -171,6 +175,7 @@ export function useDeliveryDownloads(
     error,
     hasAttempted,
     completedCount,
+    recentlyHandedPhotoId: handoffFeedback.confirmed,
     secondsUntilRetry,
     pause: () => {
       controller.current?.abort();
