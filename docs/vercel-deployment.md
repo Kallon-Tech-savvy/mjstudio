@@ -41,9 +41,7 @@ grant trusted-origin access. Leave `VITE_API_BASE_URL` unset to use same-origin
 bundles application modules into `dist/vercel/index.mjs`. The packaging script
 copies this into the isolated API function with explicit Node.js 22 configuration,
 production-only dependencies and SQL assets. No source framework autodetection is
-used for runtime packaging.
-The local development
-entry remains `backend/src/server.ts`. The hosted entry does not open a listener,
+used for runtime packaging. The local development entry remains `backend/src/server.ts`. The hosted entry does not open a listener,
 exit the process, use local file storage, apply migrations, or start polling loops.
 It initializes the real database-backed services on the first request, shares that
 initialization between concurrent requests, and reuses it in the warm instance.
@@ -75,3 +73,11 @@ runtime never silently fixes or marks migration history.
    gallery access, upload, publication, optional proofing, prepare/release,
    first-upload/selected individual downloads, expiry/revocation and cleanup.
 6. Stage and verify the production build before assigning the live domain.
+
+## Artifact regression check
+
+`npm run build:vercel` builds the deployable output. Run `npm run verify:vercel`
+without DATABASE_URL to load the exact isolated function with production-only
+dependencies, compare packaged SQL assets with source and check its safe JSON
+setup response. CI runs this check independently of the source tests. Generated
+output and local Vercel configuration remain ignored by Git.

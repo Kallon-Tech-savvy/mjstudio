@@ -133,3 +133,24 @@ jobs:
           NODE_ENV: test
           TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/mjstudio_test
         run: npm run test:database
+
+  deployment-artifact:
+    name: Vercel deployment artifact
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            mj_shoot-it/package-lock.json
+      - name: Install application dependencies
+        run: npm run install:all
+      - name: Build isolated Vercel output
+        run: npm run build:vercel
+      - name: Verify packaged API and migration assets
+        run: npm run verify:vercel
