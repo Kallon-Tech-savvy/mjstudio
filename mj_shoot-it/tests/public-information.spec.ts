@@ -25,6 +25,9 @@ for (const width of [320, 390, 1440]) {
       .getByRole("link", { name: "Contact support" })
       .click();
     await expect(page).toHaveTitle("Contact support · MJ Studio");
+    await expect(
+      page.getByText("MJ Studio help", { exact: true }),
+    ).toBeVisible();
     await expect(page.getByText(/Never send passwords/)).toBeVisible();
     expect(
       await page.evaluate(
