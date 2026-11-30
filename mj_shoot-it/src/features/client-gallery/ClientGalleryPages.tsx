@@ -29,6 +29,7 @@ import {
   submitSelection,
   verifyClientAccess,
 } from "@/lib/api";
+import { clientInvitationSecret } from "@/lib/client-invitation";
 import type { ClientPhotoFilters } from "@/lib/collection-filters";
 import { loadClientPhotosForIds } from "@/lib/load-client-photos";
 import { useDeliveryDownloads } from "@/lib/use-delivery-downloads";
@@ -39,6 +40,7 @@ function ClientAccessPage() {
   const navigate = useNavigate();
   const [hasLinkSecret, setHasLinkSecret] = useState(false);
   const accessKeyInput = useRef<HTMLInputElement>(null);
+  const accessError = useRef<HTMLDivElement>(null);
   const verifying = useRef(false);
   const active = useRef(true);
   useEffect(() => {
@@ -51,6 +53,9 @@ function ClientAccessPage() {
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  useEffect(() => {
+    if (error) accessError.current?.focus();
+  }, [error]);
 
   useEffect(() => {
     const fragment = new URLSearchParams(window.location.hash.slice(1));
@@ -74,7 +79,8 @@ function ClientAccessPage() {
     setIsSubmitting(true);
 
     try {
-      const access = await verifyClientAccess({ secret, pin });
+      const key = clientInvitationSecret(secret);
+      const access = await verifyClientAccess({ secret: key, pin });
       if (!active.current || window.location.pathname !== "/client/access")
         return;
       if (!access.authenticated || !access.galleryId)
@@ -88,7 +94,7 @@ function ClientAccessPage() {
       setError(
         caughtError instanceof ApiError &&
           caughtError.code === "INVALID_GALLERY_ACCESS"
-          ? "We couldn't verify this access. Check that you are using the latest gallery link and its matching PIN. The studio may need to publish the gallery or issue new access."
+          ? "This invitation and PIN could not be verified. Reopen the latest private link and use its matching six-digit PIN. If it still fails, ask the photographer to publish the gallery or replace expired or revoked access."
           : caughtError instanceof Error
             ? caughtError.message
             : "Gallery access could not be verified.",
@@ -140,16 +146,16 @@ function ClientAccessPage() {
                 ref={accessKeyInput}
                 value={secret}
                 onChange={(event) => setSecret(event.target.value)}
-                placeholder="Paste your private access key"
+                placeholder="Paste your access key or private invitation link"
                 aria-describedby="access-key-help"
                 autoCapitalize="none"
                 spellCheck={false}
                 required
               />
               <small id="access-key-help">
-                Reopen the original invitation from your photographer if you
-                refreshed this page or have a gallery link. It fills in your
-                access key for you.
+                Paste the full private invitation or its access key. A gallery
+                ID or photographer sign-in does not grant client access. If you
+                refreshed this page, reopen the original invitation.
               </small>
             </label>
           )}
@@ -176,7 +182,12 @@ function ClientAccessPage() {
             longer works, ask your photographer for the latest link and PIN.
           </p>
           {error ? (
-            <div className="error-box" role="alert">
+            <div
+              ref={accessError}
+              className="error-box auth-error-summary"
+              role="alert"
+              tabIndex={-1}
+            >
               {error}
             </div>
           ) : null}

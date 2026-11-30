@@ -92,3 +92,19 @@ describe('Private Supabase photo storage contract', () => {
     expect(() => new SupabasePhotoStorage(new StorageClient(`${origin}/storage/v1`), 'photos', 'http://storage.example.test')).toThrow();
   });
 });
+
+describe('Safe storage readiness diagnosis', () => {
+  it.each([
+    [{ ...bucket, public: true }, 'bucket_public', 'make the photo bucket private'],
+    [{ ...bucket, file_size_limit: null }, 'file_limit_invalid', '25 MB or less'],
+    [{ ...bucket, allowed_mime_types: ['image/jpeg'] }, 'mime_policy_invalid', 'allow image/webp'],
+  ])('identifies a bucket policy problem without issuing capabilities', async (policy, reason, message) => {
+    const f = fixture({ policy: policy as object });
+    await expect(f.storage.assertReady()).rejects.toMatchObject({ reason, message: expect.stringContaining(message as string) });
+    expect(f.calls).toHaveLength(1);
+  });
+  it('classifies rejected credentials without exposing the provider response', async () => {
+    await expect(fixture({ providerFailure: true }).storage.assertReady()).rejects.toMatchObject({ reason: 'credentials_rejected' });
+    await expect(fixture({ providerFailure: true }).storage.assertReady()).rejects.not.toThrow('private-provider-detail');
+  });
+});

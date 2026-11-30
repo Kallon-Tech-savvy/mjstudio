@@ -1,3 +1,4 @@
+import { env } from '../config/env.js';
 import { galleryFiltersSchema } from '../services/catalog-filters.js';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -10,6 +11,15 @@ const newClientSchema = z.object({ name: z.string().trim().min(1).max(200), emai
 const createSchema = z.object({ requestId: z.string().uuid().optional(), clientId: z.string().uuid().optional(), newClient: newClientSchema.optional(), name: z.string().trim().min(1).max(200), expiresAt: z.string().datetime().nullable().optional() }).strict()
   .refine((value) => (value.clientId !== undefined) !== (value.newClient !== undefined), { message: 'Provide either clientId or newClient.' });
 const updateSchema = z.object({ selectionEnabled: z.boolean().optional(), downloadsEnabled: z.boolean().optional(), name: z.string().trim().min(1).max(200).optional(), expiresAt: z.string().datetime().nullable().optional() }).strict().refine((value) => Object.keys(value).length > 0);
+
+function invitationResponse(credentials: Awaited<ReturnType<ApplicationServices['galleryAccess']['create']>>) {
+  if (!env.APP_BASE_URL) return credentials;
+  // Configuration is authority for shared links, never the request Host header.
+  const link = new URL('/client/access', env.APP_BASE_URL);
+  link.searchParams.set('galleryId', credentials.galleryId);
+  link.hash = new URLSearchParams({ secret: credentials.secretToken }).toString();
+  return { ...credentials, clientAccessUrl: link.toString() };
+}
 
 export function galleriesRouter(services: ApplicationServices) {
   const router = Router();
@@ -101,7 +111,7 @@ export function galleriesRouter(services: ApplicationServices) {
     try {
       const { galleryId } = parseInput(galleryParamSchema, req.params); requireJsonBody(req.body);
       const body = parseInput(z.object({ permission: z.enum(['view', 'view_download']), expiresAt: z.string().datetime().nullable().optional() }).strict(), req.body, 'INVALID_GALLERY_ACCESS');
-      res.set('Cache-Control', 'no-store').status(201).json(successEnvelope(await services.galleryAccess.create(req.user!, galleryId, { permission: body.permission, expiresAt: body.expiresAt == null ? body.expiresAt : new Date(body.expiresAt) })));
+      res.set('Cache-Control', 'no-store').status(201).json(successEnvelope(invitationResponse(await services.galleryAccess.create(req.user!, galleryId, { permission: body.permission, expiresAt: body.expiresAt == null ? body.expiresAt : new Date(body.expiresAt) }))));
     } catch (error) { next(error); }
   });
   router.get('/:galleryId/access', auth, async (req: AuthenticatedRequest, res, next) => {
@@ -113,7 +123,7 @@ export function galleriesRouter(services: ApplicationServices) {
       const { galleryId } = parseInput(galleryParamSchema, req.params); requireJsonBody(req.body);
       await services.rateLimits.assertAllowed(`access-reset:${req.user!.userId}:${req.ip}`, 'access-reset');
       const body = parseInput(z.object({ permission: z.enum(['view', 'view_download']), expiresAt: z.string().datetime().nullable().optional() }).strict(), req.body, 'INVALID_GALLERY_ACCESS');
-      res.set('Cache-Control', 'no-store').json(successEnvelope(await services.galleryAccess.reset(req.user!, galleryId, body.permission, body.expiresAt == null ? body.expiresAt : new Date(body.expiresAt))));
+      res.set('Cache-Control', 'no-store').json(successEnvelope(invitationResponse(await services.galleryAccess.reset(req.user!, galleryId, body.permission, body.expiresAt == null ? body.expiresAt : new Date(body.expiresAt)))));
     } catch (error) { next(error); }
   });
   router.post('/:galleryId/access/revoke', auth, async (req: AuthenticatedRequest, res, next) => {

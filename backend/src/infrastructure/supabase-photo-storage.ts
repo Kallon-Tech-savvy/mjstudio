@@ -7,6 +7,13 @@ import type { AssetStorage, ImageProcessor } from '../services/job-handlers.js';
 const MAX_BYTES = 25 * 1024 * 1024;
 const FORMATS: Record<string, string> = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', avif: 'image/avif', tiff: 'image/tiff', gif: 'image/gif' };
 const unavailable = () => new ServiceUnavailableError('Private photo storage is unavailable. Please try again later.');
+export type PhotoStorageIssue = 'bucket_not_found' | 'credentials_rejected' | 'provider_unavailable' | 'bucket_public' | 'file_limit_invalid' | 'mime_policy_invalid';
+export class PhotoStorageReadinessError extends ServiceUnavailableError {
+  constructor(readonly reason: PhotoStorageIssue, message: string) {
+    super(`Private photo storage is unavailable. ${message}`);
+  }
+}
+
 
 /** Server-only credentials; clients receive object-scoped capabilities only. */
 export class SupabasePhotoStorage implements PhotoStorage, AssetStorage, ImageProcessor {
@@ -19,12 +26,19 @@ export class SupabasePhotoStorage implements PhotoStorage, AssetStorage, ImagePr
   }
 
   async assertReady() {
-    try {
-      const { data, error } = await this.client.getBucket(this.bucketName);
-      if (error || !data || data.public !== false || !data.file_size_limit || data.file_size_limit > MAX_BYTES || data.file_size_limit < 1
-        || !data.allowed_mime_types?.includes('image/webp')
-        || data.allowed_mime_types.some(type => !Object.values(FORMATS).includes(type))) throw unavailable();
-    } catch { throw unavailable(); }
+    let result;
+    try { result = await this.client.getBucket(this.bucketName); }
+    catch { throw new PhotoStorageReadinessError('provider_unavailable', 'The studio must check its storage connection and retry.'); }
+    const { data, error } = result;
+    if (error || !data) {
+      const status = error && 'status' in error ? Number(error.status) : 0;
+      if (status === 401 || status === 403) throw new PhotoStorageReadinessError('credentials_rejected', 'The studio must check the server storage credential and Supabase project.');
+      if (status === 404) throw new PhotoStorageReadinessError('bucket_not_found', 'The studio must create its configured private photo bucket in the intended Supabase project.');
+      throw new PhotoStorageReadinessError('provider_unavailable', 'The studio must check that its private bucket exists and that the server storage credential belongs to the same Supabase project.');
+    }
+    if (data.public !== false) throw new PhotoStorageReadinessError('bucket_public', 'The studio must make the photo bucket private before uploading.');
+    if (!data.file_size_limit || data.file_size_limit > MAX_BYTES || data.file_size_limit < 1) throw new PhotoStorageReadinessError('file_limit_invalid', 'The studio must set the bucket file-size limit to 25 MB or less in Supabase Storage.');
+    if (!data.allowed_mime_types?.includes('image/webp') || data.allowed_mime_types.some(type => !Object.values(FORMATS).includes(type))) throw new PhotoStorageReadinessError('mime_policy_invalid', 'The studio must allow image/webp and restrict the bucket to supported image MIME types.');
   }
 
   private key(key: string) {

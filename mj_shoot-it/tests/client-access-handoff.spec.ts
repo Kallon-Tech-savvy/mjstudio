@@ -61,7 +61,7 @@ for (const fromLink of [true, false]) {
     }
     await page.getByLabel("Six-digit gallery PIN").fill("123456");
     await page.getByRole("button", { name: "Open gallery" }).click();
-    await expect(page.getByRole("alert")).toContainText("latest gallery link");
+    await expect(page.getByRole("alert")).toContainText("latest private link");
     await expect(page.getByLabel("Six-digit gallery PIN")).toHaveValue(
       "123456",
     );
@@ -154,7 +154,9 @@ for (const width of [390, 1440]) {
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/client/access#secret=synthetic-original-key");
+    await page.goto(
+      "/client/access#secret=synthetic-original-key-for-testing-only-43",
+    );
     await expect(
       page.getByText("Your private gallery link is ready.", { exact: false }),
     ).toBeVisible();
@@ -163,7 +165,9 @@ for (const width of [390, 1440]) {
       page.getByText("Reopen the original invitation", { exact: false }),
     ).toBeVisible();
     await expect(page.getByLabel("Private access key")).toBeEditable();
-    await page.goto("/client/access#secret=synthetic-old-key");
+    await page.goto(
+      "/client/access#secret=synthetic-old-key-for-testing-only-43",
+    );
     await page.reload();
     await page.getByLabel("Six-digit gallery PIN").fill("123456");
     await page
@@ -174,7 +178,7 @@ for (const width of [390, 1440]) {
     await expect(page.getByLabel("Six-digit gallery PIN")).toHaveValue("");
     await page
       .getByLabel("Private access key")
-      .fill("synthetic-replacement-key");
+      .fill("synthetic-replacement-key-for-testing-only-43");
     await page.getByLabel("Six-digit gallery PIN").fill("654321");
     let received: unknown;
     await page.route("**/api/client/access/verify", async (route) => {
@@ -190,9 +194,9 @@ for (const width of [390, 1440]) {
       });
     });
     await page.getByRole("button", { name: "Open gallery" }).click();
-    await expect(page.getByRole("alert")).toContainText("latest gallery link");
+    await expect(page.getByRole("alert")).toContainText("latest private link");
     expect(received).toEqual({
-      secret: "synthetic-replacement-key",
+      secret: "synthetic-replacement-key-for-testing-only-43",
       pin: "654321",
     });
     expect(
@@ -202,3 +206,45 @@ for (const width of [390, 1440]) {
     ).toBe(true);
   });
 }
+
+test("a pasted invitation submits only its private key; a gallery ID is rejected before a request", async ({
+  page,
+}) => {
+  let calls = 0;
+  const secret = "synthetic-private-invitation-key-for-testing";
+  await page.route("**/api/client/access/verify", async (route) => {
+    calls++;
+    expect(route.request().postDataJSON()).toEqual({ secret, pin: "123456" });
+    await route.fulfill({
+      status: 404,
+      json: {
+        error: {
+          code: "INVALID_GALLERY_ACCESS",
+          message: "Gallery access could not be verified.",
+        },
+      },
+    });
+  });
+  await page.goto(
+    "/client/access?galleryId=00000000-0000-4000-8000-000000000001",
+  );
+  await page
+    .getByLabel("Private access key")
+    .fill("00000000-0000-4000-8000-000000000001");
+  await page.getByLabel("Six-digit gallery PIN").fill("123456");
+  await page.getByRole("button", { name: "Open gallery", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "A gallery ID is not an access key",
+  );
+  await expect(page.getByRole("alert")).toBeFocused();
+  expect(calls).toBe(0);
+  await page
+    .getByLabel("Private access key")
+    .fill(`https://gallery.example.test/client/access#secret=${secret}`);
+  await page.getByRole("button", { name: "Open gallery", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "This invitation and PIN could not be verified",
+  );
+  expect(calls).toBe(1);
+  await expect(page.getByLabel("Six-digit gallery PIN")).toHaveValue("123456");
+});

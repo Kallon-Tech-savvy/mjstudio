@@ -1,5 +1,5 @@
 import { configuredAccountEmail } from './infrastructure/account-email.js';
-import { configuredSupabaseStorage } from './infrastructure/supabase-photo-storage.js';
+import { PhotoStorageReadinessError, configuredSupabaseStorage } from './infrastructure/supabase-photo-storage.js';
 import { photoJobRuntime, photoJobEndpoint } from './infrastructure/photo-job-runtime.js';
 import { PendingMigrationsError } from './db/readiness.js';
 import { createServerlessApp, deploymentOrigins } from './infrastructure/serverless-app.js';
@@ -13,7 +13,7 @@ const checks: DeploymentChecks = {
   imageProcessing: 'unconfigured',
 };
 
-let inspectPhotos: (() => Promise<Pick<DeploymentChecks, 'photoStorage' | 'imageProcessing'>>) | undefined;
+let inspectPhotos: (() => Promise<Pick<DeploymentChecks, 'photoStorage' | 'imageProcessing'> & { storageIssue?: string; workerIssue?: string }>) | undefined;
 
 // Export an app for Vercel Functions. Do not listen, exit, run migrations, start
 // filesystem storage or launch polling loops during module evaluation/builds.
@@ -48,9 +48,12 @@ export default createServerlessApp(async () => {
   inspectPhotos = async () => {
     if (!storage || !runtime) return { photoStorage: 'unconfigured', imageProcessing: 'unconfigured' };
     try { await storage.assertReady(); }
-    catch { return { photoStorage: 'unavailable', imageProcessing: 'unavailable' }; }
-    try { return { photoStorage: 'ready', imageProcessing: env.CRON_SECRET && await runtime.ready() ? 'ready' : 'unavailable' }; }
-    catch { return { photoStorage: 'ready', imageProcessing: 'unavailable' }; }
+    catch (error) { return { photoStorage: 'unavailable', imageProcessing: 'unavailable', storageIssue: error instanceof PhotoStorageReadinessError ? error.reason : 'provider_unavailable' }; }
+    if (!env.CRON_SECRET) return { photoStorage: 'ready', imageProcessing: 'unavailable', workerIssue: 'worker_secret_missing' };
+    try {
+      const ready = await runtime.ready();
+      return { photoStorage: 'ready', imageProcessing: ready ? 'ready' : 'unavailable', ...(ready ? {} : { workerIssue: 'heartbeat_stale' }) };
+    } catch { return { photoStorage: 'ready', imageProcessing: 'unavailable', workerIssue: 'worker_check_failed' }; }
   };
   return createApp(services, { allowedOrigins, photoJobEndpoint: runtime ? photoJobEndpoint(env.CRON_SECRET, () => runtime.run()) : undefined });
 }, error => {
@@ -67,7 +70,9 @@ export default createServerlessApp(async () => {
       import('./db/client.js'), import('./db/readiness.js'),
     ]);
     const database = await inspectDatabaseReadiness(testDatabaseConnection, () => assertDatabaseReady(db));
-    return deploymentReadiness({ ...checks, ...database, ...(inspectPhotos ? await inspectPhotos() : {}) });
+    const { storageIssue, workerIssue, ...photos } = inspectPhotos ? await inspectPhotos() : {};
+    const diagnostics = { ...(storageIssue ? { photoStorage: storageIssue } : {}), ...(workerIssue ? { imageProcessing: workerIssue } : {}) };
+    return { ...deploymentReadiness({ ...checks, ...database, ...photos }), ...(Object.keys(diagnostics).length ? { diagnostics } : {}) };
   }
   return deploymentReadiness(checks);
 });

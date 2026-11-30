@@ -492,6 +492,7 @@ export async function setStudioPhotoReview(
 }
 
 export type GalleryAccessCredentials = {
+  clientAccessUrl?: string;
   id: string;
   permission: "view" | "view_download";
   expiresAt: string | null;
