@@ -13,6 +13,7 @@ import { ClientPhotoImage } from "@/components/ClientPhotoImage";
 import { CollectionControls } from "@/components/CollectionControls";
 import { GalleryJourney } from "@/components/GalleryJourney";
 import { ModalDialog } from "@/components/ModalDialog";
+import { PublicInformationLinks } from "@/components/PublicInformationLinks";
 import {
   ApiError,
   type ClientDeliveryResponse,
@@ -37,6 +38,13 @@ import { useRetryableLoad } from "@/lib/use-retryable-load";
 import { useSuccessFeedback } from "@/lib/use-success-feedback";
 
 function ClientAccessPage() {
+  useEffect(() => {
+    const previous = document.title;
+    document.title = "Open your gallery · MJ Studio";
+    return () => {
+      document.title = previous;
+    };
+  }, []);
   const navigate = useNavigate();
   const [hasLinkSecret, setHasLinkSecret] = useState(false);
   const accessKeyInput = useRef<HTMLInputElement>(null);
@@ -136,30 +144,38 @@ function ClientAccessPage() {
                   requestAnimationFrame(() => accessKeyInput.current?.focus());
                 }}
               >
-                Use a different access key
+                Use a different gallery link
               </button>
             </div>
           ) : (
             <label className="field">
-              <span>Private access key</span>
+              <span>Private gallery link</span>
               <input
                 ref={accessKeyInput}
                 value={secret}
                 onChange={(event) => setSecret(event.target.value)}
-                placeholder="Paste your access key or private invitation link"
+                placeholder="Paste the link your photographer sent"
                 aria-describedby="access-key-help"
                 autoCapitalize="none"
                 spellCheck={false}
                 required
               />
               <small id="access-key-help">
-                Paste the full private invitation or its access key. A gallery
-                ID or photographer sign-in does not grant client access. If you
-                refreshed this page, reopen the original invitation.
+                Paste the link your photographer sent. Then enter its six-digit
+                PIN.
               </small>
             </label>
           )}
 
+          <details className="help-details">
+            <summary>Need help with your invitation?</summary>
+            <p>
+              You can also paste its access key. A gallery ID or photographer
+              sign-in does not grant client access. If you refreshed this page,
+              reopen the original invitation. Ask your photographer for a new
+              link and PIN if needed.
+            </p>
+          </details>
           <label className="field">
             <span>Six-digit gallery PIN</span>
             <input
@@ -205,6 +221,7 @@ function ClientAccessPage() {
           <Link to="/">Return home</Link>
           <Link to="/photographer/login">Photographer sign-in</Link>
         </div>
+        <PublicInformationLinks />
       </div>
     </main>
   );

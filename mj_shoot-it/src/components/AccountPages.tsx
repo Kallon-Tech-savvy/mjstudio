@@ -122,9 +122,29 @@ export function AccountRequestPage({
           </label>
           <p className="field-help">
             {recovery
-              ? "After you reset your password, all previous photographer sign-ins will end. If you have lost access to your email, contact the site operator. A studio name cannot prove ownership."
-              : "Each owner gets a separate private studio. Entering an existing studio name will not give access to it."}
+              ? "After you reset your password, all previous photographer sign-ins will end."
+              : "Your account creates a new private studio."}
           </p>
+          <details className="help-details">
+            <summary>Need help?</summary>
+            <p>
+              {recovery ? (
+                <>
+                  Lost access to your email?{" "}
+                  <Link to="/support">Contact support</Link>. A studio name
+                  alone cannot prove ownership.
+                </>
+              ) : (
+                "Entering an existing studio name will not give access to it."
+              )}
+            </p>
+          </details>
+          {!recovery ? (
+            <p className="field-help">
+              Read how we handle your account and photographs in our{" "}
+              <Link to="/privacy">privacy notice</Link>.
+            </p>
+          ) : null}
           <Failure message={error} />
           <ActionButton className="primary-button" type="submit" busy={busy}>
             {busy
@@ -250,7 +270,9 @@ export function AccountCompletePage({
             ? "Password updated"
             : "Your studio is ready"
           : recovery
-            ? "Choose a new password"
+            ? !loading && !context && error
+              ? "Request a new reset link"
+              : "Choose a new password"
             : "Finish your account setup"
       }
       description={
@@ -393,6 +415,9 @@ export function AccountCompletePage({
         <Link to="/photographer/login">Sign in</Link>
         {!done ? (
           <Link
+            className={
+              recovery && !context && !loading ? "primary-button" : undefined
+            }
             to={
               recovery
                 ? "/photographer/recover"
