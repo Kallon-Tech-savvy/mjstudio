@@ -1,3 +1,4 @@
+import { configuredAccountEmail } from './infrastructure/account-email.js';
 import { configuredSupabaseStorage } from './infrastructure/supabase-photo-storage.js';
 import { photoJobRuntime, photoJobEndpoint } from './infrastructure/photo-job-runtime.js';
 import { PendingMigrationsError } from './db/readiness.js';
@@ -39,6 +40,7 @@ export default createServerlessApp(async () => {
     deploymentHostname: process.env.VERCEL_URL,
   });
   const providers = container.unavailableProviders(db);
+  providers.accountEmail = configuredAccountEmail(env);
   const storage = configuredSupabaseStorage(env);
   if (storage) providers.photoStorage = storage;
   const services = container.createApplicationServices(providers);

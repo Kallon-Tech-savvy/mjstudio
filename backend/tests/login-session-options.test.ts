@@ -35,7 +35,9 @@ describe('Photographer session preferences', () => {
       if (sql.includes('INSERT INTO photographer_sessions')) { inserts.push(values); return { rows: [{ id: 'session' }] }; }
       return { rows: [{ user_id: 'owner', email: 'owner@example.test', display_name: 'Owner', studio_id: 'studio', membership_id: 'member', role: 'owner' }] };
     }) };
-    const auth = new PhotographerAuthService(database as never, { verify: async () => ({ userId: 'owner' }) });
+    const transaction = { query: database.query, release: vi.fn() };
+    const transactionalDatabase = { ...database, connect: async () => transaction };
+    const auth = new PhotographerAuthService(transactionalDatabase as never, { verify: async () => ({ userId: 'owner' }) });
     const before = Date.now(); const result = await auth.login('owner@example.test', 'synthetic-password', rememberMe);
     const duration = (rememberMe ? 30 * 24 : 8) * 3600_000;
     expect(result.expiresAt.getTime() - before).toBeGreaterThanOrEqual(duration);

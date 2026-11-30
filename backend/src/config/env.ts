@@ -20,6 +20,8 @@ const envSchema = z.object({
   SUPABASE_URL: z.string().url().optional(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
   SUPABASE_STORAGE_BUCKET: z.string().min(1).optional(),
+  RESEND_API_KEY: z.string().min(1).optional(),
+  ACCOUNT_EMAIL_FROM: z.string().min(1).optional(),
   CRON_SECRET: z.string().min(32).optional(),
   SESSION_SECRET: z.string().min(32).optional(),
 });

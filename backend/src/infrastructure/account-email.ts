@@ -1,0 +1,51 @@
+import { z } from 'zod';
+import { ServiceUnavailableError } from '../errors.js';
+import type { AccountEmailDelivery, AccountEmailMessage } from '../services/account-service.js';
+
+const unavailable = () => new ServiceUnavailableError('Account email delivery is unavailable. Please try later or contact the site operator.');
+export function unavailableAccountEmail(): AccountEmailDelivery {
+  return { assertConfigured() { throw unavailable(); }, async send() { throw unavailable(); } };
+}
+
+export class ResendAccountEmail implements AccountEmailDelivery {
+  private readonly origin: string;
+  constructor(private readonly apiKey: string, private readonly from: string, baseUrl: string, private readonly request: typeof fetch = fetch, allowLocalHttp = false) {
+    const url = new URL(baseUrl);
+    const local = ['localhost','127.0.0.1','[::1]'].includes(url.hostname);
+    if ((url.protocol !== 'https:' && !(allowLocalHttp && local && url.protocol === 'http:')) || url.username || url.password || url.pathname !== '/' || url.search || url.hash) throw unavailable();
+    const address = from.match(/<([^<>]+)>$/)?.[1] ?? from;
+    if (!apiKey || /[\r\n]/.test(apiKey + from) || !z.email().safeParse(address.trim()).success) throw unavailable();
+    this.origin = url.origin;
+  }
+  assertConfigured() {}
+  async send(message: AccountEmailMessage) {
+    let subject: string;
+    let text: string;
+    if (message.purpose === 'password_changed') {
+      subject = 'Your MJ Studio password was changed';
+      text = `Your password was changed and previous photographer sign-ins were ended.\n\nIf you did not do this, request recovery immediately: ${this.origin}/photographer/recover\n\nMJ Studio`;
+    } else {
+      const signup = message.purpose === 'signup';
+      const url = new URL(signup ? '/photographer/setup' : '/photographer/reset-password', this.origin);
+      url.hash = new URLSearchParams({ token: message.token }).toString();
+      subject = signup ? 'Verify your email to create your MJ Studio account' : 'Your MJ Studio account recovery link';
+      text = `${signup ? 'Continue creating your private photography studio' : 'Continue your account recovery request'}:\n\n${url.toString()}\n\nThis link expires in ${signup ? 30 : 15} minutes and can be used once. If you did not request it, ignore this email. Never share this link or your password.\n\nMJ Studio`;
+    }
+    try {
+      const response = await this.request('https://api.resend.com/emails', {
+        method: 'POST', signal: AbortSignal.timeout(10_000),
+        headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from: this.from, to: [message.email], subject, text }),
+      });
+      if (!response.ok) { await response.body?.cancel(); throw unavailable(); }
+      const result = await response.json() as { id?: unknown };
+      if (typeof result.id !== 'string' || !result.id) throw unavailable();
+    } catch { throw unavailable(); }
+  }
+}
+
+export function configuredAccountEmail(config: { RESEND_API_KEY?: string; ACCOUNT_EMAIL_FROM?: string; APP_BASE_URL?: string; NODE_ENV?: string }): AccountEmailDelivery {
+  if (!config.RESEND_API_KEY || !config.ACCOUNT_EMAIL_FROM || !config.APP_BASE_URL) return unavailableAccountEmail();
+  try { return new ResendAccountEmail(config.RESEND_API_KEY, config.ACCOUNT_EMAIL_FROM, config.APP_BASE_URL, fetch, config.NODE_ENV === 'development'); }
+  catch { return unavailableAccountEmail(); }
+}

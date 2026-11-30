@@ -1,3 +1,5 @@
+import { inTransaction } from './service-common.js';
+import { lockAccountIdentity } from './account-identity.js';
 import { createHash, randomBytes, randomUUID, scrypt as callbackScrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import type { PhotographerContext } from '../auth/context.js';
@@ -10,13 +12,13 @@ const scrypt = promisify(callbackScrypt);
 export class PostgresScryptPasswordVerifier implements PasswordVerifier {
   constructor(private readonly database: Database) {}
 
-  async verify(email: string, password: string): Promise<{ userId: string } | null> {
-    const result = await this.database.query<{ id: string; password_hash: string | null }>(
+  async verify(email: string, password: string, queryable: Pick<Database, 'query'> = this.database): Promise<{ userId: string } | null> {
+    const result = await queryable.query<{ id: string; password_hash: string | null }>(
       'SELECT id, password_hash FROM users WHERE lower(email) = lower($1)', [email]);
     const row = result.rows[0];
     if (!row?.password_hash) return null;
     const [scheme, salt, digest] = row.password_hash.split('$');
-    if (scheme !== 'scrypt' || !salt || !digest) return null;
+    if (scheme !== 'scrypt' || !salt || salt.length > 256 || !digest || !/^(?:[a-f0-9]{64}|[a-f0-9]{128})$/i.test(digest)) return null;
     const expected = Buffer.from(digest, 'hex');
     const actual = await scrypt(password, salt, expected.length) as Buffer;
     return expected.length === actual.length && timingSafeEqual(expected, actual) ? { userId: row.id } : null;
@@ -24,22 +26,27 @@ export class PostgresScryptPasswordVerifier implements PasswordVerifier {
 }
 
 export interface PasswordVerifier {
-  verify(email: string, password: string): Promise<{ userId: string } | null>;
+  verify(email: string, password: string, queryable?: Pick<Database, 'query'>): Promise<{ userId: string } | null>;
 }
 
 export class PhotographerAuthService {
   constructor(private readonly database: Database, private readonly passwords: PasswordVerifier, private readonly createId: () => string = randomUUID) {}
 
   async login(email: string, password: string, rememberMe = false) {
-    const identity = await this.passwords.verify(email, password);
-    if (!identity) throw new UnauthorizedError('Invalid email or password.', 'INVALID_CREDENTIALS');
     const sessionToken = randomBytes(32).toString('base64url');
     const sessionId = this.createId();
     const expiresAt = new Date(Date.now() + (rememberMe === true ? 30 * 24 : 8) * 60 * 60 * 1000);
-    const created = await this.database.query(
-      `INSERT INTO photographer_sessions (id, user_id, token_hash, expires_at)
-       VALUES ($1, $2, $3, $4) RETURNING id`, [sessionId, identity.userId, hash(sessionToken), expiresAt]);
-    if (!created.rows[0]) throw new UnauthorizedError('Invalid email or password.');
+    await inTransaction(this.database, async transaction => {
+      await lockAccountIdentity(transaction, email);
+      // Verification uses this transaction's connection, avoiding a second pool
+      // checkout and serializing old-password sign-ins with password recovery.
+      const identity = await this.passwords.verify(email, password, transaction);
+      if (!identity) throw new UnauthorizedError('Invalid email or password.', 'INVALID_CREDENTIALS');
+      const created = await transaction.query(
+        `INSERT INTO photographer_sessions (id,user_id,token_hash,expires_at)
+         VALUES ($1,$2,$3,$4) RETURNING id`, [sessionId, identity.userId, hash(sessionToken), expiresAt]);
+      if (!created.rows[0]) throw new UnauthorizedError('Invalid email or password.');
+    });
     const context = await this.resolve(sessionToken);
     return { sessionToken, expiresAt, context };
   }
