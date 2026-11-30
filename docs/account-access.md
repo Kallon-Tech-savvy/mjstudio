@@ -36,3 +36,11 @@ WHERE expires_at < NOW() - INTERVAL '7 days';
 ```
 
 Do not give browser roles access to this table or use tokens/emails as log fields. Tests use synthetic addresses and a capturing or fake email transport; they never send real email.
+
+## Signup entry and Supabase SQL Editor
+
+Use **Sign up** in the homepage navigation (available on mobile and desktop), **Create account** on sign-in, or `/signup`. The form explains two steps: verify the email, then choose a password and create a new private studio. Signup does not automatically join an existing studio or give client-gallery access.
+
+If you cannot run the repository migration command, open [the complete migration 014 SQL file](sql/014_account_signup_supabase.sql), copy the **entire file**, and run it in the intended Supabase project's SQL Editor. This file requires the existing application schema and recorded migrations through 013. It creates the signup tables and records migration 014 in one transaction, using the same migration lock as the runner. It can be rerun after success. It stops on missing prerequisites or unrecorded existing signup objects instead of overwriting them or guessing their history.
+
+Regenerate this SQL export from the canonical migration with `node scripts/export-account-migration.mjs`. After applying it, verify the API is available. Redeploy to pick up any environment settings saved after the current deployment. A full photo-service readiness result may still be unavailable while private storage or its worker is not configured; account signup still requires database and migration readiness.

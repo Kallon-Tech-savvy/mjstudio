@@ -36,6 +36,14 @@ export default function AppRouter({
         <Route path="/" element={home} />
         <Route path="/photographer/login" element={photographerLogin} />
         <Route
+          path="/signup"
+          element={<Navigate to="/photographer/create-account" replace />}
+        />
+        <Route
+          path="/photographer/signup"
+          element={<Navigate to="/photographer/create-account" replace />}
+        />
+        <Route
           path="/photographer/create-account"
           element={<AccountRequestPage key="signup" />}
         />

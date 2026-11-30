@@ -138,3 +138,59 @@ test("reset success remains success when confirmation email fails; expired links
     page.getByRole("button", { name: "Save new password" }),
   ).toHaveCount(0);
 });
+
+for (const width of [320, 1440]) {
+  test(`signup is discoverable from the homepage and confirms the next step (${width}px)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    let requests = 0;
+    await page.route("**/api/auth/account/request", async (route) => {
+      requests++;
+      await route.fulfill({ status: 202, json: { data: { accepted: true } } });
+    });
+    await page.goto("/");
+    await expect(
+      page.getByRole("link", { name: "Studio sign in", exact: true }),
+    ).toBeVisible();
+    await page.getByRole("link", { name: "Sign up", exact: true }).click();
+    await expect(page).toHaveURL(/\/photographer\/create-account$/);
+    await expect(
+      page.getByText("Step 1 of 2 · Verify your email", { exact: true }),
+    ).toBeVisible();
+    await page.getByLabel("Email address").fill("synthetic-owner@example.test");
+    await page
+      .getByRole("button", { name: "Send verification link", exact: true })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Check your email", exact: true }),
+    ).toBeFocused();
+    await expect(
+      page.getByText(/No studio is created until you finish/),
+    ).toBeVisible();
+    await expect(page.getByText(/If this address has no account/)).toHaveCount(
+      0,
+    );
+    expect(requests).toBe(1);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  });
+}
+
+test("common signup addresses open the same private-studio onboarding", async ({
+  page,
+}) => {
+  for (const path of ["/signup", "/photographer/signup"]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/photographer\/create-account$/);
+    await expect(
+      page.getByRole("heading", {
+        name: "Create your private studio",
+        exact: true,
+      }),
+    ).toBeVisible();
+  }
+});

@@ -303,9 +303,11 @@ test("download choices start from saved favourites and do not rewrite proofing s
       exact: true,
     })
     .check();
+  const received = page.waitForEvent("download");
   await page
     .getByRole("button", { name: "Download selected (1)", exact: true })
     .click();
+  await received;
   await expect.poll(() => requests.length).toBe(1);
   expect(requests).toEqual(["photo-1"]);
   expect(writes).toEqual([]);

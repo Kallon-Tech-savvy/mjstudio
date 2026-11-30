@@ -87,8 +87,9 @@ export function AccountRequestPage({
             continue.
           </p>
           <p>
-            If this address has no account, recovery will explain how to create
-            one after email verification.
+            {recovery
+              ? "If this address has no account, recovery will explain how to create one after email verification."
+              : "Next: open the verification link to choose your password and name your new private studio. No studio is created until you finish."}
           </p>
           <button
             className="secondary-button"
@@ -103,6 +104,9 @@ export function AccountRequestPage({
         </div>
       ) : (
         <form className="form-stack" onSubmit={submit}>
+          {!recovery ? (
+            <p className="field-help">Step 1 of 2 · Verify your email</p>
+          ) : null}
           <label className="field" htmlFor="account-email">
             Email address
             <input
@@ -292,6 +296,11 @@ export function AccountCompletePage({
           ) : null}
           {ready ? (
             <form className="form-stack" onSubmit={submit}>
+              {!recovery ? (
+                <p className="field-help">
+                  Step 2 of 2 · Create your private studio
+                </p>
+              ) : null}
               {!recovery ? (
                 <>
                   <label className="field" htmlFor="owner-name">

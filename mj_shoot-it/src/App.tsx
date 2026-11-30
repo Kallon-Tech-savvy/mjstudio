@@ -31,9 +31,17 @@ function HomePage() {
         <Link to="/client/access" className="atelier-nav-link">
           Your gallery <span aria-hidden="true">↗</span>
         </Link>
-        <Link to="/photographer/login" className="atelier-studio-link">
-          Studio sign in
-        </Link>
+        <div className="atelier-auth-links">
+          <Link to="/photographer/login" className="atelier-studio-link">
+            Studio sign in
+          </Link>
+          <Link
+            to="/photographer/create-account"
+            className="atelier-studio-link atelier-signup-link"
+          >
+            Sign up
+          </Link>
+        </div>
       </nav>
 
       <section className="atelier-hero" aria-labelledby="home-title">
@@ -150,8 +158,8 @@ function HomePage() {
           mj studio
         </Link>
         <p>Behind every photograph, a person.</p>
-        <Link to="/photographer/login">
-          Made for your studio <span aria-hidden="true">↗</span>
+        <Link to="/photographer/create-account">
+          Create your private studio <span aria-hidden="true">↗</span>
         </Link>
       </footer>
     </main>
