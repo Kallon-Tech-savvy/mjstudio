@@ -1,7 +1,7 @@
 import express from 'express';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
-import { deploymentReadiness, inspectDatabaseReadiness, type DeploymentChecks } from '../src/infrastructure/deployment-readiness.js';
+import { deploymentReadiness, inspectDatabaseReadiness, type DeploymentChecks, initializationDiagnostic } from '../src/infrastructure/deployment-readiness.js';
 import { PendingMigrationsError } from '../src/db/readiness.js';
 import { createServerlessApp } from '../src/infrastructure/serverless-app.js';
 
@@ -81,15 +81,35 @@ describe('Deployment readiness', () => {
     expect(JSON.stringify(response.body)).not.toContain('private-credential');
   });
 
-  it('exports diagnostics with malformed environment configuration without revealing values', async () => {
+  it.each([
+    ['DATABASE_URL', 'invalid-private-configuration'],
+    ['CRON_SECRET', 'private-short-fixture'],
+  ])('identifies invalid %s without revealing its value', async (setting, value) => {
     vi.resetModules();
-    vi.stubEnv('DATABASE_URL', 'invalid-private-configuration');
+    vi.stubEnv(setting, value);
     try {
       const { default: app } = await import('../src/index.js');
       const response = await request(app).get('/api/readiness').expect(503);
       expect(response.body.data.status).toBe('not_ready');
-      expect(response.body.data.checks.database).toBe('unavailable');
-      expect(JSON.stringify(response.body)).not.toContain('invalid-private-configuration');
+      expect(response.body.data.diagnostics.initialization).toEqual({ stage: 'configuration', invalidSettings: [setting] });
+      expect(JSON.stringify(response.body)).not.toContain(value);
     } finally { vi.unstubAllEnvs(); vi.resetModules(); }
+  });
+
+  it('accepts a 32-character worker secret without reporting a configuration failure', async () => {
+    vi.resetModules();
+    vi.stubEnv('DATABASE_URL', undefined);
+    vi.stubEnv('CRON_SECRET', 'x'.repeat(32));
+    try {
+      const { default: app } = await import('../src/index.js');
+      const response = await request(app).get('/api/readiness').expect(503);
+      expect(response.body.data.diagnostics.initialization).toEqual({ stage: 'database' });
+      expect(JSON.stringify(response.body)).not.toContain('x'.repeat(32));
+    } finally { vi.unstubAllEnvs(); vi.resetModules(); }
+  });
+
+  it('does not reflect unknown issue paths or exception messages', () => {
+    expect(initializationDiagnostic('configuration', { issues: [{ path: ['private-unknown-setting'], message: 'private-message' }, { path: ['CRON_SECRET'], input: 'private-value' }] })).toEqual({ stage: 'configuration', invalidSettings: ['CRON_SECRET'] });
+    expect(initializationDiagnostic('database', new Error('postgres://private-password@host/db'))).toEqual({ stage: 'database' });
   });
 });

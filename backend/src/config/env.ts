@@ -8,7 +8,8 @@ const normalizeUrl = (value: unknown) => {
     return value;
   }
 
-  return new URL(value).toString();
+  try { return new URL(value).toString(); }
+  catch { return value; } // Let Zod report the field name without throwing a URL error containing input.
 };
 
 const envSchema = z.object({

@@ -4,7 +4,7 @@ import { photoJobRuntime, photoJobEndpoint } from './infrastructure/photo-job-ru
 import { PendingMigrationsError } from './db/readiness.js';
 import { createServerlessApp, deploymentOrigins } from './infrastructure/serverless-app.js';
 import { logger } from './logging/logger.js';
-import { deploymentReadiness, inspectDatabaseReadiness, type DeploymentChecks } from './infrastructure/deployment-readiness.js';
+import { deploymentReadiness, inspectDatabaseReadiness, type DeploymentChecks, initializationDiagnostic, type InitializationStage } from './infrastructure/deployment-readiness.js';
 
 const checks: DeploymentChecks = {
   database: process.env.DATABASE_URL ? 'unavailable' : 'unconfigured',
@@ -13,6 +13,9 @@ const checks: DeploymentChecks = {
   imageProcessing: 'unconfigured',
 };
 
+let initializationStage: InitializationStage = 'configuration';
+let initializationFailure: ReturnType<typeof initializationDiagnostic> | undefined;
+
 let inspectPhotos: (() => Promise<Pick<DeploymentChecks, 'photoStorage' | 'imageProcessing'> & { storageIssue?: string; workerIssue?: string }>) | undefined;
 
 // Export an app for Vercel Functions. Do not listen, exit, run migrations, start
@@ -20,8 +23,11 @@ let inspectPhotos: (() => Promise<Pick<DeploymentChecks, 'photoStorage' | 'image
 export default createServerlessApp(async () => {
   // Environment parsing and dependent imports can fail too; keep them inside
   // initialization so malformed configuration still gets a safe JSON response.
-  const [{ env }, { db, testDatabaseConnection }, { createApp }, container] = await Promise.all([
-    import('./config/env.js'),
+  initializationFailure = undefined;
+  initializationStage = 'configuration';
+  const { env } = await import('./config/env.js');
+  initializationStage = 'database';
+  const [{ db, testDatabaseConnection }, { createApp }, container] = await Promise.all([
     import('./db/client.js'),
     import('./app.js'),
     import('./services/container.js'),
@@ -31,9 +37,11 @@ export default createServerlessApp(async () => {
   checks.migrations = 'unknown';
   await testDatabaseConnection();
   checks.database = 'ready';
+  initializationStage = 'migrations';
   const { assertDatabaseReady } = await import('./db/readiness.js');
   await assertDatabaseReady(db);
   checks.migrations = 'ready';
+  initializationStage = 'providers';
   const allowedOrigins = deploymentOrigins({
     frontendOrigins: env.FRONTEND_ORIGINS,
     appBaseUrl: env.APP_BASE_URL,
@@ -57,10 +65,12 @@ export default createServerlessApp(async () => {
   };
   return createApp(services, { allowedOrigins, photoJobEndpoint: runtime ? photoJobEndpoint(env.CRON_SECRET, () => runtime.run()) : undefined });
 }, error => {
+  initializationFailure = initializationDiagnostic(initializationStage, error);
   if (error instanceof PendingMigrationsError) checks.migrations = 'pending';
   // Configuration errors can contain credentials. Log safe categories only.
   logger.error({
     event: 'deployment.initialization_failed',
+    initialization: initializationFailure,
     databaseConfigured: Boolean(process.env.DATABASE_URL),
     pendingMigrations: error instanceof PendingMigrationsError ? error.versions : undefined,
   }, 'API deployment is not ready. Verify DATABASE_URL, migration history and FRONTEND_ORIGINS in Vercel. Production photo storage and worker providers also require configuration.');
@@ -74,5 +84,5 @@ export default createServerlessApp(async () => {
     const diagnostics = { ...(storageIssue ? { photoStorage: storageIssue } : {}), ...(workerIssue ? { imageProcessing: workerIssue } : {}) };
     return { ...deploymentReadiness({ ...checks, ...database, ...photos }), ...(Object.keys(diagnostics).length ? { diagnostics } : {}) };
   }
-  return deploymentReadiness(checks);
+  return { ...deploymentReadiness(checks), ...(initializationFailure ? { diagnostics: { initialization: initializationFailure } } : {}) };
 });
