@@ -30,6 +30,10 @@ export function createApp(
   const allowedOrigins = options.allowedOrigins ?? env.FRONTEND_ORIGINS.split(',').map((origin) => origin.trim()).filter(Boolean);
 
   app.use(requestIdMiddleware);
+  app.use('/api', (_req, res, next) => {
+    res.set('Cache-Control', 'private, no-store');
+    next();
+  });
   app.use((req, res, next) => {
     const startedAt = Date.now();
     res.on('finish', () => {

@@ -1093,7 +1093,8 @@ function PhotographerGalleryWorkspace() {
       ? null
       : (selection[selectedPhotoIndex] ?? null);
   const clientAccessUrl = accessCredentials
-    ? `${window.location.origin}/client/access?galleryId=${encodeURIComponent(galleryId)}#secret=${encodeURIComponent(accessCredentials.secretToken)}`
+    ? (accessCredentials.clientAccessUrl ??
+      `${window.location.origin}/client/access?galleryId=${encodeURIComponent(galleryId)}#secret=${encodeURIComponent(accessCredentials.secretToken)}`)
     : "";
 
   async function handleSaveSettings(event: FormEvent<HTMLFormElement>) {
