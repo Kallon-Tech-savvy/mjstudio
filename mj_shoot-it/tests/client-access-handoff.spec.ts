@@ -56,8 +56,8 @@ for (const fromLink of [true, false]) {
       ).toBeVisible();
       expect(new URL(page.url()).hash).toBe("");
     } else {
-      await page.getByLabel("Private access key").pressSequentially(secret);
-      await expect(page.getByLabel("Private access key")).toHaveValue(secret);
+      await page.getByLabel("Private gallery link").pressSequentially(secret);
+      await expect(page.getByLabel("Private gallery link")).toHaveValue(secret);
     }
     await page.getByLabel("Six-digit gallery PIN").fill("123456");
     await page.getByRole("button", { name: "Open gallery" }).click();
@@ -161,23 +161,26 @@ for (const width of [390, 1440]) {
       page.getByText("Your private gallery link is ready.", { exact: false }),
     ).toBeVisible();
     await page.reload();
+    await page
+      .getByText("Need help with your invitation?", { exact: true })
+      .click();
     await expect(
       page.getByText("Reopen the original invitation", { exact: false }),
     ).toBeVisible();
-    await expect(page.getByLabel("Private access key")).toBeEditable();
+    await expect(page.getByLabel("Private gallery link")).toBeEditable();
     await page.goto(
       "/client/access#secret=synthetic-old-key-for-testing-only-43",
     );
     await page.reload();
     await page.getByLabel("Six-digit gallery PIN").fill("123456");
     await page
-      .getByRole("button", { name: "Use a different access key" })
+      .getByRole("button", { name: "Use a different gallery link" })
       .click();
-    await expect(page.getByLabel("Private access key")).toBeFocused();
-    await expect(page.getByLabel("Private access key")).toHaveValue("");
+    await expect(page.getByLabel("Private gallery link")).toBeFocused();
+    await expect(page.getByLabel("Private gallery link")).toHaveValue("");
     await expect(page.getByLabel("Six-digit gallery PIN")).toHaveValue("");
     await page
-      .getByLabel("Private access key")
+      .getByLabel("Private gallery link")
       .fill("synthetic-replacement-key-for-testing-only-43");
     await page.getByLabel("Six-digit gallery PIN").fill("654321");
     let received: unknown;
@@ -229,7 +232,7 @@ test("a pasted invitation submits only its private key; a gallery ID is rejected
     "/client/access?galleryId=00000000-0000-4000-8000-000000000001",
   );
   await page
-    .getByLabel("Private access key")
+    .getByLabel("Private gallery link")
     .fill("00000000-0000-4000-8000-000000000001");
   await page.getByLabel("Six-digit gallery PIN").fill("123456");
   await page.getByRole("button", { name: "Open gallery", exact: true }).click();
@@ -239,7 +242,7 @@ test("a pasted invitation submits only its private key; a gallery ID is rejected
   await expect(page.getByRole("alert")).toBeFocused();
   expect(calls).toBe(0);
   await page
-    .getByLabel("Private access key")
+    .getByLabel("Private gallery link")
     .fill(`https://gallery.example.test/client/access#secret=${secret}`);
   await page.getByRole("button", { name: "Open gallery", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText(

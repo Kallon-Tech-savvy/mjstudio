@@ -14,7 +14,8 @@
     "test:database": "vitest run --config vitest.database.config.ts",
     "migrate:built": "node dist/db/migrate.js",
     "db:check": "tsx src/db/check.ts",
-    "db:check:built": "node dist/db/check.js"
+    "db:check:built": "node dist/db/check.js",
+    "check:storage": "tsx src/check-photo-storage.ts"
   },
   "dependencies": {
     "@supabase/storage-js": "2.119.2",

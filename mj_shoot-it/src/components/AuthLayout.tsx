@@ -1,5 +1,7 @@
 import { type ReactNode, useEffect, useRef } from "react";
 
+import { PublicInformationLinks } from "./PublicInformationLinks";
+
 export function AuthLayout({
   title,
   description,
@@ -33,6 +35,7 @@ export function AuthLayout({
           <p className="muted">{description}</p>
         </div>
         {children}
+        <PublicInformationLinks />
       </div>
     </main>
   );

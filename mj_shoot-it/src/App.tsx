@@ -1,9 +1,11 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ActionButton } from "@/components/ActionButton";
+import { ArrowIcon } from "@/components/ArrowIcon";
 import { AuthLayout } from "@/components/AuthLayout";
 import { JourneyIllustration } from "@/components/JourneyIllustration";
 import { PasswordField } from "@/components/PasswordField";
+import { PublicInformationLinks } from "@/components/PublicInformationLinks";
 import PhotographerGalleriesPage from "@/features/studio/pages/PhotographerGalleriesPage";
 import {
   type ClientRecord,
@@ -29,7 +31,7 @@ function HomePage() {
           A little more personal.
         </a>
         <Link to="/client/access" className="atelier-nav-link">
-          Your gallery <span aria-hidden="true">↗</span>
+          Your gallery <ArrowIcon />
         </Link>
         <div className="atelier-auth-links">
           <Link to="/photographer/login" className="atelier-studio-link">
@@ -62,10 +64,10 @@ function HomePage() {
           </p>
           <div className="atelier-actions">
             <Link to="/client/access" className="primary-button">
-              Find your gallery <span aria-hidden="true">↗</span>
+              Open your gallery <ArrowIcon />
             </Link>
             <a href="#experience" className="atelier-text-link">
-              How it feels <span aria-hidden="true">↓</span>
+              How it feels <ArrowIcon down />
             </a>
           </div>
           <p className="atelier-reassurance">
@@ -128,7 +130,7 @@ function HomePage() {
               your phone, or the big screen.
             </p>
             <Link to="/client/access">
-              Open your gallery <span aria-hidden="true">↗</span>
+              Open your gallery <ArrowIcon />
             </Link>
           </article>
           <article>
@@ -146,8 +148,8 @@ function HomePage() {
             <span className="journey-number">03 / KEEP</span>
             <h3>Yours to come back to.</h3>
             <p>
-              When your final photographs are ready, return to your gallery to
-              view and download the available images.
+              Download available photos when your photographer enables it. Ask
+              for retouching if needed.
             </p>
             <span className="journey-detail">Made to be remembered.</span>
           </article>
@@ -159,8 +161,9 @@ function HomePage() {
         </Link>
         <p>Behind every photograph, a person.</p>
         <Link to="/photographer/create-account">
-          Create your private studio <span aria-hidden="true">↗</span>
+          Create your private studio <ArrowIcon />
         </Link>
+        <PublicInformationLinks />
       </footer>
     </main>
   );
