@@ -3626,3 +3626,20 @@ button:enabled:active {
     justify-content: flex-end;
   }
 }
+
+.auth-create-account {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 12px;
+}
+.auth-create-account p {
+  margin: 0;
+}
+.auth-create-account .secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+}
