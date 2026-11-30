@@ -108,3 +108,26 @@ describe('Safe storage readiness diagnosis', () => {
     await expect(fixture({ providerFailure: true }).storage.assertReady()).rejects.not.toThrow('private-provider-detail');
   });
 });
+
+
+describe('Storage API key compatibility', () => {
+  it.each(['sb_secret_fixture', 'legacy.jwt.fixture'])('uses the correct server headers for %s', async apiKey => {
+    const calls: Headers[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push(new Headers(init?.headers));
+      const path = new URL(String(input)).pathname;
+      const body = path.includes('/bucket/') ? bucket : { url: `/object/upload/sign/photos/${key}?token=synthetic-upload` };
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+    }));
+    try {
+      const storage = configuredSupabaseStorage({ SUPABASE_URL: origin, SUPABASE_SERVICE_ROLE_KEY: apiKey, SUPABASE_STORAGE_BUCKET: 'photos' })!;
+      const capability = await storage.createUploadCapability(key, 600, 'image/jpeg');
+      expect(calls.length).toBe(2);
+      for (const headers of calls) {
+        expect(headers.get('apikey')).toBe(apiKey);
+        expect(headers.get('authorization')).toBe(apiKey.startsWith('sb_secret_') ? null : `Bearer ${apiKey}`);
+      }
+      expect(JSON.stringify(capability)).not.toContain(apiKey);
+    } finally { vi.unstubAllGlobals(); }
+  });
+});

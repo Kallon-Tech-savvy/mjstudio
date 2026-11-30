@@ -132,5 +132,9 @@ export class SupabasePhotoStorage implements PhotoStorage, AssetStorage, ImagePr
 export function configuredSupabaseStorage(config: { SUPABASE_URL?: string; SUPABASE_SERVICE_ROLE_KEY?: string; SUPABASE_STORAGE_BUCKET?: string }) {
   if (!config.SUPABASE_URL || !config.SUPABASE_SERVICE_ROLE_KEY || !config.SUPABASE_STORAGE_BUCKET) return null;
   const origin = new URL(config.SUPABASE_URL).origin;
-  return new SupabasePhotoStorage(new StorageClient(`${origin}/storage/v1`, { Authorization: `Bearer ${config.SUPABASE_SERVICE_ROLE_KEY}`, apikey: config.SUPABASE_SERVICE_ROLE_KEY }, (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(15_000) })), config.SUPABASE_STORAGE_BUCKET, config.SUPABASE_URL);
+  // Modern secret API keys are not JWTs. Keep them in apikey only; legacy
+  // JWT service-role keys retain their Bearer header for compatibility.
+  const headers: Record<string, string> = { apikey: config.SUPABASE_SERVICE_ROLE_KEY };
+  if (!config.SUPABASE_SERVICE_ROLE_KEY.startsWith('sb_secret_')) headers.Authorization = `Bearer ${config.SUPABASE_SERVICE_ROLE_KEY}`;
+  return new SupabasePhotoStorage(new StorageClient(`${origin}/storage/v1`, headers, (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(15_000) })), config.SUPABASE_STORAGE_BUCKET, config.SUPABASE_URL);
 }

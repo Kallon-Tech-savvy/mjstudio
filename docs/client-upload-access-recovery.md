@@ -6,7 +6,7 @@ Use the stable production application at https://mjstudio-tau.vercel.app. Old de
 
 `SERVICE_UNAVAILABLE` with `Private photo storage is unavailable` is a storage readiness failure, not a bad gallery ID. Apply [the complete private bucket setup/repair](sql/repair_private_photo_bucket.sql) in the intended Supabase project's SQL Editor. It configures `mjstudio-photos` without deleting objects or granting browser access.
 
-Expected bucket metadata: `public=false`, `file_size_limit=26214400`, and supported image MIME types including `image/webp`. If this is correct but readiness still fails, verify that Vercel's `SUPABASE_URL` points to this same project and that `SUPABASE_SERVICE_ROLE_KEY` is its server-only service-role credential. Never use an anon/publishable key or a Resend key there. Save credentials directly in Vercel and redeploy; do not paste them into support messages.
+Expected bucket metadata: `public=false`, `file_size_limit=26214400`, and supported image MIME types including `image/webp`. If this is correct but readiness still fails, verify that Vercel's `SUPABASE_URL` points to this same project and that `SUPABASE_SERVICE_ROLE_KEY` is its server-only service-role credential. Both legacy JWT service-role keys and modern `sb_secret_` server keys are supported; modern secret keys are sent on `apikey` only. Never use an anon/publishable key or a Resend key there. Save credentials directly in Vercel and redeploy; do not paste them into support messages.
 
 `GET /api/readiness` now includes safe diagnostic categories when configured storage cannot be checked:
 
