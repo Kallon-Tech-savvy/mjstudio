@@ -39,7 +39,7 @@ function HomePage() {
             to="/photographer/create-account"
             className="atelier-studio-link atelier-signup-link"
           >
-            Sign up
+            Create account
           </Link>
         </div>
       </nav>
@@ -281,11 +281,19 @@ function PhotographerLoginPage() {
         </ActionButton>
       </form>
 
+      <div className="auth-create-account">
+        <p>New to MJ Studio?</p>
+        <Link to="/photographer/create-account" className="secondary-button">
+          Create account
+        </Link>
+        <p className="field-help">
+          Verify your email to create your own private studio.
+        </p>
+      </div>
       <div className="inline-actions">
-        <Link to="/">Back to home</Link>
-        <Link to="/client/access">Client gallery access</Link>
-        <Link to="/photographer/create-account">Create account</Link>
         <Link to="/photographer/recover">Forgot password?</Link>
+        <Link to="/client/access">Client gallery access</Link>
+        <Link to="/">Back to home</Link>
       </div>
     </AuthLayout>
   );

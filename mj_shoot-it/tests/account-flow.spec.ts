@@ -153,7 +153,19 @@ for (const width of [320, 1440]) {
     await expect(
       page.getByRole("link", { name: "Studio sign in", exact: true }),
     ).toBeVisible();
-    await page.getByRole("link", { name: "Sign up", exact: true }).click();
+    await page
+      .getByRole("link", { name: "Create account", exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/photographer\/create-account$/);
+    await page
+      .getByRole("link", { name: "Back to sign in", exact: true })
+      .click();
+    const createAccount = page.getByRole("link", {
+      name: "Create account",
+      exact: true,
+    });
+    await expect(createAccount).toBeVisible();
+    await createAccount.click();
     await expect(page).toHaveURL(/\/photographer\/create-account$/);
     await expect(
       page.getByText("Step 1 of 2 · Verify your email", { exact: true }),
