@@ -97,3 +97,12 @@ text sizes; gallery, selection bar, viewer error recovery and final delivery are
 checked. Root text enlargement is not a substitute for real browser zoom or
 screen-reader testing. Full accessibility compliance and real-device Safari
 acceptance are not established by these synthetic Chromium tests.
+
+## Space and breathing room
+
+Client sections use a responsive 20–40px separation and 20–32px panel inset.
+Photo columns have 20–32px gutters and rows have 24–40px gaps. Related photo
+actions remain together with 12px internal spacing; note forms and viewer
+fields have 16px gaps. Spacing uses existing tokens and stays smaller on phones
+to keep the main action and photographs within easy reach. This is a client-only
+visual refinement; it adds no interaction, policy, request or dependency.

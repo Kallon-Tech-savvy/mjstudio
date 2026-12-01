@@ -1,4 +1,9 @@
 /* Client-session patterns use the shared system, without a rendering library. */
+.client-gallery-shell,
+.client-delivery-shell {
+  --session-section-gap: clamp(var(--space-5), 3vw, var(--space-10));
+  --session-panel-space: clamp(var(--space-5), 2vw, var(--space-8));
+}
 .session-status-group {
   display: flex;
   flex-wrap: wrap;
@@ -28,6 +33,7 @@
   overflow-wrap: anywhere;
   background: linear-gradient(120deg, var(--panel-bg), var(--panel-alt));
   box-shadow: var(--shadow);
+  padding: var(--session-panel-space);
 }
 .client-delivery-status .inline-actions {
   margin-block: var(--space-3);
@@ -133,6 +139,8 @@
 /* Keep sparse galleries at the same readable card scale as a full collection. */
 .client-gallery .client-photo-grid {
   grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  column-gap: clamp(var(--space-5), 2.5vw, var(--space-8));
+  row-gap: clamp(var(--space-6), 3vw, var(--space-10));
 }
 .client-gallery .client-photo-grid > .empty-state {
   grid-column: 1 / -1;
@@ -140,7 +148,7 @@
 
 /* Purposeful hierarchy: the photographs and next task lead, detail stays quiet. */
 .client-gallery-shell .gallery-header {
-  margin-bottom: var(--space-5);
+  margin-bottom: var(--session-section-gap);
 }
 .client-gallery-shell .gallery-header h1 {
   font-size: clamp(32px, 4vw, 56px);
@@ -150,7 +158,7 @@
 }
 .client-delivery-status .panel-header {
   align-items: flex-start;
-  margin-bottom: var(--space-3);
+  margin-bottom: clamp(var(--space-3), 1.4vw, var(--space-5));
 }
 .client-delivery-status h2 {
   margin: 0;
@@ -179,7 +187,7 @@
 }
 .client-gallery-shell .journey-guidance {
   padding: var(--space-2) var(--space-4);
-  margin-bottom: var(--space-5);
+  margin-bottom: var(--session-section-gap);
 }
 /* Wrapping solves content pressure; do not hide overflow to conceal broken UI. */
 .client-gallery-shell,
@@ -235,7 +243,7 @@
     padding-top: var(--space-2);
   }
   .client-delivery-status {
-    padding: var(--space-4);
+    padding: var(--session-panel-space);
   }
   .client-delivery-status .panel-header {
     gap: var(--space-3);
@@ -273,5 +281,41 @@
 .client-gallery-shell .viewer-panel .field-help {
   color: var(--on-dark-muted);
   font-size: 14px;
+  line-height: 1.6;
+}
+
+/* Keep related controls close, and give separate tasks a clear pause. */
+.client-gallery-shell .gallery-summary {
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+  flex-wrap: wrap;
+}
+.client-gallery-shell .photo-meta {
+  line-height: 1.6;
+}
+.client-gallery-shell .photo-action-row {
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+.client-gallery-shell .gallery-feedback {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4);
+  padding: var(--session-panel-space);
+  margin-top: var(--session-section-gap);
+}
+.client-gallery-shell .viewer-feedback {
+  gap: var(--space-4);
+  padding: var(--space-5);
+}
+.client-delivery-shell .client-delivery-grid {
+  gap: clamp(var(--space-5), 2.5vw, var(--space-8));
+  margin-top: var(--space-8);
+}
+.client-delivery-shell .client-delivery-meta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
   line-height: 1.6;
 }
