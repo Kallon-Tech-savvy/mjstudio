@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { StatusBadge } from "./StatusBadge";
 
 /** Keep the next action visible; progressively disclose policy details. */
 export function ClientDeliveryStatus({
@@ -10,6 +11,9 @@ export function ClientDeliveryStatus({
   loading,
   error,
   onRefresh,
+  selectedCount = 0,
+  selectionEnabled = true,
+  selectionSaving = false,
 }: {
   galleryId: string;
   canDownload: boolean;
@@ -19,8 +23,16 @@ export function ClientDeliveryStatus({
   loading: boolean;
   error: string;
   onRefresh: () => void;
+  selectedCount?: number;
+  selectionEnabled?: boolean;
+  selectionSaving?: boolean;
 }) {
   const verified = !loading && !error;
+  const reviewNext =
+    selectedCount > 0 &&
+    selectionEnabled &&
+    !submitted &&
+    !(verified && released);
   return (
     <section
       className="panel client-delivery-status"
@@ -30,25 +42,53 @@ export function ClientDeliveryStatus({
         <div>
           <p className="eyebrow">Your next step</p>
           <h2>
-            {downloadPaused
-              ? "Downloads paused by your photographer"
-              : verified && released
-                ? "Your final photographs are ready"
-                : canDownload
-                  ? "Keep the photos you love"
-                  : "Review your photographs"}
+            {reviewNext
+              ? "Your favourites, ready for a final look"
+              : downloadPaused
+                ? "Downloads paused by your photographer"
+                : verified && released
+                  ? "Your final photographs are ready"
+                  : canDownload
+                    ? "Keep the photos you love"
+                    : "Review your photographs"}
           </h2>
         </div>
-        <span className="tag">
-          {downloadPaused
-            ? "Downloads paused"
-            : canDownload
-              ? "Downloads allowed"
-              : "View-only link"}
-        </span>
+        <div className="session-status-group">
+          <StatusBadge
+            tone={
+              downloadPaused ? "warning" : canDownload ? "success" : "neutral"
+            }
+          >
+            {downloadPaused
+              ? "Downloads paused"
+              : canDownload
+                ? "Downloads allowed"
+                : "View-only link"}
+          </StatusBadge>
+          <StatusBadge tone={submitted ? "success" : "neutral"}>
+            {submitted
+              ? "Selection sent"
+              : selectionEnabled
+                ? "Selection optional"
+                : "Selection closed"}
+          </StatusBadge>
+        </div>
       </div>
       <div className="inline-actions">
-        {canDownload || (verified && released) ? (
+        {reviewNext ? (
+          selectionSaving ? (
+            <output className="session-saving">Saving your choice…</output>
+          ) : (
+            <Link
+              className="primary-button"
+              to={`/client/gallery/${galleryId}/selection`}
+            >
+              Review {selectedCount}{" "}
+              {selectedCount === 1 ? "choice" : "choices"}
+              <span aria-hidden="true"> →</span>
+            </Link>
+          )
+        ) : canDownload || (verified && released) ? (
           <Link
             className="primary-button"
             to={`/client/gallery/${galleryId}/delivery`}
@@ -84,6 +124,12 @@ export function ClientDeliveryStatus({
           {error ? "Check delivery again" : "Refresh delivery status"}
         </button>
       </div>
+      {reviewNext ? (
+        <p className="session-next-help">
+          Your choices save automatically. Review them before sending; sending
+          locks the shortlist. Downloading never sends it.
+        </p>
+      ) : null}
       <output aria-live="polite">
         {downloadPaused
           ? "Your photographer has paused new download links. You can still browse and send a photo note."
@@ -96,7 +142,9 @@ export function ClientDeliveryStatus({
                   ? "Final photographs are ready to download."
                   : "Final photographs are ready to view. This link is view only."
                 : canDownload
-                  ? "Download a photo now, or select favourites for review. No final release is required."
+                  ? selectionEnabled && !submitted
+                    ? "Download individual files now. Photographer review is optional."
+                    : "Download individual files now. Photo notes remain available."
                   : "Your invitation permits viewing only. Ask your photographer for download access."}
       </output>
       {error ? (

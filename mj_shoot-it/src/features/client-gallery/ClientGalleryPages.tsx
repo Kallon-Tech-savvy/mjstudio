@@ -1141,7 +1141,8 @@ function ClientSelectionCompletionPage() {
         </p>
         <p className="gallery-intro">
           Your photographer can now review your choices and prepare the next
-          step. Your photographs are not ready for download yet.
+          step. Return to your gallery to download any permitted photographs or
+          add a note. Sending a selection does not change download permission.
         </p>
 
         <div className="completion-actions">
@@ -1534,6 +1535,17 @@ function ClientGalleryWorkspace() {
   const [viewerPhotoId, setViewerPhotoId] = useState<string | null>(null);
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState("");
+  const [feedbackIntent, setFeedbackIntent] = useState<"gallery" | "enquiry">(
+    "gallery",
+  );
+  const feedbackOpener = useRef("gallery-note-trigger");
+  const activeGallery = useRef(true);
+  useEffect(() => {
+    activeGallery.current = true;
+    return () => {
+      activeGallery.current = false;
+    };
+  }, []);
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
   const [isFeedbackSubmitting, setIsFeedbackSubmitting] = useState(false);
   const [feedbackStatus, setFeedbackStatus] = useState("");
@@ -1766,25 +1778,51 @@ function ClientGalleryWorkspace() {
   const handleGalleryFeedback = async () => {
     if (!galleryId || !feedback.trim() || isFeedbackSubmitting) return;
 
+    const message =
+      feedbackIntent === "enquiry"
+        ? `New session enquiry: ${feedback.trim()}`
+        : feedback.trim();
+    if (message.length > 5000) {
+      setFeedbackError(
+        "Please shorten your enquiry to 4,980 characters. Your draft is kept.",
+      );
+      return;
+    }
     setIsFeedbackSubmitting(true);
     setFeedbackError("");
     try {
-      await createGalleryFeedback(galleryId, feedback.trim());
+      await createGalleryFeedback(galleryId, message);
+      if (!activeGallery.current) return;
       setFeedback("");
       setIsFeedbackOpen(false);
-      setFeedbackStatus("Your note was sent to the photographer.");
+      requestAnimationFrame(
+        () =>
+          activeGallery.current &&
+          document.getElementById(feedbackOpener.current)?.focus(),
+      );
+      setFeedbackStatus(
+        feedbackIntent === "enquiry"
+          ? "Your enquiry was sent. Your photographer can confirm availability."
+          : "Your note was sent to the photographer.",
+      );
     } catch (caughtError) {
+      if (!activeGallery.current) return;
       setFeedbackError(
         caughtError instanceof Error
           ? caughtError.message
           : "Your feedback could not be submitted.",
       );
     } finally {
-      setIsFeedbackSubmitting(false);
+      if (activeGallery.current) setIsFeedbackSubmitting(false);
     }
   };
 
-  const handleOpenGalleryFeedback = () => {
+  const handleOpenGalleryFeedback = (
+    intent: "gallery" | "enquiry" = "gallery",
+  ) => {
+    setFeedbackIntent(intent);
+    feedbackOpener.current =
+      intent === "enquiry" ? "another-session-trigger" : "gallery-note-trigger";
     setFeedbackError("");
     setFeedbackStatus("");
     setIsFeedbackOpen(true);
@@ -1798,7 +1836,7 @@ function ClientGalleryWorkspace() {
     setFeedbackError("");
     setIsFeedbackOpen(false);
     requestAnimationFrame(() =>
-      document.getElementById("gallery-note-trigger")?.focus(),
+      document.getElementById(feedbackOpener.current)?.focus(),
     );
   };
 
@@ -1845,17 +1883,6 @@ function ClientGalleryWorkspace() {
   return (
     <main className="page-shell client-gallery-shell">
       <div className="client-gallery">
-        {selectionEnabled ? (
-          <GalleryJourney
-            stage={
-              deliveryIsReleased && !deliveryError && !deliveryLoading
-                ? "delivery"
-                : selectionStatus === "submitted"
-                  ? "waiting"
-                  : "choose"
-            }
-          />
-        ) : null}
         <header className="gallery-header">
           <div>
             <p className="eyebrow">Your photographs</p>
@@ -1877,27 +1904,51 @@ function ClientGalleryWorkspace() {
           loading={deliveryLoading}
           error={deliveryError}
           onRefresh={retryDelivery}
+          selectedCount={selectedPhotoIds.size}
+          selectionEnabled={selectionEnabled}
+          selectionSaving={Boolean(savingPhotoId)}
         />
         <section className="journey-guidance" aria-label="Selection guidance">
-          <strong>
-            {!selectionEnabled
-              ? "Selection closed"
-              : selectionStatus === "submitted"
-                ? "Your selection is with your photographer"
-                : "Choose what happens next"}
-          </strong>
-          <p id="gallery-action-boundary">
-            {!selectionEnabled
-              ? "Your photographer has closed selection. Saved choices stay intact. You can still request retouching with a photo note."
-              : selectionStatus === "submitted"
-                ? "Selections are locked after sending. You can still browse and leave a note for your photographer."
-                : "Select photos to send for review, download a file, or request retouching on that photo. Choices save as you go. Only Send to photographer submits them."}{" "}
-            {downloadPaused
-              ? "Downloads are paused by your photographer."
-              : !canDownload
-                ? "This invitation allows viewing only."
-                : "Downloads save individual files, never a ZIP."}
-          </p>
+          <details className="session-guidance-details">
+            <summary>Selection and retouch guidance</summary>
+            <strong>
+              {!selectionEnabled
+                ? "Selection closed"
+                : selectionStatus === "submitted"
+                  ? "Your selection is with your photographer"
+                  : "Choose what happens next"}
+            </strong>
+            <p id="gallery-action-boundary">
+              {!selectionEnabled
+                ? "Your photographer has closed selection. Saved choices stay intact. You can still request retouching with a photo note."
+                : selectionStatus === "submitted"
+                  ? "Selections are locked after sending. You can still browse and leave a note for your photographer."
+                  : "Select photos to send for review, download a file, or request retouching on that photo. Choices save as you go. Only Send to photographer submits them."}{" "}
+              {downloadPaused
+                ? "Downloads are paused by your photographer."
+                : !canDownload
+                  ? "This invitation allows viewing only."
+                  : "Downloads save individual files, never a ZIP."}
+            </p>
+            {selectionEnabled ? (
+              <details className="session-review-journey">
+                <summary>How optional photographer review works</summary>
+                <p>
+                  Follow these steps only if you want to send a shortlist.
+                  Enabled downloads do not require a selection or final release.
+                </p>
+                <GalleryJourney
+                  stage={
+                    deliveryIsReleased && !deliveryError && !deliveryLoading
+                      ? "delivery"
+                      : selectionStatus === "submitted"
+                        ? "waiting"
+                        : "choose"
+                  }
+                />
+              </details>
+            ) : null}
+          </details>
         </section>
         {downloads.error ? (
           <p className="error-box" role="alert">
@@ -2069,6 +2120,33 @@ function ClientGalleryWorkspace() {
           </div>
         ) : null}
 
+        {deliveryIsReleased &&
+        !deliveryLoading &&
+        !deliveryError &&
+        !isFeedbackOpen ? (
+          <aside
+            className="session-follow-up"
+            aria-label="Another photography session"
+          >
+            <div>
+              <p className="eyebrow">Keep in touch</p>
+              <h2>Another session in mind?</h2>
+              <p>
+                Ask your photographer about your next occasion. Your downloads
+                are independent of this enquiry.
+              </p>
+            </div>
+            <button
+              type="button"
+              id="another-session-trigger"
+              className="secondary-button"
+              onClick={() => handleOpenGalleryFeedback("enquiry")}
+            >
+              Ask about another session
+            </button>
+          </aside>
+        ) : null}
+
         {isFeedbackOpen ? (
           <form
             className="gallery-feedback"
@@ -2077,10 +2155,21 @@ function ClientGalleryWorkspace() {
               void handleGalleryFeedback();
             }}
           >
-            <label htmlFor="gallery-feedback">Note for your photographer</label>
+            <label htmlFor="gallery-feedback">
+              {feedbackIntent === "enquiry"
+                ? "Enquiry for your photographer"
+                : "Note for your photographer"}
+            </label>
+            {feedbackIntent === "enquiry" ? (
+              <p className="session-enquiry-help">
+                Ask about a future session. This sends an enquiry, not a
+                booking; your photographer confirms availability and pricing.
+              </p>
+            ) : null}
             <p id="note-help" className="field-help">
-              For a particular photograph, open it and add a note there. This
-              note is about the gallery. Up to 5,000 characters.
+              {feedbackIntent === "enquiry"
+                ? "Describe the occasion or dates you have in mind. Up to 4,980 characters."
+                : "For a particular photograph, open it and add a note there. This note is about the gallery. Up to 5,000 characters."}
             </p>
             <textarea
               id="gallery-feedback"
@@ -2088,9 +2177,17 @@ function ClientGalleryWorkspace() {
               className="textarea"
               value={feedback}
               onChange={(event) => setFeedback(event.target.value)}
-              placeholder="Share a thought, question, or anything you’d like the photographer to know."
-              aria-label="Note for your photographer"
-              maxLength={5000}
+              placeholder={
+                feedbackIntent === "enquiry"
+                  ? "Tell your photographer about the session you have in mind."
+                  : "Share a thought, question, or anything you’d like the photographer to know."
+              }
+              aria-label={
+                feedbackIntent === "enquiry"
+                  ? "Enquiry for your photographer"
+                  : "Note for your photographer"
+              }
+              maxLength={feedbackIntent === "enquiry" ? 4980 : 5000}
               disabled={isFeedbackSubmitting}
             />
             {feedbackError ? (
@@ -2111,7 +2208,11 @@ function ClientGalleryWorkspace() {
               className="primary-button"
               disabled={isFeedbackSubmitting || !feedback.trim()}
             >
-              {isFeedbackSubmitting ? "Sending…" : "Send note"}
+              {isFeedbackSubmitting
+                ? "Sending…"
+                : feedbackIntent === "enquiry"
+                  ? "Send enquiry"
+                  : "Send note"}
             </button>
           </form>
         ) : (
@@ -2121,7 +2222,7 @@ function ClientGalleryWorkspace() {
             className="button-ghost feedback-trigger"
             aria-expanded={false}
             aria-controls="gallery-feedback"
-            onClick={handleOpenGalleryFeedback}
+            onClick={() => handleOpenGalleryFeedback()}
           >
             Leave a note for your photographer
           </button>

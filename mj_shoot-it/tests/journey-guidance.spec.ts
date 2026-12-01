@@ -18,6 +18,12 @@ for (const width of [360, 1440]) {
       return route.fulfill({ json: { data } });
     });
     await page.goto("/client/gallery/journey");
+    await page
+      .getByText("Selection and retouch guidance", { exact: true })
+      .click();
+    await page
+      .getByText("How optional photographer review works", { exact: true })
+      .click();
     await expect(
       page
         .getByRole("navigation", { name: "Your gallery journey" })
@@ -43,6 +49,9 @@ for (const width of [360, 1440]) {
     ).toBeFocused();
     submitted = true;
     await page.reload();
+    await page
+      .getByText("Selection and retouch guidance", { exact: true })
+      .click();
     await expect(
       page.getByText("Selections are locked after sending.", { exact: false }),
     ).toBeVisible();

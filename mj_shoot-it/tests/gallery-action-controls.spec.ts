@@ -185,6 +185,9 @@ test("closed controls preserve saved choices and disable new selection and downl
   await expect(
     page.getByRole("button", { name: "Download photograph 1", exact: true }),
   ).toBeDisabled();
+  await page
+    .getByText("Selection and retouch guidance", { exact: true })
+    .click();
   await expect(
     page.getByText("Downloads are paused by your photographer.", {
       exact: false,
@@ -309,9 +312,12 @@ test("a photographer changing controls during a visit closes the affected action
   ).toBeDisabled();
   await expect(
     page
-      .getByText("Your photographer has closed selection.", { exact: false })
-      .first(),
+      .getByRole("alert")
+      .filter({ hasText: "Your photographer has closed selection." }),
   ).toBeVisible();
+  await expect(page.locator(".session-status-group")).toContainText(
+    "Selection closed",
+  );
 });
 
 test("studio can check newly received retouch requests without reloading or marking them complete", async ({
