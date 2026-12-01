@@ -64,3 +64,14 @@ failed/retrying application jobs. Do not log secret values or provider payloads.
 If the new UI regresses, revert its release commit; do not drop database tables,
 make storage public or disable access checks. When retiring a worker schedule,
 unschedule only `mjstudio-photo-jobs`; rotate both copies of its secret together.
+
+## Worker authentication diagnosis
+
+Worker 401 responses do not claim any jobs. Runtime logs include only the safe
+`photo_worker.authorization_rejected` reason: `header_missing`,
+`header_format_invalid`, `credential_mismatch` or `secret_unconfigured`.
+Check schedule header construction for the first two; for a mismatch, check that
+Vault and the active production deployment use the exact same value. Matching
+lengths alone do not establish equality. No header values, secret lengths,
+credential fingerprints or secret values are logged. Do not share full Cron
+commands, which may contain credentials in a manually configured schedule.
