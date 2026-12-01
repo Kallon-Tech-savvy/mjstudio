@@ -65,3 +65,35 @@ Browser regression coverage adds client states at 320px and 1440px, optional
 review disclosure, enquiry cancellation/focus, explicit send, failure/draft
 recovery, correct photographer message context, release-check failure and truthful
 selection confirmation. Existing download and access-boundary checks remain.
+
+## Purposeful visual refinement and drift boundaries
+
+The client gallery now uses a compact heading and next-action panel. Routine
+refresh lives inside permissions/delivery details; a failed delivery check still
+presents its retry control immediately. Photographs become visible sooner on
+narrow screens, while status and permissions remain explicit. No action, access
+policy or business prompt is added by this refinement.
+
+| Principle | Concrete boundary |
+| --- | --- |
+| Hierarchy and simplicity | One next action leads; routine maintenance and explanatory text stay secondary. |
+| Proximity and consistency | Status, its action and supporting feedback share the same panel and existing tokens. |
+| Recognition and mapping | Download, selection and retouch labels keep their existing meanings. |
+| Error recovery | Long errors wrap visibly; failed retouch requests preserve their drafts. |
+| Reflow and robust content | Long gallery names, filenames and labels wrap within their containers; controls and forms can shrink to the available width. |
+| Reachability | The selection bar accounts for the safe area and can scroll vertically when space is limited. |
+| Scope control | Styles target client gallery/delivery surfaces. Backend permissions, invitation scope, expiry, revocation and first-upload downloads remain unchanged. |
+
+A regression reproduced horizontal overflow **inside the native photo viewer**
+with long unbroken errors at every tested viewport. The outer page still passed
+its width check. The fix gives the feedback grid a shrinkable track and wraps
+its error text, without hiding horizontal overflow to mask the problem.
+Viewer inspection also exposed muted light-theme help text on a dark surface;
+a dedicated on-dark token now keeps that guidance readable, with a rendered
+text/background contrast assertion.
+
+Boundary tests exercise 320, 390, 768 and 1440px widths, with 16px and 32px root
+text sizes; gallery, selection bar, viewer error recovery and final delivery are
+checked. Root text enlargement is not a substitute for real browser zoom or
+screen-reader testing. Full accessibility compliance and real-device Safari
+acceptance are not established by these synthetic Chromium tests.
