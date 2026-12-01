@@ -2473,23 +2473,7 @@ dialog.viewer-backdrop:not([open]) {
 }
 
 /* Warm paper, forest ink and the physical depth of photographic prints. */
-:root {
-  --page-bg: #f6f3ed;
-  --panel-bg: #fffefa;
-  --panel-alt: #eeeee5;
-  --ink: #243c32;
-  --muted: #62665d;
-  --line: #dadcd0;
-  --border: #dadcd0;
-  --brand: #2f5343;
-  --brand-dark: #254436;
-  --accent: #a15437;
-  --focus: #a15437;
-  --control-border: #848b79;
-  --placeholder: #62665d;
-  --shadow: 0 3px 4px #263b3004, 0 18px 45px #263b3009;
-  --radius-panel: 14px;
-}
+
 body {
   background: var(--page-bg);
 }

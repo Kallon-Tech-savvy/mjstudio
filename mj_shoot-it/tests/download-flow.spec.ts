@@ -68,11 +68,21 @@ for (const width of [390, 1440]) {
         await expect(status).toContainText(
           released ? "Released" : "Not released yet",
         );
+        await expect(status.locator(".primary-button")).toBeInViewport();
+        await page
+          .getByText("Selection and retouch guidance", { exact: true })
+          .click();
+        await page
+          .getByText("How optional photographer review works", { exact: true })
+          .click();
         await expect(
           page
             .getByRole("navigation", { name: "Your gallery journey" })
             .locator('[aria-current="step"]'),
         ).toHaveText(released ? "4Final photographs" : "3Photographer review");
+        await page
+          .getByText("Selection and retouch guidance", { exact: true })
+          .click();
         if (released) {
           const action = status.getByRole("link", {
             name:
@@ -81,7 +91,6 @@ for (const width of [390, 1440]) {
                 : "View final photos",
             exact: true,
           });
-          await expect(action).toBeInViewport();
           if (width === 390 && permission === "view_download")
             await page.screenshot({ path: "/tmp/mjstudio-download-entry.png" });
           await action.click();

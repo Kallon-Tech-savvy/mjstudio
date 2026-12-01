@@ -1,27 +1,27 @@
-/* MJ Studio design tokens — warm orange, brass gold, and soft graphite. */
+/* MJ Studio: warm paper, forest ink and photographic depth. Canonical tokens. */
 :root {
   color-scheme: light;
-  --page-bg: #f2f2f0;
-  --panel-bg: #ffffff;
-  --panel-alt: #f7f6f3;
+  --page-bg: #f6f3ed;
+  --panel-bg: #fffefa;
+  --panel-alt: #eeeee5;
   --surface: #ffffff;
-  --ink: #292724;
-  --muted: #6c6963;
-  --line: #dedbd5;
-  --border: #dedbd5;
-  --control-border: #9c978f;
-  --placeholder: #77736c;
-  --focus: #b94f25;
-  --brand: #c65b2d;
-  --brand-dark: #98411f;
-  --accent: #d7a947;
+  --ink: #243c32;
+  --muted: #62665d;
+  --line: #dadcd0;
+  --border: #dadcd0;
+  --control-border: #848b79;
+  --placeholder: #62665d;
+  --focus: #a15437;
+  --brand: #2f5343;
+  --brand-dark: #254436;
+  --accent: #a15437;
   --tomato: #cf6840;
   --maroon: #743d29;
   --obsidian-dark: #302e2b;
   --obsidian-card: #f7f6f3;
   --success: #35654b;
   --danger: #963f35;
-  --shadow: 0 8px 22px rgba(41, 39, 36, 0.045);
+  --shadow: 0 3px 4px #263b3004, 0 18px 45px #263b3009;
   --font-ui: "Avenir Next", Avenir, "Segoe UI", "Helvetica Neue", sans-serif;
   --font-display:
     "Baskerville", "Iowan Old Style", "Palatino Linotype", "Book Antiqua",
@@ -37,8 +37,16 @@
   --space-10: 40px;
   --space-12: 48px;
   --content-width: 1200px;
+  --state-success-bg: #e6efe7;
+  --state-success-ink: #28543b;
+  --state-neutral-bg: #eeeee5;
+  --state-neutral-ink: #495346;
+  --state-warning-bg: #f7eadc;
+  --state-warning-ink: #75401f;
+  --control-min-size: 44px;
+  --motion-feedback: 160ms;
   --radius-control: 6px;
-  --radius-panel: 8px;
+  --radius-panel: 14px;
 }
 body {
   background: var(--page-bg);

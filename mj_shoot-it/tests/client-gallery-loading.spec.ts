@@ -136,6 +136,9 @@ test("retries delivery independently without resetting a saved choice", async ({
   await expect(
     page.getByRole("button", { name: "Selected photograph 1", exact: true }),
   ).toBeEnabled();
+  await page
+    .getByText("Selection and retouch guidance", { exact: true })
+    .click();
   await expect(
     page
       .getByRole("region", { name: "Selection guidance" })
