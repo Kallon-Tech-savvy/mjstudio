@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
+import { logger } from '../logging/logger.js';
 import type { RequestHandler } from 'express';
 import type { Database } from '../services/service-common.js';
 import { JobWorker, type JobService } from '../services/job-service.js';
@@ -42,6 +43,11 @@ export function photoJobEndpoint(secret: string | undefined, run: () => Promise<
     const expected = Buffer.from(`Bearer ${secret ?? ''}`);
     const supplied = Buffer.from(req.headers.authorization ?? '');
     if (!secret || secret.length < 32 || supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
+      const authorizationIssue = !secret || secret.length < 32 ? 'secret_unconfigured'
+        : !req.headers.authorization ? 'header_missing'
+        : !req.headers.authorization.startsWith('Bearer ') ? 'header_format_invalid'
+        : 'credential_mismatch';
+      logger.warn({ event: 'photo_worker.authorization_rejected', reason: authorizationIssue }, 'Scheduled photo worker authorization rejected.');
       res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Worker authorization required.' } });
       return;
     }
