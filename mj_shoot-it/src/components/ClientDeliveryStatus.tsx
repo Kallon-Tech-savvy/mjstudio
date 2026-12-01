@@ -115,14 +115,16 @@ export function ClientDeliveryStatus({
             </button>
           </>
         )}
-        <button
-          className="button-ghost"
-          type="button"
-          onClick={onRefresh}
-          disabled={loading}
-        >
-          {error ? "Check delivery again" : "Refresh delivery status"}
-        </button>
+        {error ? (
+          <button
+            className="button-ghost"
+            type="button"
+            onClick={onRefresh}
+            disabled={loading}
+          >
+            Check delivery again
+          </button>
+        ) : null}
       </div>
       {reviewNext ? (
         <p className="session-next-help">
@@ -156,6 +158,16 @@ export function ClientDeliveryStatus({
       ) : null}
       <details className="action-details">
         <summary>Permissions and delivery details</summary>
+        {!error ? (
+          <button
+            className="button-ghost"
+            type="button"
+            onClick={onRefresh}
+            disabled={loading}
+          >
+            {loading ? "Checking delivery…" : "Refresh delivery status"}
+          </button>
+        ) : null}
         {!released ? (
           <Link
             className="button-ghost"

@@ -30,7 +30,7 @@
   box-shadow: var(--shadow);
 }
 .client-delivery-status .inline-actions {
-  margin-block: var(--space-4);
+  margin-block: var(--space-3);
 }
 .session-next-help {
   max-width: 64ch;
@@ -136,4 +136,142 @@
 }
 .client-gallery .client-photo-grid > .empty-state {
   grid-column: 1 / -1;
+}
+
+/* Purposeful hierarchy: the photographs and next task lead, detail stays quiet. */
+.client-gallery-shell .gallery-header {
+  margin-bottom: var(--space-5);
+}
+.client-gallery-shell .gallery-header h1 {
+  font-size: clamp(32px, 4vw, 56px);
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.client-delivery-status .panel-header {
+  align-items: flex-start;
+  margin-bottom: var(--space-3);
+}
+.client-delivery-status h2 {
+  margin: 0;
+  font-size: clamp(22px, 2.2vw, 28px);
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.client-delivery-status .eyebrow {
+  margin: 0 0 var(--space-2);
+}
+
+.client-delivery-status > output {
+  display: block;
+  max-width: 65ch;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.client-delivery-status .action-details {
+  margin-top: var(--space-3);
+}
+.client-delivery-status .action-details > summary {
+  min-height: var(--control-min-size);
+  align-content: center;
+  cursor: pointer;
+}
+.client-gallery-shell .journey-guidance {
+  padding: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-5);
+}
+/* Wrapping solves content pressure; do not hide overflow to conceal broken UI. */
+.client-gallery-shell,
+.client-delivery-shell {
+  min-width: 0;
+  max-width: 100%;
+}
+.client-gallery-shell
+  :is(
+    .gallery-header > div,
+    .photo-card,
+    .gallery-feedback,
+    .session-follow-up > div
+  ),
+.client-delivery-shell :is(.panel-header > div, .client-delivery-card) {
+  min-width: 0;
+}
+.client-gallery-shell :is(h1, h2, p, output, .photo-meta, .error-box),
+.client-delivery-shell
+  :is(h1, h2, p, output, .eyebrow, .client-delivery-meta small, .error-box) {
+  overflow-wrap: anywhere;
+}
+.client-gallery-shell
+  :is(.primary-button, .secondary-button, .photo-download-button),
+.client-delivery-shell :is(.primary-button, .secondary-button) {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.client-gallery-shell :is(input, textarea, select),
+.client-delivery-shell :is(input, textarea, select) {
+  max-width: 100%;
+  min-width: 0;
+}
+.client-gallery-shell .selection-bar {
+  max-height: 40dvh;
+  overflow-y: auto;
+  padding-bottom: max(var(--space-3), env(safe-area-inset-bottom));
+}
+.client-gallery-shell .selection-bar > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.client-gallery-shell .selection-bar .selection-review-link {
+  flex-shrink: 0;
+}
+.client-gallery-shell .photo-card:focus-within {
+  border-color: var(--brand);
+}
+@media (max-width: 640px) {
+  .client-gallery {
+    padding-top: var(--space-2);
+  }
+  .client-delivery-status {
+    padding: var(--space-4);
+  }
+  .client-delivery-status .panel-header {
+    gap: var(--space-3);
+  }
+  .client-delivery-status .session-status-group {
+    margin-top: 0;
+  }
+  .client-delivery-shell .compact-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .client-delivery-shell .client-delivery-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+}
+/* Native dialogs are a separate scroll surface; page-width checks miss these. */
+.client-gallery-shell .viewer-feedback {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.client-gallery-shell .viewer-feedback > *,
+.client-gallery-shell .viewer-controls > * {
+  min-width: 0;
+}
+.client-gallery-shell
+  :is(.viewer-feedback-error, .viewer-action-error, .viewer-feedback-label) {
+  overflow-wrap: anywhere;
+}
+.client-gallery-shell .viewer-feedback-actions {
+  flex-wrap: wrap;
+}
+
+.client-gallery-shell .viewer-panel .field-help {
+  color: var(--on-dark-muted);
+  font-size: 14px;
+  line-height: 1.6;
 }

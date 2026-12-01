@@ -204,6 +204,9 @@ test("checking for release reveals downloads without losing a saved favourite", 
   const status = page.getByRole("region", {
     name: "Final photograph downloads",
   });
+  await status
+    .getByText("Permissions and delivery details", { exact: true })
+    .click();
   await status.getByRole("button", { name: "Refresh delivery status" }).click();
   await expect(
     status.getByRole("link", { name: "Download final photos", exact: true }),
