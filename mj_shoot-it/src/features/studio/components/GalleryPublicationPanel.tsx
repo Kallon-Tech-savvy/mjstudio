@@ -30,13 +30,8 @@ export function GalleryPublicationPanel({
       <p className="muted">
         {published
           ? "Clients with an active link and PIN can review this gallery."
-          : "Your draft stays private until you publish it. Publishing opens client review; final delivery is a separate step."}
+          : "Your draft stays private until you publish it. Clients can view ready photos and download them when permitted."}
       </p>
-      <ol className="publication-checklist">
-        <li>{hasPhotos ? "✓" : "1."} Add photographs</li>
-        <li>{hasAccess ? "✓" : "2."} Prepare an access link and PIN</li>
-        <li>{published ? "✓" : "3."} Publish for client review</li>
-      </ol>
       {!published && (!hasPhotos || !hasAccess || waitingForPhotos) ? (
         <p id="publication-requirements" className="field-help">
           Before publishing:{" "}

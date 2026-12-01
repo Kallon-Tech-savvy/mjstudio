@@ -137,6 +137,9 @@ test("prepare access, recover from publication failure, then open for client rev
     workflow.getByRole("heading", { name: "Gallery is live" }),
   ).toBeVisible();
   await expect(publish).toHaveCount(0);
+  await expect(
+    workflow.getByRole("link", { name: "Next: Share invitation", exact: true }),
+  ).toHaveAttribute("href", "#client-access");
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -180,7 +183,7 @@ test("published galleries without an active link direct the photographer to rest
     workflow.getByRole("heading", { name: "Gallery needs an active link" }),
   ).toBeVisible();
   await expect(workflow).toContainText(
-    "This gallery is published, but it has no active client link.",
+    "This gallery is published but needs an active client link.",
   );
   await expect(
     workflow.getByRole("link", { name: /Next: Client access/ }),

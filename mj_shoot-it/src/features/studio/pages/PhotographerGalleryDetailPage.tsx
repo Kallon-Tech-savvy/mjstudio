@@ -303,6 +303,7 @@ function PhotographerGalleryWorkspace() {
   const [photoPage, setPhotoPage] = useState(1);
   const [photoFilters, setPhotoFilters] = useState<PhotoFilters>({});
   const [photoTotal, setPhotoTotal] = useState(0);
+  const [galleryPhotoCount, setGalleryPhotoCount] = useState(0);
   const [photoLibraryError, setPhotoLibraryError] = useState("");
   const photoLibraryRequest = useRef(0);
   const photoLibraryLock = useRef(false);
@@ -385,6 +386,7 @@ function PhotographerGalleryWorkspace() {
   const waitingForPhotos =
     isUploadingPhotos ||
     Boolean(checkingUploadId) ||
+    photos.some((photo) => photo.status && photo.status !== "active") ||
     photoUploads.some((item) =>
       ["queued", "uploading", "unconfirmed", "processing"].includes(
         item.status,
@@ -414,14 +416,22 @@ function PhotographerGalleryWorkspace() {
     filters: PhotoFilters = photoFilters,
   ) => {
     if (!galleryId) return;
-    let response = await listGalleryPhotos(galleryId, targetPage, 20, filters);
+    const unfiltered =
+      !filters.q && (!filters.status || filters.status === "all");
+    const [initial, gallerySummary] = await Promise.all([
+      listGalleryPhotos(galleryId, targetPage, 20, filters),
+      unfiltered ? Promise.resolve(null) : listGalleryPhotos(galleryId, 1, 1),
+    ]);
+    let response = initial;
     const validPage = Math.min(
       targetPage,
       Math.max(1, Math.ceil(response.total / 20)),
     );
     if (validPage !== targetPage)
       response = await listGalleryPhotos(galleryId, validPage, 20, filters);
+    const count = gallerySummary?.total ?? response.total;
     if (!isCurrent()) return;
+    setGalleryPhotoCount(count);
     setPhotos(response.items);
     setPhotoPage(validPage);
     setPhotoTotal(response.total);
@@ -600,12 +610,13 @@ function PhotographerGalleryWorkspace() {
     }
 
     try {
-      const photoSummary = await listGalleryPhotos(
-        galleryId,
-        1,
-        1,
-        photoFilters,
-      );
+      const unfiltered =
+        !photoFilters.q &&
+        (!photoFilters.status || photoFilters.status === "all");
+      const [photoSummary, gallerySummary] = await Promise.all([
+        listGalleryPhotos(galleryId, 1, 1, photoFilters),
+        unfiltered ? Promise.resolve(null) : listGalleryPhotos(galleryId, 1, 1),
+      ]);
       const lastPage =
         acceptedUploads > 0
           ? Math.max(1, Math.ceil(photoSummary.total / 20))
@@ -619,6 +630,7 @@ function PhotographerGalleryWorkspace() {
       setPhotos(refreshedPhotos.items);
       setPhotoPage(lastPage);
       setPhotoTotal(refreshedPhotos.total);
+      setGalleryPhotoCount(gallerySummary?.total ?? refreshedPhotos.total);
     } catch (caughtError) {
       setPhotoUploadError(
         caughtError instanceof Error
@@ -876,6 +888,7 @@ function PhotographerGalleryWorkspace() {
         setPhotoUploads([]);
         setPhotoPage(1);
         setPhotoTotal(0);
+        setGalleryPhotoCount(0);
         setPhotoLibraryError("");
         setError("");
         setGallery(null);
@@ -931,6 +944,7 @@ function PhotographerGalleryWorkspace() {
           );
           setPhotos(photoResponse.items ?? []);
           setPhotoTotal(photoResponse.total);
+          setGalleryPhotoCount(photoResponse.total);
           setSelection(selectionResponse);
           setFeedback(feedbackResponse);
           setDelivery(deliveryResponse);
@@ -1184,13 +1198,28 @@ function PhotographerGalleryWorkspace() {
         <nav className="gallery-section-nav" aria-label="Gallery sections">
           <a href="#photo-upload">Photos</a>
           <a href="#client-access">Client access</a>
-          <a href="#gallery-publication">Publish</a>
+          {gallery.publicationStatus === "published" ? (
+            <a href="#client-feedback">Client activity</a>
+          ) : (
+            <a href="#gallery-publication">Publish</a>
+          )}
         </nav>
 
         <GalleryWorkflowOverview
-          photoCount={photoTotal}
+          photoCount={galleryPhotoCount}
           hasAccess={hasActiveAccess && accessStatus === "available"}
           published={gallery.publicationStatus === "published"}
+          waitingForPhotos={waitingForPhotos}
+          selectionSubmitted={gallery.selectionStatus === "submitted"}
+          finalReleased={Boolean(delivery?.releasedAt)}
+          preparedForRelease={Boolean(
+            delivery &&
+              ["preparing", "ready"].includes(delivery.status) &&
+              delivery.items.length &&
+              delivery.items.every((item) => item.status === "ready"),
+          )}
+          canManageAccess={accessStatus === "available"}
+          hasFreshInvitation={Boolean(accessCredentials)}
         />
 
         <details className="panel gallery-settings-panel">
@@ -1412,6 +1441,8 @@ function PhotographerGalleryWorkspace() {
           ) : null}
         </section>
         <section
+          id="saved-photos"
+          tabIndex={-1}
           aria-label="Saved photographs"
           aria-busy={Boolean(checkingUploadId)}
         >
@@ -1545,22 +1576,27 @@ function PhotographerGalleryWorkspace() {
                   <option value="view_download">View + download</option>
                 </select>
               </label>
-              <label className="field compact-field">
-                <span>Share link expires (optional)</span>
-                <input
-                  type="datetime-local"
-                  value={linkExpiry}
-                  disabled={isIssuingAccess}
-                  onChange={(event) => setLinkExpiry(event.target.value)}
-                />
-                <small className="muted">
-                  Leave blank for a link with no separate expiry. Gallery-wide
-                  expiry still applies.
-                </small>
-              </label>
+              <details className="help-details" open={Boolean(linkExpiry)}>
+                <summary>Link expiry (optional)</summary>
+                <label className="field compact-field">
+                  <span>Share link expires (optional)</span>
+                  <input
+                    type="datetime-local"
+                    value={linkExpiry}
+                    disabled={isIssuingAccess}
+                    onChange={(event) => setLinkExpiry(event.target.value)}
+                  />
+                  <small className="muted">
+                    Leave blank for a link with no separate expiry. Gallery-wide
+                    expiry still applies.
+                  </small>
+                </label>
+              </details>
               <button
                 type="button"
-                className="primary-button"
+                className={
+                  hasActiveAccess ? "secondary-button" : "primary-button"
+                }
                 disabled={isIssuingAccess || isPublishing || isUploadingPhotos}
                 onClick={handleAccessGrant}
               >
@@ -1569,7 +1605,7 @@ function PhotographerGalleryWorkspace() {
                     ? "Creating new link…"
                     : "Issuing…"
                   : hasActiveAccess
-                    ? "Create new share link"
+                    ? "Replace share link"
                     : "Issue access link"}
               </button>
             </div>
@@ -1652,10 +1688,10 @@ function PhotographerGalleryWorkspace() {
           ) : null}
         </section>
 
-        <div id="gallery-publication">
+        <div id="gallery-publication" tabIndex={-1}>
           <GalleryPublicationPanel
             published={gallery.publicationStatus === "published"}
-            hasPhotos={photoTotal > 0}
+            hasPhotos={galleryPhotoCount > 0}
             hasAccess={hasActiveAccess && accessStatus === "available"}
             busy={isPublishing || isIssuingAccess}
             waitingForPhotos={waitingForPhotos}
@@ -1671,33 +1707,48 @@ function PhotographerGalleryWorkspace() {
         ) : null}
 
         {gallery?.selectionStatus === "submitted" ? (
-          <StudioSelectionReview
-            submittedAt={gallery.selectionSubmittedAt}
-            selection={selection}
-            onSelect={setSelectedPhotoIndex}
-          />
+          <div id="client-selection" tabIndex={-1}>
+            <StudioSelectionReview
+              submittedAt={gallery.selectionSubmittedAt}
+              selection={selection}
+              onSelect={setSelectedPhotoIndex}
+            />
+          </div>
         ) : null}
 
         {gallery.selectionStatus === "submitted" || delivery ? (
-          <StudioDeliverySection
-            delivery={delivery}
-            isProcessing={isProcessingDelivery}
-            processingAction={deliveryAction}
-            isRefreshing={isRefreshingDelivery}
-            refreshError={deliveryRefreshError}
-            onRefresh={() => void refreshDeliveryStatus()}
-            onPrepare={() => void handlePrepareDelivery()}
-            onRelease={() => void handleReleaseDelivery()}
-          />
+          <details
+            id="final-delivery"
+            className="optional-delivery"
+            open={
+              gallery.selectionStatus === "submitted" ||
+              Boolean(delivery?.releasedAt) ||
+              Boolean(delivery?.items.length)
+            }
+          >
+            <summary>Final delivery · optional</summary>
+            <StudioDeliverySection
+              delivery={delivery}
+              isProcessing={isProcessingDelivery}
+              processingAction={deliveryAction}
+              isRefreshing={isRefreshingDelivery}
+              refreshError={deliveryRefreshError}
+              onRefresh={() => void refreshDeliveryStatus()}
+              onPrepare={() => void handlePrepareDelivery()}
+              onRelease={() => void handleReleaseDelivery()}
+            />
+          </details>
         ) : null}
 
-        <StudioFeedbackReview
-          feedback={feedback}
-          onRefresh={() => void refreshClientFeedback()}
-          refreshing={feedbackRefreshing}
-          error={feedbackRefreshError}
-          status={feedbackRefreshStatus}
-        />
+        <div id="client-feedback" tabIndex={-1}>
+          <StudioFeedbackReview
+            feedback={feedback}
+            onRefresh={() => void refreshClientFeedback()}
+            refreshing={feedbackRefreshing}
+            error={feedbackRefreshError}
+            status={feedbackRefreshStatus}
+          />
+        </div>
 
         {selectedPhoto ? (
           <StudioPhotoViewerModal

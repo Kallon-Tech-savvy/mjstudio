@@ -245,14 +245,23 @@ for (const client of [false, true]) {
     await page
       .getByRole("button", { name: "Apply filters", exact: true })
       .click();
-    await expect.poll(() => calls.at(-1)?.searchParams.get("q")).toBe("target");
-    expect(calls.at(-1)?.searchParams.get("page")).toBe("1");
+    await expect
+      .poll(() => calls.some((url) => url.searchParams.get("q") === "target"))
+      .toBe(true);
+    const filteredRequest = calls.findLast(
+      (url) => url.searchParams.get("q") === "target",
+    );
+    if (!filteredRequest) throw new Error("Expected a filtered photo request.");
+    expect(filteredRequest.searchParams.get("page")).toBe("1");
+    expect(filteredRequest.searchParams.get("sort")).toBe("name_desc");
+    if (!client)
+      expect(filteredRequest.searchParams.get("status")).toBe("processing");
     if (client) {
       await expect(page.locator(".photo-card")).toHaveCount(1);
       await expect(
         page.getByText("1 selected", { exact: true }).first(),
       ).toBeVisible();
-      expect(calls.at(-1)?.searchParams.has("status")).toBe(false);
+      expect(filteredRequest.searchParams.has("status")).toBe(false);
     } else
       await expect(
         page.getByText("target-portrait.jpg", { exact: true }).first(),

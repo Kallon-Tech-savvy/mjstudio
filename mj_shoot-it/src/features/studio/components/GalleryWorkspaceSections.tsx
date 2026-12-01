@@ -126,18 +126,21 @@ export function StudioDeliverySection({
                   : "Awaiting approval"}
         </span>
       </div>
-      <ol className="delivery-flow-steps">
-        <li>
-          <strong>Approve</strong> each selected photograph in Proofing.
-        </li>
-        <li>
-          <strong>Prepare</strong> the approved final set. This does not share
-          files.
-        </li>
-        <li>
-          <strong>Release</strong> the final set so the client can open it.
-        </li>
-      </ol>
+      <details className="help-details">
+        <summary>How final delivery works</summary>
+        <ol className="delivery-flow-steps">
+          <li>
+            <strong>Approve</strong> each selected photograph in Proofing.
+          </li>
+          <li>
+            <strong>Prepare</strong> the approved final set. This does not share
+            files.
+          </li>
+          <li>
+            <strong>Release</strong> the final set so the client can open it.
+          </li>
+        </ol>
+      </details>
       <p className="muted">
         View-only links allow viewing. View + download links allow downloading
         published, ready photographs immediately. Final release is optional for
@@ -163,7 +166,7 @@ export function StudioDeliverySection({
         <div className="studio-delivery-actions">
           <button
             type="button"
-            className="primary-button"
+            className={prepared ? "secondary-button" : "primary-button"}
             disabled={blocked || !delivery?.canPrepare || prepared}
             onClick={onPrepare}
           >
@@ -173,7 +176,7 @@ export function StudioDeliverySection({
           </button>
           <button
             type="button"
-            className="primary-button"
+            className={prepared ? "primary-button" : "secondary-button"}
             disabled={blocked || !prepared}
             onClick={onRelease}
           >
