@@ -75,3 +75,13 @@ Vault and the active production deployment use the exact same value. Matching
 lengths alone do not establish equality. No header values, secret lengths,
 credential fingerprints or secret values are logged. Do not share full Cron
 commands, which may contain credentials in a manually configured schedule.
+
+When processing has a stale heartbeat, readiness also reports the safe
+`workerAuthorization` Vault comparison. `vault_match` means the active API secret
+matches exactly one entry in the API database's Vault; investigate the schedule's
+header or whether it runs from another Supabase project if calls still return 401.
+`vault_mismatch`, `vault_missing` and `vault_duplicated` identify configuration
+problems in that database. `vault_unavailable` means this role cannot perform the
+check or Vault is absent. The check compares hashes inside PostgreSQL and returns
+only a category; neither Vault values nor fingerprints appear in responses or
+application logs. It is diagnostic only and never changes worker authorization.

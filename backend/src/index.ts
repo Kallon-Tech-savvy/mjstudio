@@ -1,3 +1,4 @@
+import { inspectWorkerVault } from './infrastructure/worker-vault-diagnostic.js';
 import { configuredAccountEmail } from './infrastructure/account-email.js';
 import { PhotoStorageReadinessError, configuredSupabaseStorage } from './infrastructure/supabase-photo-storage.js';
 import { photoJobRuntime, photoJobEndpoint } from './infrastructure/photo-job-runtime.js';
@@ -16,7 +17,7 @@ const checks: DeploymentChecks = {
 let initializationStage: InitializationStage = 'configuration';
 let initializationFailure: ReturnType<typeof initializationDiagnostic> | undefined;
 
-let inspectPhotos: (() => Promise<Pick<DeploymentChecks, 'photoStorage' | 'imageProcessing'> & { storageIssue?: string; workerIssue?: string }>) | undefined;
+let inspectPhotos: (() => Promise<Pick<DeploymentChecks, 'photoStorage' | 'imageProcessing'> & { storageIssue?: string; workerIssue?: string; authorizationIssue?: string }>) | undefined;
 
 // Export an app for Vercel Functions. Do not listen, exit, run migrations, start
 // filesystem storage or launch polling loops during module evaluation/builds.
@@ -60,7 +61,7 @@ export default createServerlessApp(async () => {
     if (!env.CRON_SECRET) return { photoStorage: 'ready', imageProcessing: 'unavailable', workerIssue: 'worker_secret_missing' };
     try {
       const ready = await runtime.ready();
-      return { photoStorage: 'ready', imageProcessing: ready ? 'ready' : 'unavailable', ...(ready ? {} : { workerIssue: 'heartbeat_stale' }) };
+      return { photoStorage: 'ready', imageProcessing: ready ? 'ready' : 'unavailable', ...(ready ? {} : { workerIssue: 'heartbeat_stale', authorizationIssue: await inspectWorkerVault(db, env.CRON_SECRET) }) };
     } catch { return { photoStorage: 'ready', imageProcessing: 'unavailable', workerIssue: 'worker_check_failed' }; }
   };
   return createApp(services, { allowedOrigins, photoJobEndpoint: runtime ? photoJobEndpoint(env.CRON_SECRET, () => runtime.run()) : undefined });
@@ -80,8 +81,8 @@ export default createServerlessApp(async () => {
       import('./db/client.js'), import('./db/readiness.js'),
     ]);
     const database = await inspectDatabaseReadiness(testDatabaseConnection, () => assertDatabaseReady(db));
-    const { storageIssue, workerIssue, ...photos } = inspectPhotos ? await inspectPhotos() : {};
-    const diagnostics = { ...(storageIssue ? { photoStorage: storageIssue } : {}), ...(workerIssue ? { imageProcessing: workerIssue } : {}) };
+    const { storageIssue, workerIssue, authorizationIssue, ...photos } = inspectPhotos ? await inspectPhotos() : {};
+    const diagnostics = { ...(storageIssue ? { photoStorage: storageIssue } : {}), ...(workerIssue ? { imageProcessing: workerIssue } : {}), ...(authorizationIssue ? { workerAuthorization: authorizationIssue } : {}) };
     return { ...deploymentReadiness({ ...checks, ...database, ...photos }), ...(Object.keys(diagnostics).length ? { diagnostics } : {}) };
   }
   return { ...deploymentReadiness(checks), ...(initializationFailure ? { diagnostics: { initialization: initializationFailure } } : {}) };
