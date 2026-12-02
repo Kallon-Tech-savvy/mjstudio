@@ -16,7 +16,7 @@ export function StatusBadge({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-[6px] rounded-full px-[10px] py-[6px] text-xs font-semibold ${toneClasses[tone]}`}
+      className={`state-label inline-flex items-center gap-[6px] rounded-full px-[10px] py-[6px] text-xs font-semibold ${toneClasses[tone]}`}
       data-tone={tone}
     >
       <span aria-hidden="true">

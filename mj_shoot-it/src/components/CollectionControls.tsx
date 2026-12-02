@@ -179,6 +179,7 @@ export function CollectionControls(props: Props) {
           <button
             type="button"
             className="button-ghost inline-flex min-h-11 items-center justify-center rounded-ma-md px-3 py-2 text-sm font-medium text-ma-muted transition-colors hover:bg-ma-stone/50 hover:text-ma-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ma-earth disabled:cursor-not-allowed disabled:opacity-60"
+            aria-label="Clear filters"
             disabled={props.busy}
             onClick={() => apply(true)}
           >

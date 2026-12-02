@@ -121,9 +121,12 @@ async function nameShoot(page: Page) {
 }
 
 async function chooseAugusta(page: Page) {
-  await page.getByRole("combobox").fill("Augusta");
-  await page.getByRole("combobox").press("ArrowDown");
-  await page.getByRole("combobox").press("Enter");
+  const clientPicker = page.getByRole("combobox", {
+    name: "Who is this shoot for?",
+  });
+  await clientPicker.fill("Augusta");
+  await clientPicker.press("ArrowDown");
+  await clientPicker.press("Enter");
   await page.getByRole("button", { name: "Continue →" }).click();
 }
 
@@ -178,7 +181,9 @@ test("new client: validate email, keep entries on failure, retry successfully", 
 }) => {
   const posts = await studio(page, { failCreate: true });
   await nameShoot(page);
-  await page.getByRole("combobox").fill("Mohamed");
+  await page
+    .getByRole("combobox", { name: "Who is this shoot for?" })
+    .fill("Mohamed");
   await page.getByRole("option", { name: /Create “Mohamed”/ }).click();
   await page.getByLabel("Email (optional)", { exact: true }).fill("invalid");
   await expect(
@@ -296,7 +301,9 @@ for (const width of [390, 1440]) {
       clientPages: [firstPage, [{ id: "client-101", name: "Augusta" }]],
     });
     await nameShoot(page);
-    await page.getByRole("combobox").fill("Augusta");
+    await page
+      .getByRole("combobox", { name: "Who is this shoot for?" })
+      .fill("Augusta");
     await expect(
       page.getByRole("option", { name: "Augusta", exact: true }),
     ).toBeVisible();
@@ -327,7 +334,9 @@ test("a later client page failure blocks creation and retry loads the complete r
   await expect(page.getByLabel("Gallery name", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Try again" }).click();
   await nameShoot(page);
-  await page.getByRole("combobox").fill("Augusta");
+  await page
+    .getByRole("combobox", { name: "Who is this shoot for?" })
+    .fill("Augusta");
   await expect(
     page.getByRole("option", { name: "Augusta", exact: true }),
   ).toBeVisible();

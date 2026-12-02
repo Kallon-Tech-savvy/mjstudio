@@ -14,6 +14,18 @@ for (const width of [320, 390, 768, 1440]) {
         name: "Your gallery is just a step away.",
       });
       await expect(heading).toBeVisible();
+      const spacing = await panel.evaluate((element) => {
+        const header = element.querySelector(".panel-header");
+        const form = element.querySelector("form");
+        if (!header || !form)
+          throw new Error("Client access layout is incomplete.");
+        return {
+          headerGap: Number.parseFloat(getComputedStyle(header).gap),
+          formGap: Number.parseFloat(getComputedStyle(form).gap),
+        };
+      });
+      expect(spacing.headerGap).toBeGreaterThanOrEqual(20);
+      expect(spacing.formGap).toBeGreaterThanOrEqual(20);
       const inset = await panel.evaluate((element) => {
         const panelBounds = element.getBoundingClientRect();
         const headingBounds = element

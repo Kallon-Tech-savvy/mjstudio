@@ -45,6 +45,21 @@ for (const width of [390, 1280]) {
       return route.fulfill({ json: { data: [] } });
     });
     await page.goto("/photographer/galleries");
+    const galleryColumns = await page
+      .locator(".gallery-card-grid")
+      .evaluate((grid) => {
+        const card = grid.querySelector(".gallery-library-card");
+        if (!card) throw new Error("Gallery card grid is empty.");
+        return {
+          count: getComputedStyle(grid).gridTemplateColumns.split(" ").length,
+          gap: Number.parseFloat(getComputedStyle(grid).gap),
+          cardPadding: Number.parseFloat(getComputedStyle(card).padding),
+        };
+      });
+    if (width === 390) expect(galleryColumns.count).toBe(1);
+    else expect(galleryColumns.count).toBeGreaterThan(1);
+    expect(galleryColumns.gap).toBeGreaterThanOrEqual(24);
+    expect(galleryColumns.cardPadding).toBeGreaterThanOrEqual(20);
     await expect(page.getByText("Page 1 of 2 · 21 galleries")).toBeVisible();
     await page.getByRole("button", { name: "Next page" }).click();
     await expect(page.getByRole("alert")).toContainText(

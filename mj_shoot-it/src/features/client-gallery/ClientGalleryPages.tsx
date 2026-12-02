@@ -1889,8 +1889,8 @@ function ClientGalleryWorkspace() {
             <h1>{galleryName}</h1>
             <p className="gallery-intro">
               {selectionStatus === "submitted"
-                ? "Your shortlist is with your photographer. You can still browse your photographs and leave a note."
-                : "Open a photograph for a closer look. Choose an action beside it."}
+                ? "Selection sent. Browse the gallery or leave a note."
+                : "Browse your photographs and choose a next step."}
             </p>
           </div>
         </header>
@@ -2009,6 +2009,10 @@ function ClientGalleryWorkspace() {
           ) : (
             photos.map((photo) => {
               const selected = selectedPhotoIds.has(photo.photoId);
+              const thumbnailAspect =
+                photo.thumbnail.width > 0 && photo.thumbnail.height > 0
+                  ? `${photo.thumbnail.width} / ${photo.thumbnail.height}`
+                  : "4 / 3";
               return (
                 <article
                   key={photo.photoId}
@@ -2017,6 +2021,7 @@ function ClientGalleryWorkspace() {
                   <button
                     type="button"
                     className="photo-thumb"
+                    style={{ aspectRatio: thumbnailAspect }}
                     onClick={() => {
                       setError("");
                       setRequestChanges(false);
@@ -2041,8 +2046,7 @@ function ClientGalleryWorkspace() {
 
                   <div className="photo-meta">
                     <span className="photo-position">
-                      Photograph {photo.position + 1} · Open to view or add a
-                      note
+                      Photograph {photo.position + 1}
                     </span>
                     {photo.recommended ? (
                       <span className="tag">Recommended</span>
