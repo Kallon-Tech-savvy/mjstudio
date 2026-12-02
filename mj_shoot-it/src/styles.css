@@ -2479,10 +2479,8 @@ body {
 }
 .primary-button {
   background: var(--color-forest);
-  border-radius: 7px;
-  box-shadow:
-    0 4px 0 #213e32,
-    0 10px 20px #24433515;
+  border-radius: var(--radius-control);
+  box-shadow: none;
 }
 .primary-button:hover {
   background: var(--color-moss);
@@ -3179,10 +3177,9 @@ button,
   box-shadow: 0 0 0 4px #355b4710;
 }
 .primary-button:active:not(:disabled) {
-  transform: translateY(2px);
-  box-shadow:
-    0 1px 0 #213e32,
-    0 3px 8px #24433515;
+  transform: none;
+  box-shadow: none;
+  filter: brightness(0.96);
 }
 .primary-button,
 .secondary-button,
@@ -3203,9 +3200,7 @@ button,
 }
 @media (hover: hover) and (pointer: fine) {
   .primary-button:hover:not(:disabled) {
-    box-shadow:
-      0 5px 0 #213e32,
-      0 14px 24px #24433524;
+    box-shadow: none;
   }
   .gallery-library-card:hover {
     transform: perspective(900px) translateY(-4px) rotateX(1deg);
