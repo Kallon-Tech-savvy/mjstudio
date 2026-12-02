@@ -32,7 +32,9 @@ export function PasswordField({
     .join(" ");
   return (
     <div className="field flex flex-col gap-2 text-sm font-semibold">
-      <label htmlFor={id} className="text-ma-forest">{label}</label>
+      <label htmlFor={id} className="text-ma-forest">
+        {label}
+      </label>
       <div className="password-control flex items-stretch gap-2">
         <input
           className="min-h-[46px] min-w-0 w-full flex-1 rounded-ma-md border border-ma-border bg-ma-panel px-3.5 py-2.5 text-ma-forest outline-none transition-colors placeholder:text-ma-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ma-earth disabled:cursor-not-allowed disabled:opacity-60"
@@ -64,12 +66,18 @@ export function PasswordField({
         </button>
       </div>
       {help ? (
-        <p id={`${id}-help`} className="field-help m-0 text-[13px] font-normal leading-relaxed text-ma-muted">
+        <p
+          id={`${id}-help`}
+          className="field-help m-0 text-[13px] font-normal leading-relaxed text-ma-muted"
+        >
           {help}
         </p>
       ) : null}
       {error ? (
-        <p id={`${id}-error`} className="field-error m-0 text-sm font-normal text-red-800">
+        <p
+          id={`${id}-error`}
+          className="field-error m-0 text-sm font-normal text-red-800"
+        >
           {error}
         </p>
       ) : null}
