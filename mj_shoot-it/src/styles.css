@@ -1,4 +1,8 @@
-@import "./styles/tokens.css";
+@layer theme, base, components, utilities;
+@import "./styles/tokens.css" layer(base);
+@import "./styles/client-session.css" layer(components);
+
+@layer components {
 
 * {
   box-sizing: border-box;
@@ -3663,4 +3667,6 @@ button:enabled:active {
 }
 .auth-error-summary + p {
   margin-top: 20px;
+}
+
 }
