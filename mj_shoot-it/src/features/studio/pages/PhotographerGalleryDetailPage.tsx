@@ -18,11 +18,13 @@ import {
 } from "@/features/studio/components/GalleryWorkspaceSections";
 import {
   ApiError,
+  type ClientRecord,
   completePhotoUpload,
   createGalleryAccess,
   createPhotoUpload,
   deletePhoto,
   type GalleryAccessCredentials,
+  getClient,
   getGallery,
   getGalleryAccess,
   getPhotographerMe,
@@ -346,6 +348,10 @@ function PhotographerGalleryWorkspace() {
   const [accessError, setAccessError] = useState("");
   const [isIssuingAccess, setIsIssuingAccess] = useState(false);
   const [accessCopyStatus, setAccessCopyStatus] = useState("");
+  const [clientContact, setClientContact] = useState<ClientRecord | null>(null);
+  const [clientContactStatus, setClientContactStatus] = useState<
+    "loading" | "ready" | "error"
+  >("loading");
   const [error, setError] = useState("");
   const [selectedPhotoIndex, setSelectedPhotoIndex] = useState<number | null>(
     null,
@@ -409,6 +415,42 @@ function PhotographerGalleryWorkspace() {
     },
     [],
   );
+
+  useEffect(() => {
+    if (
+      !accessCredentials ||
+      gallery?.publicationStatus !== "published"
+    ) {
+      setClientContact(null);
+      setClientContactStatus("loading");
+      return;
+    }
+
+    const clientId = String(gallery.clientId ?? "");
+    if (!clientId) {
+      setClientContact(null);
+      setClientContactStatus("error");
+      return;
+    }
+
+    let isCurrent = true;
+    setClientContactStatus("loading");
+    void getClient(clientId).then(
+      (client) => {
+        if (!isCurrent) return;
+        setClientContact(client);
+        setClientContactStatus("ready");
+      },
+      () => {
+        if (!isCurrent) return;
+        setClientContact(null);
+        setClientContactStatus("error");
+      },
+    );
+    return () => {
+      isCurrent = false;
+    };
+  }, [accessCredentials, gallery?.clientId, gallery?.publicationStatus]);
 
   const refreshPhotoLibrary = async (
     targetPage: number,
@@ -900,6 +942,8 @@ function PhotographerGalleryWorkspace() {
         setHasActiveAccess(false);
         setAccessStatus("loading");
         setAccessError("");
+        setClientContact(null);
+        setClientContactStatus("loading");
 
         try {
           const me = await getPhotographerMe();
@@ -1110,6 +1154,12 @@ function PhotographerGalleryWorkspace() {
     ? (accessCredentials.clientAccessUrl ??
       `${window.location.origin}/client/access?galleryId=${encodeURIComponent(galleryId)}#secret=${encodeURIComponent(accessCredentials.secretToken)}`)
     : "";
+  const shareMessage = `Hi ${clientContact?.name || "there"}, your gallery "${String(gallery?.name ?? "photos")}" is ready to view: ${clientAccessUrl}\n\nI’ll send your six-digit PIN separately.`;
+  const clientPhone = clientContact?.phone?.trim() ?? "";
+  const phoneDigits = clientPhone.replace(/\D/g, "");
+  const clientEmail = clientContact?.email?.trim() ?? "";
+  const canEmailClient = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clientEmail);
+  const invitationPublished = gallery?.publicationStatus === "published";
 
   async function handleSaveSettings(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1680,9 +1730,71 @@ function PhotographerGalleryWorkspace() {
                   published.
                 </p>
               ) : null}
+              {invitationPublished && clientContactStatus === "loading" ? (
+                <output className="muted" aria-live="polite">
+                  Loading saved contact options…
+                </output>
+              ) : null}
+              {invitationPublished && clientContactStatus === "error" ? (
+                <output className="muted" aria-live="polite">
+                  Couldn’t load this client’s contact details. Copy the link
+                  and PIN to share them manually.
+                </output>
+              ) : null}
+              {invitationPublished && clientContactStatus === "ready" ? (
+                <>
+                  {phoneDigits || canEmailClient ? (
+                    <nav
+                      className="inline-actions"
+                      aria-label="Share invitation"
+                    >
+                      {phoneDigits ? (
+                        <>
+                          <a
+                            className="secondary-button"
+                            href={`https://wa.me/${phoneDigits}?text=${encodeURIComponent(shareMessage)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            WhatsApp
+                          </a>
+                          <a
+                            className="secondary-button"
+                            href={`sms:${phoneDigits}?body=${encodeURIComponent(shareMessage)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            Text message
+                          </a>
+                        </>
+                      ) : null}
+                      {canEmailClient ? (
+                        <a
+                          className="secondary-button"
+                          href={`mailto:${encodeURIComponent(clientEmail)}?subject=${encodeURIComponent(`${String(gallery?.name ?? "Photo")} gallery is ready`)}&body=${encodeURIComponent(shareMessage)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Email
+                        </a>
+                      ) : null}
+                    </nav>
+                  ) : (
+                    <p className="muted">
+                      Add this client’s WhatsApp/phone or email to use a share
+                      draft. You can still copy and share the link manually.
+                    </p>
+                  )}
+                  {phoneDigits || canEmailClient ? (
+                    <p className="muted">
+                      Opens a draft with the link only. Copy and send the PIN
+                      separately for privacy.
+                    </p>
+                  ) : null}
+                </>
+              ) : null}
               <p className="muted">
-                For privacy, send this link and PIN in separate messages. Keep
-                this screen open until you’ve shared both.
+                Keep this screen open until you’ve shared the link and PIN.
               </p>
             </div>
           ) : null}
