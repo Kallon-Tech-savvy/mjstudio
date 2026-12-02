@@ -367,7 +367,7 @@ function PhotographerGalleryWorkspace() {
       return true;
     } catch {
       setDeliveryRefreshError(
-        "Delivery readiness could not be checked. Your saved reviews are unchanged. Check delivery status before preparing or releasing files.",
+        "Couldn’t check delivery readiness. Your saved reviews are unchanged. Retry before preparing or releasing files.",
       );
       return false;
     } finally {
@@ -541,7 +541,7 @@ function PhotographerGalleryWorkspace() {
                     ...item,
                     status: "failed",
                     error:
-                      "Photo processing failed. Your original has been kept. Remove this incomplete upload only if you want to upload the file again.",
+                      "Photo processing failed. Your original has been kept. Remove this upload to try again.",
                   }
                 : item,
             ),
@@ -562,7 +562,7 @@ function PhotographerGalleryWorkspace() {
                     ...item,
                     status: "processing",
                     error:
-                      "Upload received; processing is taking longer than expected. Refresh the gallery shortly.",
+                      "Upload received. Processing is taking longer than expected; refresh shortly.",
                   }
                 : item,
             ),
@@ -676,7 +676,7 @@ function PhotographerGalleryWorkspace() {
                   status === "active"
                     ? undefined
                     : status === "failed"
-                      ? "This upload needs attention. Its record has been kept. Remove this incomplete upload before choosing the file again."
+                      ? "This upload needs attention. Its record is kept. Remove it to choose the file again."
                       : "Still preparing this photograph. Check again shortly.",
               }
             : item,

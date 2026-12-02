@@ -61,14 +61,14 @@ export function GalleryWorkflowOverview({
   const introduction = published
     ? hasAccess
       ? finalReleased
-        ? "Your final set is available to the client. Download access follows their link permissions."
+        ? "Final set released. Download access follows each client’s link."
         : selectionSubmitted
           ? "Client choices received. Review them here; prepare a final set only if needed."
           : "Your client can open the gallery. Selection and downloads follow your settings; a final set is optional."
       : "This gallery is published but needs an active client link."
     : waitingForPhotos
-      ? "Photos are still being prepared. Check their status before publishing. Your draft remains private."
-      : "Your draft stays private until you publish. Add photos, set client access, then publish.";
+      ? "Photos are still being prepared. Check their status before publishing."
+      : "Your draft stays private until you publish. Add photos and set client access first.";
 
   return (
     <nav className="gallery-workflow" aria-label="Gallery setup">

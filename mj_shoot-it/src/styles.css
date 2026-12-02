@@ -264,7 +264,7 @@ h2 {
 }
 
 .primary-button {
-  background: var(--brand);
+  background: var(--color-forest);
   color: white;
 }
 
@@ -287,7 +287,7 @@ h2 {
 }
 
 .primary-button:hover {
-  background: var(--brand-dark);
+  background: var(--color-moss);
 }
 
 .primary-button:disabled,
@@ -1719,7 +1719,7 @@ textarea:focus-visible {
   flex-shrink: 0;
 }
 .studio-library .primary-button {
-  background: var(--brand);
+  background: var(--color-forest);
   box-shadow: none;
   border-radius: var(--radius-control);
 }
@@ -2478,14 +2478,14 @@ body {
   background: var(--page-bg);
 }
 .primary-button {
-  background: var(--brand);
+  background: var(--color-forest);
   border-radius: 7px;
   box-shadow:
     0 4px 0 #213e32,
     0 10px 20px #24433515;
 }
 .primary-button:hover {
-  background: var(--brand-dark);
+  background: var(--color-moss);
 }
 .secondary-button,
 .button-ghost {
@@ -2586,7 +2586,7 @@ body {
     normal 32px Georgia,
     serif;
   margin-left: 4px;
-  color: #a15437;
+  color: var(--color-earth);
 }
 .atelier-nav-story {
   margin-left: auto;
@@ -2627,7 +2627,7 @@ body {
 .atelier-dot {
   width: 6px;
   height: 6px;
-  background: #a15437;
+  background: var(--color-earth);
   border-radius: 50%;
 }
 .atelier-copy h1 {
@@ -2637,7 +2637,7 @@ body {
 }
 .atelier-copy h1 em {
   font-weight: 400;
-  color: #a15437;
+  color: var(--color-earth);
 }
 .atelier-intro {
   max-width: 375px;
@@ -2752,7 +2752,7 @@ body {
   transform: rotate(-6deg);
 }
 .scene-note > span {
-  color: #a15437;
+  color: var(--color-earth);
   font-size: 36px;
 }
 .scene-caption {
@@ -3075,7 +3075,7 @@ button,
   position: absolute;
   width: 52px;
   height: 3px;
-  background: #a15437;
+  background: var(--color-earth);
   bottom: -2px;
   left: 0;
 }
@@ -3213,7 +3213,7 @@ button,
   }
   .atelier-nav-link:hover,
   .atelier-studio-link:hover {
-    color: #a15437;
+    color: var(--color-earth);
   }
   .photo-thumb:focus-visible {
     outline-offset: -4px;

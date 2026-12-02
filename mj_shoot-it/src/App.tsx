@@ -224,7 +224,7 @@ function PhotographerLoginPage() {
     <AuthLayout
       title="Welcome back."
       pageTitle="Sign in"
-      description="Sign in to prepare galleries, follow client selections, and keep each delivery moving."
+      description="Prepare galleries and follow client selections."
     >
       <form className="stack" onSubmit={handleSubmit}>
         <label className="field">

@@ -134,7 +134,7 @@ export function ClientDeliveryStatus({
       ) : null}
       <output aria-live="polite">
         {downloadPaused
-          ? "Your photographer has paused new download links. You can still browse and send a photo note."
+          ? "Downloads are paused. You can still browse and send a photo note."
           : loading
             ? "Checking final photo availability…"
             : error
@@ -202,15 +202,15 @@ export function ClientDeliveryStatus({
         </dl>
         <p>
           {submitted
-            ? "Your selection has been sent. Sending locks the shortlist; photo notes remain available."
-            : "Choices save as you go. Sending a selection for review is optional and locks that shortlist."}
+            ? "Selection sent. You can still leave photo notes."
+            : "Choices save as you go. Sending is optional and locks your shortlist."}
         </p>
         <p id="download-boundary-help">
           {downloadPaused
-            ? "The photographer controls downloads for this gallery. Existing links can remain valid for up to two minutes; saved files cannot be recalled."
+            ? "Existing download links may work for up to two minutes."
             : canDownload
-              ? "Save all, selected, or individual ready photos as separate files. No ZIP. Your browser confirms whether files were saved."
-              : "Downloads require a download-enabled invitation and the photographer’s gallery download setting. Contact your photographer for access."}
+              ? "Save photos one at a time, or all ready or selected photos as separate files."
+              : "Downloads aren’t enabled for this invitation. Ask your photographer for access."}
         </p>
       </details>
     </section>

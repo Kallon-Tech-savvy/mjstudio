@@ -88,8 +88,8 @@ export function AccountRequestPage({
           </p>
           <p>
             {recovery
-              ? "If this address has no account, recovery will explain how to create one after email verification."
-              : "Next: open the verification link to choose your password and name your new private studio. No studio is created until you finish."}
+              ? "If there’s no account for this address, we’ll explain how to create one."
+              : "Next: open the verification link to set a password and name your studio. No studio is created until you finish."}
           </p>
           <button
             className="secondary-button"
@@ -204,7 +204,7 @@ export function AccountCompletePage({
     const controller = new AbortController();
     if (!token) {
       setError(
-        "Open the complete link from your email. If it has expired or was used, request a new link.",
+        "Use the full link from your email, or request a new one if it expired.",
       );
       setLoading(false);
     } else

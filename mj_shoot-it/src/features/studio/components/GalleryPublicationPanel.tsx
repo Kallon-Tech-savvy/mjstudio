@@ -30,7 +30,7 @@ export function GalleryPublicationPanel({
       <p className="muted">
         {published
           ? "Clients with an active link and PIN can review this gallery."
-          : "Your draft stays private until you publish it. Clients can view ready photos and download them when permitted."}
+          : "Your draft stays private until you publish it."}
       </p>
       {!published && (!hasPhotos || !hasAccess || waitingForPhotos) ? (
         <p id="publication-requirements" className="field-help">

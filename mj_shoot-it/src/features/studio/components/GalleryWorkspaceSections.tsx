@@ -191,11 +191,11 @@ export function StudioDeliverySection({
           ) : null}
           <p className="field-help">
             {prepared
-              ? "Next: release this prepared set. Clients with download permission can already download published, ready uploads."
+              ? "Next: release this prepared set."
               : delivery?.canPrepare
                 ? "All selected photographs are approved. Next: prepare the final set."
                 : (delivery?.totalSelectedCount ?? 0) === 0
-                  ? "Next: the client sends their favourites. You can then approve, prepare and release the final set."
+                  ? "Next: the client sends their favourites."
                   : "Approve each selected photograph in Proofing to prepare the final delivery."}
           </p>
         </div>
@@ -332,7 +332,7 @@ export function StudioPhotoList({
               <strong>{photo.filename}</strong>
               <small>
                 {photo.status === "failed"
-                  ? "This upload needs attention. Remove it only if you want to choose the file again."
+                  ? "This upload needs attention. Remove it to choose the file again."
                   : photo.status === "processing"
                     ? "Preparing photograph"
                     : photo.status && photo.status !== "active"
