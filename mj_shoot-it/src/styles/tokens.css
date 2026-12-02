@@ -1,21 +1,50 @@
-/* MJ Studio: warm paper, forest ink and photographic depth. Canonical tokens. */
+/* MJ Studio: warm paper, forest ink and photographic depth. Canonical tokens.
+   MA design system names (--color-*, --radius-*, --motion-*) are the semantic layer;
+   legacy names below (--brand, --ink, --page-bg ...) stay as aliases until migrated. */
 :root {
   color-scheme: light;
-  --page-bg: #f6f3ed;
+  --color-paper: #f6f3ed;
+  --color-stone: #eae6dc;
+  --color-forest: #243c32;
+  --color-moss: #2f5343;
+  --color-earth: #a15437;
+  --color-ink: #62665d;
+  --color-white: #ffffff;
+  --color-border: #ddd8ce;
+  --color-border-strong: #c9c2b5;
+  --color-success: #286747;
+  --color-warning: #94601d;
+  --color-danger: #a33f35;
+  --color-info: #315c75;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-full: 999px;
+  --motion-fast: 120ms;
+  --motion-standard: 180ms;
+  --motion-emphasis: 260ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --icon-xs: 14px;
+  --icon-sm: 16px;
+  --icon-md: 20px;
+  --icon-lg: 24px;
+  --icon-xl: 32px;
+  --page-bg: var(--color-paper);
   --panel-bg: #fffefa;
   --panel-alt: #eeeee5;
   --surface: #ffffff;
-  --ink: #243c32;
-  --muted: #62665d;
+  --ink: var(--color-forest);
+  --muted: var(--color-ink);
   --on-dark-muted: #c7cbc1;
   --line: #dadcd0;
   --border: #dadcd0;
   --control-border: #848b79;
-  --placeholder: #62665d;
-  --focus: #a15437;
-  --brand: #2f5343;
+  --placeholder: var(--color-ink);
+  --focus: var(--color-earth);
+  --brand: var(--color-moss);
   --brand-dark: #254436;
-  --accent: #a15437;
+  --accent: var(--color-earth);
   --tomato: #cf6840;
   --maroon: #743d29;
   --obsidian-dark: #302e2b;
@@ -23,7 +52,9 @@
   --success: #35654b;
   --danger: #963f35;
   --shadow: 0 3px 4px #263b3004, 0 18px 45px #263b3009;
-  --font-ui: "Avenir Next", Avenir, "Segoe UI", "Helvetica Neue", sans-serif;
+  --font-ui:
+    "Inter Variable", "Avenir Next", Avenir, "Segoe UI", "Helvetica Neue",
+    sans-serif;
   --font-display:
     "Baskerville", "Iowan Old Style", "Palatino Linotype", "Book Antiqua",
     Georgia, serif;
@@ -77,4 +108,23 @@ textarea {
 ::selection {
   background: #f0d99f;
   color: #292724;
+}
+.icon {
+  width: var(--icon-md);
+  height: var(--icon-md);
+  flex-shrink: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: must beat unlayered component styles */
+    animation-duration: 0.01ms !important;
+    /* biome-ignore lint/complexity/noImportantStyles: must beat unlayered component styles */
+    animation-iteration-count: 1 !important;
+    /* biome-ignore lint/complexity/noImportantStyles: must beat unlayered component styles */
+    transition-duration: 0.01ms !important;
+    /* biome-ignore lint/complexity/noImportantStyles: must beat unlayered component styles */
+    scroll-behavior: auto !important;
+  }
 }

@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import "@fontsource-variable/inter/wght.css";
 import "./styles.css";
 import "./tailwind.css";
 import "./styles/client-session.css";

@@ -102,7 +102,7 @@ function ClientAccessPage() {
       setError(
         caughtError instanceof ApiError &&
           caughtError.code === "INVALID_GALLERY_ACCESS"
-          ? "This invitation and PIN could not be verified. Reopen the latest private link and use its matching six-digit PIN. If it still fails, ask the photographer to publish the gallery or replace expired or revoked access."
+          ? "This invitation and PIN could not be verified. Reopen your latest private link with its six-digit PIN, or ask your photographer for new access."
           : caughtError instanceof Error
             ? caughtError.message
             : "Gallery access could not be verified.",
@@ -904,7 +904,7 @@ function ClientSelectionReviewPage() {
             <p className="gallery-intro">
               {selectionStatus === "submitted"
                 ? "Your choices have been sent. Contact your photographer if you need to change them."
-                : "A final look before you send these choices. You can remove a photograph or go back to add more; sending locks this shortlist."}
+                : "A final look before sending. Remove photos or go back to add more; sending locks your shortlist."}
             </p>
           </div>
           {removingPhotoId || isSubmitting ? (
@@ -927,8 +927,8 @@ function ClientSelectionReviewPage() {
 
         <p id="gallery-action-boundary" className="field-help">
           {canDownload
-            ? "Download individual photos, or send the selected set for review. Downloading does not submit your selection."
-            : "Downloads are unavailable for this gallery or invitation. You can review and send choices when selection is open."}
+            ? "Download photos, or send your selection for review. Downloading doesn’t submit it."
+            : "Downloads aren’t available here. You can still send choices when selection is open."}
         </p>
         {!selectionEnabled ? (
           <output className="action-feedback" aria-live="polite">
@@ -1275,8 +1275,8 @@ function ClientDeliveryWorkspace() {
           </p>
           <p id="delivery-wait-help">
             {canDownload
-              ? "Your invitation permits downloads. Files appear when uploaded, processed and published. No selection or final release is required."
-              : "This is a view-only invitation. Ready uploads appear here once published. Ask your photographer for download access if you need files."}
+              ? "Downloads are enabled. Files appear here once published."
+              : "View-only invitation. Ready photos appear here once published. Ask your photographer for download access."}
           </p>
           <button
             type="button"
@@ -1421,8 +1421,8 @@ function ClientDeliveryWorkspace() {
         {!canDownload ? (
           <output className="muted" aria-live="polite">
             {downloadPaused
-              ? "Your photographer has paused downloads for this gallery. You can still view photos and send notes."
-              : "This gallery link allows viewing only. Contact the studio if you need download access."}
+              ? "Downloads are paused. You can still view photos and send notes."
+              : "This gallery link allows viewing only. Contact the studio for download access."}
           </output>
         ) : null}
         {canDownload && deliveredItems.length > 1 ? (
@@ -1920,10 +1920,10 @@ function ClientGalleryWorkspace() {
             </strong>
             <p id="gallery-action-boundary">
               {!selectionEnabled
-                ? "Your photographer has closed selection. Saved choices stay intact. You can still request retouching with a photo note."
+                ? "Your photographer has closed selection. Saved choices are kept; you can still request retouching."
                 : selectionStatus === "submitted"
-                  ? "Selections are locked after sending. You can still browse and leave a note for your photographer."
-                  : "Select photos to send for review, download a file, or request retouching on that photo. Choices save as you go. Only Send to photographer submits them."}{" "}
+                  ? "Selections are locked after sending. You can still browse and leave notes."
+                  : "Select photos, download a file, or request retouching. Choices save as you go. Only Send to photographer submits them."}{" "}
               {downloadPaused
                 ? "Downloads are paused by your photographer."
                 : !canDownload
