@@ -1,10 +1,12 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { ForbiddenError, ValidationError } from '../errors.js';
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
-import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
-import type { PhotoStorage, VerifiedStoredObject } from './photo-service.js';
+import { lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { dirname, isAbsolute, parse, relative, resolve, sep } from 'node:path';
+import type { PhotoStorage, ReadVerifiedStoredObject, VerifiedStoredObject } from './photo-service.js';
 
-type Capability = { key: string; expiresAt: number; operation: 'upload' | 'view' | 'download' };
+type Capability = { key: string; expiresAt: number; operation: 'upload' };
+
+export class UnverifiedStorageObjectError extends Error {}
 
 export class LocalPhotoStorage implements PhotoStorage {
   private readonly root: string;
@@ -23,30 +25,152 @@ export class LocalPhotoStorage implements PhotoStorage {
     return this.createCapability(storageKey, expiresInSeconds, 'upload', 'local-photo-uploads');
   }
 
-  async createViewCapability(storageKey: string, expiresInSeconds: number) {
-    return this.createCapability(storageKey, expiresInSeconds, 'view', 'local-photo-objects');
-  }
-
-  async createDownloadCapability(storageKey: string, expiresInSeconds: number) {
-    return this.createCapability(storageKey, expiresInSeconds, 'download', 'local-photo-objects');
-  }
-
   async verifyObject(storageKey: string): Promise<VerifiedStoredObject | null> {
+    const verified = await this.readVerifiedObject(storageKey);
+    if (!verified) return null;
+    return {
+      storageKey,
+      mimeType: verified.mimeType,
+      fileSize: verified.bytes.length,
+      ...(verified.width !== undefined && verified.height !== undefined
+        ? { width: verified.width, height: verified.height }
+        : {}),
+    };
+  }
+
+  async readObjectBytes(storageKey: string): Promise<Buffer> {
+    const verified = await this.readVerifiedObject(storageKey);
+    if (!verified) throw new UnverifiedStorageObjectError('Source image object is missing or failed verification.');
+    return verified.bytes;
+  }
+
+  /** Read and verify the same byte snapshot so a second path read cannot return different content. */
+  async readVerifiedObject(storageKey: string): Promise<ReadVerifiedStoredObject | null> {
     const objectPath = this.resolveObjectPath(storageKey);
+    await this.assertSafeParentDirectories(objectPath);
     try {
-      const [file, fileStat, metadataText] = await Promise.all([
-        readFile(objectPath),
-        stat(objectPath),
-        readFile(this.metadataPath(objectPath), 'utf8'),
+      const sidecarPath = this.metadataPath(objectPath);
+      const [objectEntry, sidecarEntry] = await Promise.all([
+        lstat(objectPath),
+        lstat(sidecarPath),
       ]);
-      const metadata = JSON.parse(metadataText) as { mimeType?: string };
-      const mimeType = this.detectImageMimeType(file);
-      if (!mimeType || metadata.mimeType !== mimeType || fileStat.size < 1) return null;
-      return { storageKey, mimeType, fileSize: fileStat.size };
+      if (!objectEntry.isFile() || objectEntry.isSymbolicLink()
+        || !sidecarEntry.isFile() || sidecarEntry.isSymbolicLink()) return null;
+      const [bytes, metadataText] = await Promise.all([
+        readFile(objectPath),
+        readFile(sidecarPath, 'utf8'),
+      ]);
+      const metadata = JSON.parse(metadataText) as {
+        mimeType?: string;
+        width?: number;
+        height?: number;
+        fileSize?: number;
+        sha256?: string;
+      };
+      const mimeType = this.detectImageMimeType(bytes);
+      if (!mimeType || metadata.mimeType !== mimeType || bytes.length < 1) return null;
+      if (metadata.fileSize !== undefined && metadata.fileSize !== bytes.length) return null;
+      if (metadata.sha256 !== undefined
+        && metadata.sha256 !== createHash('sha256').update(bytes).digest('hex')) return null;
+      return {
+        storageKey,
+        bytes,
+        mimeType,
+        fileSize: bytes.length,
+        ...(Number.isSafeInteger(metadata.width) && Number.isSafeInteger(metadata.height)
+          ? { width: metadata.width, height: metadata.height }
+          : {}),
+      };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
       throw error;
     }
+  }
+
+  async writeDerivative(
+    storageKey: string,
+    bytes: Buffer,
+    metadata: { mimeType: string; fileSize: number; width: number; height: number },
+  ): Promise<void> {
+    if (!Buffer.isBuffer(bytes) || bytes.length === 0 || bytes.length !== metadata.fileSize
+      || !Number.isSafeInteger(metadata.width) || metadata.width < 1
+      || !Number.isSafeInteger(metadata.height) || metadata.height < 1
+      || metadata.mimeType !== 'image/webp') {
+      throw new Error('Derivative bytes or metadata are invalid.');
+    }
+    if (this.detectImageMimeType(bytes) !== metadata.mimeType) {
+      throw new Error('Derivative content does not match its declared MIME type.');
+    }
+    const objectPath = this.resolveObjectPath(storageKey);
+    const sidecarPath = this.metadataPath(objectPath);
+    await this.assertSafeParentDirectories(objectPath, true);
+    const suffix = `.tmp-${randomUUID()}`;
+    const temporaryObject = `${objectPath}${suffix}`;
+    const temporaryMetadata = `${sidecarPath}${suffix}`;
+    try {
+      await writeFile(temporaryObject, bytes, { flag: 'wx', mode: 0o600 });
+      await writeFile(temporaryMetadata, JSON.stringify({
+        mimeType: metadata.mimeType,
+        width: metadata.width,
+        height: metadata.height,
+        fileSize: metadata.fileSize,
+        sha256: createHash('sha256').update(bytes).digest('hex'),
+      }), { flag: 'wx', mode: 0o600 });
+      await rename(temporaryObject, objectPath);
+      await rename(temporaryMetadata, sidecarPath);
+    } finally {
+      await Promise.all([
+        rm(temporaryObject, { force: true }),
+        rm(temporaryMetadata, { force: true }),
+      ]);
+    }
+  }
+
+  /** Remove only UUID-named derivative temp files older than the safety window. */
+  async cleanupStaleTemporaryFiles(maxAgeMs = 24 * 60 * 60 * 1000): Promise<number> {
+    if (!Number.isSafeInteger(maxAgeMs) || maxAgeMs < 60 * 60 * 1000) {
+      throw new Error('Temporary-file cleanup age must be at least one hour.');
+    }
+    const cutoff = Date.now() - maxAgeMs;
+    let removed = 0;
+    const walk = async (directory: string): Promise<void> => {
+      let entries;
+      try {
+        entries = await readdir(directory, { withFileTypes: true });
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+        throw error;
+      }
+      for (const entry of entries) {
+        const path = resolve(directory, entry.name);
+        if (entry.isDirectory()) {
+          await walk(path);
+          continue;
+        }
+        // Never follow symlinks or delete arbitrary files: only our exact UUID temp suffix.
+        if (!entry.isFile() || !/\.tmp-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(entry.name)) continue;
+        try {
+          const fileStat = await stat(path);
+          if (fileStat.mtimeMs >= cutoff) continue;
+          await rm(path, { force: true });
+          removed += 1;
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+        }
+      }
+    };
+    await this.assertSafeRoot();
+    await walk(this.root);
+    return removed;
+  }
+
+  async deleteObject(storageKey: string): Promise<void> {
+    const objectPath = this.resolveObjectPath(storageKey);
+    await this.assertSafeParentDirectories(objectPath);
+    await Promise.all([
+      rm(objectPath, { force: true }),
+      rm(this.metadataPath(objectPath), { force: true }),
+    ]);
   }
 
   async acceptUpload(token: string, contentType: string, bytes: Buffer): Promise<void> {
@@ -60,21 +184,19 @@ export class LocalPhotoStorage implements PhotoStorage {
       throw new ValidationError('INVALID_UPLOAD_TYPE', 'Upload content type does not match a supported image format.');
     }
     const objectPath = this.resolveObjectPath(capability.key);
-    await mkdir(dirname(objectPath), { recursive: true });
+    await this.assertSafeParentDirectories(objectPath, true);
     await writeFile(objectPath, bytes, { flag: 'wx', mode: 0o600 });
-    await writeFile(this.metadataPath(objectPath), JSON.stringify({ mimeType: detectedType }), { flag: 'wx', mode: 0o600 });
-  }
-
-  async readCapability(token: string): Promise<{ bytes: Buffer; mimeType: string; download: boolean } | null> {
-    const capability = this.verifyCapability(token);
-    if (!capability || (capability.operation !== 'view' && capability.operation !== 'download')) return null;
-    const verified = await this.verifyObject(capability.key);
-    if (!verified) return null;
-    return {
-      bytes: await readFile(this.resolveObjectPath(capability.key)),
-      mimeType: verified.mimeType,
-      download: capability.operation === 'download',
-    };
+    try {
+      await writeFile(this.metadataPath(objectPath), JSON.stringify({
+        mimeType: detectedType,
+        fileSize: bytes.length,
+        sha256: createHash('sha256').update(bytes).digest('hex'),
+      }), { flag: 'wx', mode: 0o600 });
+    } catch (error) {
+      // Do not leave an object that cannot be verified or retried after a sidecar-write failure.
+      await rm(objectPath, { force: true });
+      throw error;
+    }
   }
 
   private async createCapability(key: string, expiresInSeconds: number, operation: Capability['operation'], route: string) {
@@ -104,7 +226,7 @@ export class LocalPhotoStorage implements PhotoStorage {
     try {
       const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as Capability;
       if (typeof payload.key !== 'string' || !Number.isSafeInteger(payload.expiresAt) || payload.expiresAt <= Date.now()) return null;
-      if (!['upload', 'view', 'download'].includes(payload.operation)) return null;
+      if (payload.operation !== 'upload') return null;
       if (expectedOperation && payload.operation !== expectedOperation) return null;
       this.resolveObjectPath(payload.key);
       return payload;
@@ -127,6 +249,75 @@ export class LocalPhotoStorage implements PhotoStorage {
       throw new Error('Storage key resolves outside the configured storage root.');
     }
     return path;
+  }
+
+
+  /**
+   * Reject pre-existing symlinks in the storage root or any parent directory.
+   * Create missing parent directories one component at a time when requested.
+   * This prevents path traversal through planted symlink directories; the local
+   * adapter is development-only and is not a race-proof hostile multi-user store.
+   */
+  private async assertSafeRoot(create = false): Promise<void> {
+    // Check every path component, not just the final root entry: lstat(root)
+    // still follows symlinks in its ancestors.
+    const parsedRoot = parse(this.root);
+    const relativeRoot = relative(parsedRoot.root, this.root);
+    let current = parsedRoot.root;
+    for (const part of relativeRoot.split(sep).filter(Boolean)) {
+      current = resolve(current, part);
+      let info;
+      try {
+        info = await lstat(current);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+        if (!create) return;
+        try {
+          await mkdir(current, { mode: 0o700 });
+        } catch (mkdirError) {
+          if ((mkdirError as NodeJS.ErrnoException).code !== 'EEXIST') throw mkdirError;
+        }
+        info = await lstat(current);
+      }
+      if (info.isSymbolicLink() || !info.isDirectory()) {
+        throw new Error('Photo storage root and its ancestors must be real directories, not symlinks.');
+      }
+    }
+  }
+
+  private async assertSafeParentDirectories(objectPath: string, create = false): Promise<void> {
+    await this.assertSafeRoot(create);
+    try {
+      await lstat(this.root);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT' && !create) return;
+      throw error;
+    }
+    const parent = dirname(objectPath);
+    const relativeParent = relative(this.root, parent);
+    let current = this.root;
+    if (!relativeParent || relativeParent === '.') return;
+    for (const part of relativeParent.split(sep)) {
+      current = resolve(current, part);
+      try {
+        const info = await lstat(current);
+        if (info.isSymbolicLink() || !info.isDirectory()) {
+          throw new Error('Photo storage parent path must contain only real directories.');
+        }
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+        if (!create) return;
+        try {
+          await mkdir(current, { mode: 0o700 });
+        } catch (mkdirError) {
+          if ((mkdirError as NodeJS.ErrnoException).code !== 'EEXIST') throw mkdirError;
+        }
+        const info = await lstat(current);
+        if (info.isSymbolicLink() || !info.isDirectory()) {
+          throw new Error('Photo storage parent path must contain only real directories.');
+        }
+      }
+    }
   }
 
   private metadataPath(objectPath: string): string {
