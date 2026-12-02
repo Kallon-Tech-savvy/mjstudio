@@ -1,6 +1,7 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
+import type { ReactNode } from "react";
 
-/** Native modal behaviour with an explicit keyboard loop and opener restoration. */
+/** Accessible modal built on Radix Dialog: focus is trapped and restored automatically. */
 export function ModalDialog({
   children,
   className,
@@ -14,53 +15,27 @@ export function ModalDialog({
   closeDisabled?: boolean;
   onRequestClose: () => void;
 }) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    const opener =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    dialog?.showModal();
-    return () => {
-      dialog?.close();
-      if (opener?.isConnected) opener.focus({ preventScroll: true });
-    };
-  }, []);
-
   return (
-    <dialog
-      ref={dialogRef}
-      className={className}
-      aria-label={label}
-      onCancel={(event) => {
-        event.preventDefault();
-        if (!closeDisabled) onRequestClose();
-      }}
-      onKeyDown={(event) => {
-        if (event.key !== "Tab") return;
-        const items = Array.from(
-          event.currentTarget.querySelectorAll<HTMLElement>(
-            'button:not(:disabled):not([tabindex="-1"]), a[href], input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex="0"]',
-          ),
-        ).filter((item) => item.getClientRects().length > 0);
-        const first = items[0];
-        const last = items.at(-1);
-        if (!first || !last) {
-          event.preventDefault();
-          event.currentTarget.focus();
-          return;
-        }
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first.focus();
-        }
+    <Dialog.Root
+      open
+      onOpenChange={(open) => {
+        if (!open && !closeDisabled) onRequestClose();
       }}
     >
-      {children}
-    </dialog>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-[rgb(24_31_26/0.48)] backdrop-blur-[2px]" />
+        <Dialog.Content
+          className={className}
+          aria-label={label}
+          onEscapeKeyDown={(event) => {
+            if (closeDisabled) event.preventDefault();
+          }}
+          onPointerDownOutside={(event) => event.preventDefault()}
+        >
+          <Dialog.Title className="sr-only">{label}</Dialog.Title>
+          {children}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
