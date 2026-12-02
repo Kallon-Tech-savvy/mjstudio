@@ -2311,14 +2311,15 @@ textarea:focus-visible {
 }
 
 /* Native modal semantics keep focus and Escape behaviour within the review. */
-dialog.studio-photo-review-modal {
+.studio-photo-review-modal {
+  inset: 0;
   width: min(1100px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   overflow: auto;
   padding: var(--space-6);
   margin: auto;
 }
-dialog.studio-photo-review-modal::backdrop {
+.studio-photo-review-modal::backdrop {
   background: rgba(0, 0, 0, 0.65);
 }
 button.studio-selection-card {
@@ -2357,7 +2358,8 @@ button.studio-selection-card {
 }
 
 /* Reset native dialog dimensions while retaining the existing full-screen viewer. */
-dialog.viewer-backdrop {
+.viewer-backdrop {
+  inset: 0;
   margin: 0;
   border: 0;
   width: 100vw;
@@ -2366,7 +2368,7 @@ dialog.viewer-backdrop {
   max-height: none;
 }
 
-dialog.viewer-backdrop:not([open]) {
+.viewer-backdrop:not([open]) {
   display: none;
 }
 

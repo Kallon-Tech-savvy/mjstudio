@@ -83,7 +83,9 @@ export function CollectionControls(props: Props) {
     >
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-ma-forest outline-none transition-colors hover:bg-ma-stone/40 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ma-earth [&::-webkit-details-marker]:hidden">
         <span>
-          {gallery ? "Filter and sort galleries" : "Filter and sort photographs"}
+          {gallery
+            ? "Filter and sort galleries"
+            : "Filter and sort photographs"}
         </span>
         {hasActiveFilters ? (
           <span className="shrink-0 rounded-full bg-ma-stone px-2.5 py-1 text-xs font-medium text-ma-forest">

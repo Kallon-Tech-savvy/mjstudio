@@ -115,7 +115,7 @@ function ClientAccessPage() {
 
   return (
     <main className="page-shell auth-shell client-access-shell">
-      <div className="panel auth-panel">
+      <div className="panel auth-panel p-8 sm:p-10">
         <div className="panel-header">
           <p className="eyebrow">Private gallery</p>
           <h1>Your gallery is just a step away.</h1>
