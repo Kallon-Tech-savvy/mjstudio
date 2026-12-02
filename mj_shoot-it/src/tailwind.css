@@ -1,5 +1,7 @@
 /* Tailwind v4 theme bridge: legacy styles are layered below utilities during migration. */
 @import "tailwindcss/theme.css";
+@import "tailwindcss/utilities.css";
+
 @theme inline {
   --color-ma-paper: var(--color-paper);
   --color-ma-stone: var(--color-stone);
@@ -16,4 +18,3 @@
   --radius-ma-xl: var(--radius-xl);
   --spacing: 4px;
 }
-@import "tailwindcss/utilities.css";
