@@ -112,11 +112,7 @@ export default function PhotographerGalleriesPage() {
       <header className="library-heading">
         <div>
           <p className="eyebrow">The studio / Galleries</p>
-          <h1>
-            {showCreator
-              ? "Create a gallery"
-              : "Your galleries"}
-          </h1>
+          <h1>{showCreator ? "Create a gallery" : "Your galleries"}</h1>
           <p className="muted">
             {showCreator
               ? "A name and a client to get started."

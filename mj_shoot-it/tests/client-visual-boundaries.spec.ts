@@ -48,7 +48,11 @@ for (const width of [320, 390, 768, 1440]) {
         if (path.endsWith("/photos"))
           return ok(photos.map((photo) => ({ ...photo, filename })));
         if (path.endsWith("/photos/photo"))
-          return ok({ photoId: "photo", position: 0, preview: image(800, 600) });
+          return ok({
+            photoId: "photo",
+            position: 0,
+            preview: image(800, 600),
+          });
         return ok({ id: "bounds", name, permission: "view_download" });
       });
       const noOverflow = async () =>
@@ -88,12 +92,13 @@ for (const width of [320, 390, 768, 1440]) {
       if (width >= 768) {
         const columns = await photoCards
           .locator(".photo-thumb")
-          .evaluateAll((buttons) =>
-            new Set(
-              buttons.map((button) =>
-                Math.round(button.getBoundingClientRect().left),
-              ),
-            ).size,
+          .evaluateAll(
+            (buttons) =>
+              new Set(
+                buttons.map((button) =>
+                  Math.round(button.getBoundingClientRect().left),
+                ),
+              ).size,
           );
         expect(columns).toBeGreaterThan(1);
       }

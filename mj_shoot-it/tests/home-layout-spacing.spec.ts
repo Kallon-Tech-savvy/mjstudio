@@ -43,7 +43,8 @@ for (const width of [390, 768, 1440]) {
             };
           })
           .filter(
-            (element) => element.left < -1 || element.right > window.innerWidth + 1,
+            (element) =>
+              element.left < -1 || element.right > window.innerWidth + 1,
           ),
       };
     });
