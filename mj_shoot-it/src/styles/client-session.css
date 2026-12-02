@@ -319,3 +319,18 @@
   gap: var(--space-3);
   line-height: 1.6;
 }
+
+/* Access is an auth surface, so it needs its own scoped inset. */
+.client-access-shell .auth-panel {
+  width: min(540px, 100%);
+  padding: calc(clamp(24px, 4vw, 40px) + var(--space-2));
+}
+.client-access-shell .field input {
+  min-width: 0;
+  padding-inline: var(--space-6);
+}
+.client-access-shell .panel-header,
+.client-access-shell .field,
+.client-access-shell .help-details {
+  min-width: 0;
+}
