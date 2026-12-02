@@ -20,7 +20,7 @@ export function ActionButton({
     <button
       type="button"
       {...props}
-      className={`${className} action-button`}
+      className={`action-button relative inline-flex min-h-11 items-center justify-center gap-2 rounded-ma-md px-[18px] py-2 font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ma-earth disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
       disabled={disabled || busy}
       aria-busy={busy || undefined}
       data-feedback={busy ? "pending" : confirmed ? "success" : "idle"}
@@ -30,7 +30,7 @@ export function ActionButton({
           {confirmed && !busy ? "✓" : null}
         </span>
       ) : null}
-      <span className="action-button-label">
+      <span className="action-button-label inline-flex items-center justify-center gap-2">
         {confirmed && !busy && successLabel ? successLabel : children}
       </span>
     </button>

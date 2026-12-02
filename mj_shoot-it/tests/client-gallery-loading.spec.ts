@@ -91,9 +91,7 @@ test("retries an incomplete load and restores the submitted selection", async ({
     page.getByRole("button", { name: "Selected photograph 1", exact: true }),
   ).toBeDisabled();
   await expect(
-    page.getByText(
-      "Your shortlist is with your photographer. You can still browse your photographs and leave a note.",
-    ),
+    page.getByText("Selection sent. Browse the gallery or leave a note."),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Try again", exact: true }),

@@ -1,9 +1,9 @@
 # MA — MJ Studio Design System
 
-**Status:** Active design direction  
-**Version:** 1.1  
-**Product:** MJ Studio  
-**Design language:** Editorial photography, purposeful minimalism, warm materiality  
+**Status:** Active design direction
+**Version:** 1.1
+**Product:** MJ Studio
+**Design language:** Editorial photography, purposeful minimalism, warm materiality
 **Guiding idea:** Ma (間) — meaningful space
 
 This document is the implementation reference for the MJ Studio interface. Runtime tokens live in mj_shoot-it/src/styles/tokens.css. The root tokens.json mirrors the same system for design tooling. Keep both aligned when tokens change.
