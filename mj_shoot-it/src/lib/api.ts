@@ -48,7 +48,7 @@ export type ClientRecord = {
   clientId: string;
   name: string;
   email?: string | null;
-  phone?: string | null;
+  phone?: string | null;\n  preferredContactChannel?: "none" | "whatsapp" | "email";\n  contactConsentStatus?: "unknown" | "opted_in" | "opted_out";\n  contactConsentRecordedAt?: string | null;\n  contactConsentSource?: string | null;
   studioId?: string;
   [key: string]: unknown;
 };
