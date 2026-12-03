@@ -64,8 +64,7 @@ export function NewGalleryForm({ clients, onCreated }: Props) {
                 ...(choice.preferredContactChannel &&
                 choice.preferredContactChannel !== "none"
                   ? {
-                      preferredContactChannel:
-                        choice.preferredContactChannel,
+                      preferredContactChannel: choice.preferredContactChannel,
                     }
                   : {}),
                 ...(choice.contactConsentStatus &&
