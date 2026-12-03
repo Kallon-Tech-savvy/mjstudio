@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 const client = {
   clientId: "client-aminata",
@@ -30,10 +30,7 @@ async function openDirectory(page: Page, role = "owner") {
         },
       });
     }
-    if (
-      url.pathname === "/api/clients" &&
-      route.request().method() === "GET"
-    ) {
+    if (url.pathname === "/api/clients" && route.request().method() === "GET") {
       return route.fulfill({
         json: { data: [client], meta: { total: 1 } },
       });
@@ -72,9 +69,7 @@ test("owner can find a client and update contact preference and consent", async 
     .getByLabel("Consent source or note (optional)")
     .fill("Client requested no messages");
   await page.getByRole("button", { name: "Save client" }).click();
-  await expect(page.getByRole("status")).toContainText(
-    "Client details saved.",
-  );
+  await expect(page.getByRole("status")).toContainText("Client details saved.");
   expect(updates).toEqual([
     {
       name: "Aminata Koroma",
@@ -97,9 +92,9 @@ test("photographer role can view client details but cannot edit them", async ({
       "You can view client records. Only studio owners and admins can edit them.",
     ),
   ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Save client" }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Save client" })).toHaveCount(
+    0,
+  );
   await expect(page.getByLabel("Client name")).toBeDisabled();
 });
 
