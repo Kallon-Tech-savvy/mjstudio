@@ -1,5 +1,5 @@
 import { type KeyboardEvent, type Ref, useState } from "react";
-import "./PasswordField.css";
+import "../styles/PasswordField.css";
 
 type Props = {
   id: string;
