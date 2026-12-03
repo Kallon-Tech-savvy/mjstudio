@@ -83,8 +83,9 @@ export default function ReviewModePage() {
         <p className="eyebrow">Product walkthrough · Review mode</p>
         <h1>See what works today. Know what comes next.</h1>
         <p className="review-lead">
-          A concise guide to MJ Studio’s current gallery workflow, access boundaries
-          and planned studio operations. This page uses no client records or private photographs.
+          A concise guide to MJ Studio’s current gallery workflow, access
+          boundaries and planned studio operations. This page uses no client
+          records or private photographs.
         </p>
         <div className="review-hero-actions">
           <Link to="/client/access" className="primary-button">
@@ -129,9 +130,10 @@ export default function ReviewModePage() {
           ))}
         </div>
         <p className="review-boundary-note">
-          Client gallery links are separate from studio sign-in routes. A gallery’s
-          access rules apply to that gallery; they do not change studio-wide defaults.
-          Server-side authorization remains the authority for protected actions.
+          Client gallery links are separate from studio sign-in routes. A
+          gallery’s access rules apply to that gallery; they do not change
+          studio-wide defaults. Server-side authorization remains the authority
+          for protected actions.
         </p>
       </section>
 
