@@ -4070,3 +4070,32 @@ button:enabled:active {
 }
 
 }
+
+/* Stakeholder Review Mode */
+.review-page{width:min(1120px,calc(100% - 40px));margin:0 auto;padding:24px 0 64px}
+.review-header,.review-header nav,.review-hero-actions{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.review-header nav{justify-content:flex-end;flex-wrap:wrap}
+.review-hero{padding:clamp(56px,9vw,112px) 0 64px;border-bottom:1px solid var(--line)}
+.review-hero h1{max-width:850px;font-size:clamp(2.7rem,7vw,5.8rem)}
+.review-lead{max-width:680px;margin:24px 0;color:var(--muted);font-size:1.08rem;line-height:1.75}
+.review-hero-actions{justify-content:flex-start;flex-wrap:wrap}
+.review-section{padding:48px 0;border-bottom:1px solid var(--line)}
+.review-section-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:24px}
+.review-status{display:inline-flex;align-items:center;gap:7px;color:#23664c;font-size:.82rem;font-weight:650;white-space:nowrap}
+.review-status-planned{color:var(--muted)}
+.review-capability-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.review-capability{padding:22px 0;border-top:2px solid var(--accent)}
+.review-capability h3,.review-role h3,.review-roadmap-item h3{margin:12px 0 8px;font-size:1.05rem}
+.review-capability p,.review-role p,.review-roadmap-item p{margin:0;color:var(--muted);line-height:1.7}
+.review-role-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;margin-top:24px}
+.review-role{padding:18px 0;border-top:1px solid var(--line)}
+.review-role h3{margin-top:0}
+.review-boundary-note{margin:24px 0 0;padding:16px 18px;border-left:3px solid var(--accent);background:var(--panel-bg);color:var(--muted);line-height:1.7}
+.review-roadmap{display:grid;gap:0}
+.review-roadmap-item{display:grid;grid-template-columns:100px 1fr;gap:20px;padding:20px 0;border-top:1px solid var(--line)}
+.review-roadmap-item>span{color:var(--brand-dark);font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.review-roadmap-item h3{margin-top:0}
+.review-footer{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;padding-top:28px}
+.review-footer p{max-width:720px;color:var(--muted);font-size:.9rem;line-height:1.7}
+@media(max-width:720px){.review-page{width:min(100% - 32px,1120px)}.review-header{align-items:flex-start}.review-header nav{gap:10px}.review-hero{padding:64px 0 44px}.review-capability-grid,.review-role-list{grid-template-columns:1fr}.review-section-heading,.review-footer{align-items:flex-start;flex-direction:column}.review-roadmap-item{grid-template-columns:1fr;gap:8px}}
+@media(prefers-reduced-motion:reduce){.review-page *,.review-page *:before,.review-page *:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
