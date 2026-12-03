@@ -11,7 +11,7 @@ import type { ClientRecord } from "@/lib/api";
 /** What the photographer chose: an existing client, or a new one to be created with the gallery. */
 export type ClientChoice =
   | { kind: "existing"; client: ClientRecord }
-  | { kind: "new"; name: string; email?: string; phone?: string };
+  | { kind: "new"; name: string; email?: string; phone?: string; preferredContactChannel?: "none" | "whatsapp" | "email"; contactConsentStatus?: "unknown" | "opted_in" | "opted_out" };
 
 const EMAIL = /^\S+@\S+\.\S+$/;
 const field =
@@ -37,7 +37,7 @@ export function ClientPicker({ clients, value, onChange }: Props) {
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState("");
   const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState("");\n  const [preferredContactChannel, setPreferredContactChannel] = useState<"none" | "whatsapp" | "email">("none");\n  const [contactConsentStatus, setContactConsentStatus] = useState<"unknown" | "opted_in" | "opted_out">("unknown");
 
   useEffect(() => {
     if (creating) newNameRef.current?.focus();
@@ -131,7 +131,7 @@ export function ClientPicker({ clients, value, onChange }: Props) {
 
   if (creating) {
     const emailBad = email.trim() !== "" && !EMAIL.test(email.trim());
-    const ready = newName.trim().length > 0 && !emailBad;
+    const ready = newName.trim().length > 0 && !emailBad && (contactConsentStatus !== "opted_in" || (preferredContactChannel === "email" ? Boolean(email.trim()) : preferredContactChannel === "whatsapp" ? Boolean(phone.trim()) : false));
     return (
       <div className="rounded-xl border border-white/15 bg-white/5 p-4">
         <p className="mb-3 text-sm opacity-70">
@@ -165,10 +165,10 @@ export function ClientPicker({ clients, value, onChange }: Props) {
             <input
               className={field}
               type="tel"
-              aria-label="WhatsApp or phone (optional)"
+              aria-label="Phone number (optional)"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="WhatsApp / phone (optional)"
+              placeholder="Phone number (optional)"
             />
           </div>
         </div>
@@ -182,7 +182,7 @@ export function ClientPicker({ clients, value, onChange }: Props) {
                 kind: "new",
                 name: newName.trim(),
                 email: email.trim() || undefined,
-                phone: phone.trim() || undefined,
+                phone: phone.trim() || undefined,\n                preferredContactChannel,\n                contactConsentStatus,
               });
               setCreating(false);
             }}
