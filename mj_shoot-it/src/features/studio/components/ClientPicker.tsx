@@ -11,7 +11,14 @@ import type { ClientRecord } from "@/lib/api";
 /** What the photographer chose: an existing client, or a new one to be created with the gallery. */
 export type ClientChoice =
   | { kind: "existing"; client: ClientRecord }
-  | { kind: "new"; name: string; email?: string; phone?: string; preferredContactChannel?: "none" | "whatsapp" | "email"; contactConsentStatus?: "unknown" | "opted_in" | "opted_out" };
+  | {
+      kind: "new";
+      name: string;
+      email?: string;
+      phone?: string;
+      preferredContactChannel?: "none" | "whatsapp" | "email";
+      contactConsentStatus?: "unknown" | "opted_in" | "opted_out";
+    };
 
 const EMAIL = /^\S+@\S+\.\S+$/;
 const field =
@@ -38,8 +45,12 @@ export function ClientPicker({ clients, value, onChange }: Props) {
   const [newName, setNewName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [preferredContactChannel, setPreferredContactChannel] = useState<"none" | "whatsapp" | "email">("none");
-  const [contactConsentStatus, setContactConsentStatus] = useState<"unknown" | "opted_in" | "opted_out">("unknown");
+  const [preferredContactChannel, setPreferredContactChannel] = useState<
+    "none" | "whatsapp" | "email"
+  >("none");
+  const [contactConsentStatus, setContactConsentStatus] = useState<
+    "unknown" | "opted_in" | "opted_out"
+  >("unknown");
 
   useEffect(() => {
     if (creating) newNameRef.current?.focus();
@@ -135,7 +146,15 @@ export function ClientPicker({ clients, value, onChange }: Props) {
 
   if (creating) {
     const emailBad = email.trim() !== "" && !EMAIL.test(email.trim());
-    const ready = newName.trim().length > 0 && !emailBad && (contactConsentStatus !== "opted_in" || (preferredContactChannel === "email" ? Boolean(email.trim()) : preferredContactChannel === "whatsapp" ? Boolean(phone.trim()) : false));
+    const ready =
+      newName.trim().length > 0 &&
+      !emailBad &&
+      (contactConsentStatus !== "opted_in" ||
+        (preferredContactChannel === "email"
+          ? Boolean(email.trim())
+          : preferredContactChannel === "whatsapp"
+            ? Boolean(phone.trim())
+            : false));
     return (
       <div className="rounded-xl border border-white/15 bg-white/5 p-4">
         <p className="mb-3 text-sm opacity-70">
@@ -177,8 +196,18 @@ export function ClientPicker({ clients, value, onChange }: Props) {
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-sm">
-              <span className="mb-1 block opacity-70">Preferred contact channel</span>
-              <select className={field} value={preferredContactChannel} onChange={(e) => setPreferredContactChannel(e.target.value as typeof preferredContactChannel)}>
+              <span className="mb-1 block opacity-70">
+                Preferred contact channel
+              </span>
+              <select
+                className={field}
+                value={preferredContactChannel}
+                onChange={(e) =>
+                  setPreferredContactChannel(
+                    e.target.value as typeof preferredContactChannel,
+                  )
+                }
+              >
                 <option value="none">Not set</option>
                 <option value="whatsapp">WhatsApp</option>
                 <option value="email">Email</option>
@@ -186,15 +215,31 @@ export function ClientPicker({ clients, value, onChange }: Props) {
             </label>
             <label className="block text-sm">
               <span className="mb-1 block opacity-70">Contact consent</span>
-              <select className={field} value={contactConsentStatus} onChange={(e) => setContactConsentStatus(e.target.value as typeof contactConsentStatus)}>
+              <select
+                className={field}
+                value={contactConsentStatus}
+                onChange={(e) =>
+                  setContactConsentStatus(
+                    e.target.value as typeof contactConsentStatus,
+                  )
+                }
+              >
                 <option value="unknown">Not recorded</option>
                 <option value="opted_in">Opted in</option>
                 <option value="opted_out">Opted out</option>
               </select>
             </label>
           </div>
-          <p className="text-xs leading-relaxed opacity-60">Record the client’s stated preference only. This does not send WhatsApp or email messages.</p>
-          {contactConsentStatus === "opted_in" && preferredContactChannel === "none" ? <p className="text-xs text-red-300">Choose a contact channel before recording opt-in.</p> : null}
+          <p className="text-xs leading-relaxed opacity-60">
+            Record the client’s stated preference only. This does not send
+            WhatsApp or email messages.
+          </p>
+          {contactConsentStatus === "opted_in" &&
+          preferredContactChannel === "none" ? (
+            <p className="text-xs text-red-300">
+              Choose a contact channel before recording opt-in.
+            </p>
+          ) : null}
         </div>
         <div className="mt-4 flex gap-2">
           <button
