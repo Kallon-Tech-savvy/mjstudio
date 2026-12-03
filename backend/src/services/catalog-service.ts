@@ -23,7 +23,7 @@ export class CatalogService {
     const offset = (page - 1) * limit;
     const [items, count] = await Promise.all([
       this.database.query(
-        `SELECT id, name, email, phone, created_at AS "createdAt" FROM clients
+        `SELECT id, name, email, phone, preferred_contact_channel AS "preferredContactChannel", contact_consent_status AS "contactConsentStatus", contact_consent_recorded_at AS "contactConsentRecordedAt", contact_consent_source AS "contactConsentSource", created_at AS "createdAt"
           WHERE studio_id = $1 ORDER BY created_at DESC, id LIMIT $2 OFFSET $3`, [actor.studioId, limit, offset]),
       this.database.query<{ count: string }>('SELECT COUNT(*)::text AS count FROM clients WHERE studio_id = $1', [actor.studioId]),
     ]);
@@ -32,26 +32,30 @@ export class CatalogService {
 
   async getClient(actor: PhotographerContext, clientId: string) {
     const result = await this.database.query(
-      `SELECT id, name, email, phone, created_at AS "createdAt", updated_at AS "updatedAt"
+      `SELECT id, name, email, phone, preferred_contact_channel AS "preferredContactChannel", contact_consent_status AS "contactConsentStatus", contact_consent_recorded_at AS "contactConsentRecordedAt", contact_consent_source AS "contactConsentSource", created_at AS "createdAt", updated_at AS "updatedAt"
          FROM clients WHERE id = $1 AND studio_id = $2`, [clientId, actor.studioId]);
     if (!result.rows[0]) throw new NotFoundError('CLIENT_NOT_FOUND', 'Client not found.');
     return result.rows[0];
   }
 
-  async createClient(actor: PhotographerContext, input: { name: string; email?: string; phone?: string }) {
+  async createClient(actor: PhotographerContext, input: { name: string; email?: string; phone?: string; preferredContactChannel?: 'none' | 'whatsapp' | 'email'; contactConsentStatus?: 'unknown' | 'opted_in' | 'opted_out'; contactConsentSource?: string }) {
     if (!['owner', 'admin'].includes(actor.role)) throw new ForbiddenError('Client creation is not permitted for this studio role.');
     const name = input.name.trim();
     if (!name || name.length > 200) throw new ValidationError('INVALID_CLIENT_DATA', 'Client name must be between 1 and 200 characters.');
+    const channel = input.preferredContactChannel ?? 'none';
+    const consent = input.contactConsentStatus ?? 'unknown';
+    if (consent === 'opted_in' && (channel === 'none' || (channel === 'email' && !input.email) || (channel === 'whatsapp' && !input.phone))) throw new ValidationError('INVALID_CONTACT_CONSENT', 'An opted-in contact needs a preferred channel and matching contact detail.');
     const result = await this.database.query(
-      `INSERT INTO clients (id, studio_id, name, email, phone) VALUES (gen_random_uuid(), $1, $2, $3, $4)
-       RETURNING id, name, email, phone, created_at AS "createdAt"`,
-      [actor.studioId, name, input.email?.trim() || null, input.phone?.trim() || null]);
+      `INSERT INTO clients (id, studio_id, name, email, phone, preferred_contact_channel, contact_consent_status, contact_consent_recorded_at, contact_consent_source)
+       VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, CASE WHEN $6 = 'unknown' THEN NULL ELSE NOW() END, $7)
+       RETURNING id, name, email, phone, preferred_contact_channel AS "preferredContactChannel", contact_consent_status AS "contactConsentStatus", contact_consent_recorded_at AS "contactConsentRecordedAt", contact_consent_source AS "contactConsentSource", created_at AS "createdAt"`,
+      [actor.studioId, name, input.email?.trim() || null, input.phone?.trim() || null, channel, consent, input.contactConsentSource?.trim() || null]);
     return result.rows[0];
   }
 
-  async updateClient(actor: PhotographerContext, clientId: string, input: { name?: string; email?: string | null; phone?: string | null }) {
+  async updateClient(actor: PhotographerContext, clientId: string, input: { name?: string; email?: string | null; phone?: string | null; preferredContactChannel?: 'none' | 'whatsapp' | 'email'; contactConsentStatus?: 'unknown' | 'opted_in' | 'opted_out'; contactConsentSource?: string | null }) {
     if (!['owner', 'admin'].includes(actor.role)) throw new ForbiddenError('Client updates are not permitted for this studio role.');
-    if (input.name === undefined && input.email === undefined && input.phone === undefined) throw new ValidationError('INVALID_CLIENT_DATA', 'At least one editable field is required.');
+    if (Object.values(input).every((value) => value === undefined)) throw new ValidationError('INVALID_CLIENT_DATA', 'At least one editable field is required.');
     if (input.name !== undefined && (!input.name.trim() || input.name.trim().length > 200)) throw new ValidationError('INVALID_CLIENT_DATA', 'Client name must be between 1 and 200 characters.');
     const result = await this.database.query(
       `UPDATE clients SET name = COALESCE($3, name), email = CASE WHEN $4 THEN $5 ELSE email END,
