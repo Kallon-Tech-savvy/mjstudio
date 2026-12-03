@@ -1,4 +1,4 @@
-import { Download, Heart, Images } from "lucide-react";
+import { ArrowRight, Download, Heart, Images } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ActionButton } from "@/components/ActionButton";
@@ -394,15 +394,18 @@ function PhotographerDashboardPage() {
                     <div>
                       <strong>{gallery.clientName ?? gallery.name}</strong>
                       <small>
-                        {gallery.selectedCount ?? 0} photographs selected ·{" "}
-                        {gallery.name}
+                        {gallery.selectedCount ?? 0}{" "}
+                        {gallery.selectedCount === 1
+                          ? "photograph"
+                          : "photographs"}{" "}
+                        selected · {gallery.name}
                       </small>
                     </div>
                     <Link
                       to={`/photographer/galleries/${gallery.galleryId}`}
                       className="tiny-link"
                     >
-                      Review →
+                      Review <Icon icon={ArrowRight} size="sm" />
                     </Link>
                   </li>
                 ))
