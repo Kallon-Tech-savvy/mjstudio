@@ -8,11 +8,18 @@ for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       const name = `A day to remember · ${"UnbrokenGalleryName".repeat(8)}`;
       const filename = `${"unbroken-photo-filename".repeat(12)}.jpg`;
-      const image = {
-        url: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='600'%3E%3Crect width='800' height='600' fill='%23e9e3d6'/%3E%3Ccircle cx='600' cy='160' r='60' fill='%23cc9b6c'/%3E%3Cpath d='M0 600L300 180L650 600' fill='%237b8a70'/%3E%3Cpath d='M300 600L650 260L800 600' fill='%234b6454'/%3E%3C/svg%3E",
-        width: 800,
-        height: 600,
-      };
+      const image = (width: number, height: number) => ({
+        url: `data:image/svg+xml,${encodeURIComponent(
+          `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#e9e3d6"/></svg>`,
+        )}`,
+        width,
+        height,
+      });
+      const photos = [
+        { photoId: "photo", position: 0, thumbnail: image(800, 600) },
+        { photoId: "portrait", position: 1, thumbnail: image(600, 800) },
+        { photoId: "square", position: 2, thumbnail: image(800, 800) },
+      ];
       let released = false;
       await page.route("**/api/**", (route) => {
         const path = new URL(route.request().url()).pathname;
@@ -39,11 +46,13 @@ for (const width of [320, 390, 768, 1440]) {
               : [],
           });
         if (path.endsWith("/photos"))
-          return ok([
-            { photoId: "photo", position: 0, filename, thumbnail: image },
-          ]);
+          return ok(photos.map((photo) => ({ ...photo, filename })));
         if (path.endsWith("/photos/photo"))
-          return ok({ photoId: "photo", position: 0, preview: image });
+          return ok({
+            photoId: "photo",
+            position: 0,
+            preview: image(800, 600),
+          });
         return ok({ id: "bounds", name, permission: "view_download" });
       });
       const noOverflow = async () =>
@@ -57,6 +66,42 @@ for (const width of [320, 390, 768, 1440]) {
       await expect(
         page.getByRole("heading", { name, exact: true }),
       ).toBeVisible();
+      const photoCards = page.locator(".client-photo-grid > .photo-card");
+      await expect(photoCards).toHaveCount(3);
+      const imageRatios = await photoCards
+        .locator(".photo-thumb")
+        .evaluateAll((buttons) =>
+          buttons.map((button) => {
+            const rect = button.getBoundingClientRect();
+            return rect.width / rect.height;
+          }),
+        );
+      expect(imageRatios[0]).toBeCloseTo(800 / 600, 1);
+      expect(imageRatios[1]).toBeCloseTo(600 / 800, 1);
+      expect(imageRatios[2]).toBeCloseTo(1, 1);
+      const cardSpacing = await photoCards.first().evaluate((card) => {
+        const grid = card.parentElement;
+        if (!grid) throw new Error("Photo card is missing its gallery grid.");
+        return {
+          bottom: Number.parseFloat(getComputedStyle(card).marginBottom),
+          columns: Number.parseFloat(getComputedStyle(grid).columnGap),
+        };
+      });
+      expect(cardSpacing.bottom).toBeGreaterThanOrEqual(24);
+      expect(cardSpacing.columns).toBeGreaterThanOrEqual(24);
+      if (width >= 768) {
+        const columns = await photoCards
+          .locator(".photo-thumb")
+          .evaluateAll(
+            (buttons) =>
+              new Set(
+                buttons.map((button) =>
+                  Math.round(button.getBoundingClientRect().left),
+                ),
+              ).size,
+          );
+        expect(columns).toBeGreaterThan(1);
+      }
       await expect(
         page.getByRole("button", {
           name: "Refresh delivery status",

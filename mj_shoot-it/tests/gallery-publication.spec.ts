@@ -4,6 +4,7 @@ async function publicationWorkspace(
   page: Page,
   options: {
     broken?: () => boolean;
+    clientContact?: { email?: string; phone?: string } | null;
     onGalleryPatch?: (body: unknown) => void;
     published?: boolean;
   } = {},
@@ -16,6 +17,17 @@ async function publicationWorkspace(
     const ok = (data: unknown) => route.fulfill({ json: { data } });
     if (path === "/api/auth/me")
       return ok({ user: { userId: "owner", studioId: "studio" } });
+    if (path === "/api/clients/fixture-client")
+      return ok({
+        clientId: "fixture-client",
+        name: "Augusta",
+        ...(options.clientContact === undefined
+          ? {
+              email: "augusta@example.test",
+              phone: "+1 (555) 010-0199",
+            }
+          : (options.clientContact ?? {})),
+      });
     if (path === "/api/galleries/publication-gallery" && method === "PATCH") {
       const body = route.request().postDataJSON();
       options.onGalleryPatch?.(body);
@@ -78,6 +90,7 @@ async function publicationWorkspace(
         });
       return ok({
         id: "publication-gallery",
+        clientId: "fixture-client",
         name: "Augusta · Portraits",
         publicationStatus: options.published ? "published" : "unpublished",
         workflowStatus: options.published ? "reviewing" : "draft",
@@ -115,6 +128,7 @@ test("prepare access, recover from publication failure, then open for client rev
   await expect(
     page.getByLabel("Client access link", { exact: true }),
   ).toBeVisible();
+  await expect(page.getByRole("link", { name: "WhatsApp" })).toHaveCount(0);
   await expect(
     workflow.getByRole("link", { name: /Next: Publish/ }),
   ).toHaveAttribute("href", "#gallery-publication");
@@ -140,6 +154,26 @@ test("prepare access, recover from publication failure, then open for client rev
   await expect(
     workflow.getByRole("link", { name: "Next: Share invitation", exact: true }),
   ).toHaveAttribute("href", "#client-access");
+  const whatsapp = page.getByRole("link", { name: "WhatsApp" });
+  const textMessage = page.getByRole("link", { name: "Text message" });
+  const email = page.getByRole("link", { name: "Email" });
+  await expect(whatsapp).toHaveAttribute(
+    "href",
+    /^https:\/\/wa\.me\/15550100199\?text=/,
+  );
+  await expect(textMessage).toHaveAttribute("href", /^sms:15550100199\?body=/);
+  await expect(email).toHaveAttribute(
+    "href",
+    /^mailto:augusta%40example\.test\?/,
+  );
+  const whatsAppMessage = new URL(
+    (await whatsapp.getAttribute("href")) ?? "",
+  ).searchParams.get("text");
+  expect(whatsAppMessage).toContain("fixture-not-a-real-credential");
+  expect(whatsAppMessage).not.toContain("fixture-pin");
+  expect(whatsAppMessage).toContain("PIN separately");
+  await expect(textMessage).not.toHaveAttribute("href", /fixture-pin/);
+  await expect(email).not.toHaveAttribute("href", /fixture-pin/);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -148,6 +182,22 @@ test("prepare access, recover from publication failure, then open for client rev
   await page
     .locator(".gallery-publication-panel")
     .screenshot({ path: "test-results/publication-mobile.png" });
+});
+
+test("manual sharing remains available when the client has no saved contacts", async ({
+  page,
+}) => {
+  await publicationWorkspace(page, { published: true, clientContact: null });
+  await page.getByLabel("What the client can do").selectOption("view");
+  await page.getByRole("button", { name: "Issue access link" }).click();
+  await expect(
+    page.getByText(/Add this client’s WhatsApp\/phone or email/),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "WhatsApp" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Text message" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Email" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Copy link" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy PIN" })).toBeVisible();
 });
 
 test("gallery settings save through the metadata update endpoint", async ({

@@ -111,7 +111,7 @@ function HomePage() {
         </Link>
         <PublicInformationLinks />
       </footer>
-    </main>
+    </div>
   );
 }
 
@@ -181,7 +181,7 @@ function PhotographerLoginPage() {
             autoComplete="username"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            placeholder="photographer@studio.com"
+            placeholder="you@studio.com"
             required
           />
         </label>

@@ -72,7 +72,7 @@ test("photo review supports keyboard opening, focus containment, Escape and retu
     await page.keyboard.press("Tab");
     expect(
       await page.evaluate(
-        () => document.activeElement?.closest("dialog") !== null,
+        () => document.activeElement?.closest('[role="dialog"]') !== null,
       ),
     ).toBe(true);
   }

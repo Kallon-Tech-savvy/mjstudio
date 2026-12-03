@@ -4,8 +4,6 @@ import App from "./App";
 import "@fontsource-variable/inter/wght.css";
 import "./styles.css";
 import "./tailwind.css";
-import "./styles/client-session.css";
-import "./styles/home.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("The application root is missing.");

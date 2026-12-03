@@ -4,6 +4,9 @@
   --session-section-gap: clamp(var(--space-5), 3vw, var(--space-10));
   --session-panel-space: clamp(var(--space-5), 2vw, var(--space-8));
 }
+.client-gallery-shell {
+  --session-section-gap: clamp(var(--space-6), 3.5vw, var(--space-12));
+}
 .session-status-group {
   display: flex;
   flex-wrap: wrap;
@@ -186,8 +189,8 @@
   cursor: pointer;
 }
 .client-gallery-shell .journey-guidance {
-  padding: var(--space-2) var(--space-4);
-  margin-bottom: var(--session-section-gap);
+  padding: var(--space-4) var(--space-5);
+  margin-block: var(--space-5) var(--session-section-gap);
 }
 /* Wrapping solves content pressure; do not hide overflow to conceal broken UI. */
 .client-gallery-shell,
@@ -286,8 +289,8 @@
 
 /* Keep related controls close, and give separate tasks a clear pause. */
 .client-gallery-shell .gallery-summary {
-  gap: var(--space-4);
-  margin-bottom: var(--space-6);
+  gap: var(--space-5);
+  margin: var(--space-8) 0 var(--space-6);
   flex-wrap: wrap;
 }
 .client-gallery-shell .photo-meta {
@@ -318,4 +321,202 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   line-height: 1.6;
+}
+
+/* Access is an auth surface, so it needs its own scoped inset. */
+.client-access-shell .auth-panel {
+  width: min(540px, 100%);
+  padding: clamp(32px, 4vw, 40px);
+}
+.client-access-shell .field input {
+  min-width: 0;
+  padding-inline: var(--space-6);
+}
+.client-access-shell .panel-header,
+.client-access-shell .field,
+.client-access-shell .help-details {
+  min-width: 0;
+}
+
+/* Preserve each photograph's composition while keeping a readable column width. */
+.client-gallery-shell .client-gallery .client-photo-grid {
+  display: block;
+  columns: 260px 3;
+  column-gap: clamp(var(--space-6), 3vw, 48px);
+  margin-top: clamp(var(--space-6), 3vw, var(--space-10));
+}
+.client-gallery-shell .client-gallery .client-photo-grid > .photo-card {
+  display: inline-block;
+  width: 100%;
+  margin: 0 0 clamp(var(--space-6), 2.5vw, var(--space-8));
+  padding: 0;
+  overflow: hidden;
+  break-inside: avoid;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel-bg);
+  box-shadow: 0 2px 8px rgba(36, 60, 50, 0.06);
+  vertical-align: top;
+}
+.client-gallery-shell .client-gallery .client-photo-grid > .empty-state {
+  display: block;
+  column-span: all;
+  margin: 0;
+}
+.client-gallery-shell .client-gallery .client-photo-grid .photo-thumb {
+  height: auto;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 0;
+  background: var(--panel-alt);
+}
+.client-gallery-shell .client-gallery .client-photo-grid .photo-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.client-gallery-shell .client-gallery .client-photo-grid .photo-meta {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+}
+.client-gallery-shell .client-gallery .client-photo-grid .photo-action-row {
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+.client-gallery-shell .client-gallery .client-photo-grid .photo-action-row > * {
+  min-width: 0;
+}
+.client-gallery-shell .gallery-header {
+  padding-block: var(--space-3) var(--space-5);
+}
+.client-gallery-shell .gallery-header h1 {
+  font-size: clamp(30px, 3.5vw, 48px);
+}
+.client-gallery-shell .gallery-intro {
+  max-width: 48ch;
+  margin-top: var(--space-2);
+  line-height: 1.5;
+}
+
+.studio-library .library-heading {
+  align-items: flex-end;
+  gap: clamp(var(--space-4), 3vw, var(--space-8));
+  padding: clamp(48px, 5vw, 68px) 0 clamp(32px, 3vw, 40px);
+}
+.studio-library .library-heading h1 {
+  font-size: clamp(34px, 5vw, 56px);
+  letter-spacing: -0.035em;
+  line-height: 1.04;
+  text-wrap: balance;
+}
+.studio-library .library-heading .muted {
+  margin-top: var(--space-2);
+}
+.studio-library .gallery-card-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  align-items: stretch;
+  gap: clamp(var(--space-6), 2.5vw, var(--space-8));
+  margin-top: var(--space-6);
+}
+.studio-library .gallery-card-grid > li {
+  min-width: 0;
+}
+.studio-library .gallery-library-card {
+  display: grid;
+  min-height: 240px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr auto;
+  gap: var(--space-4);
+  padding: clamp(var(--space-5), 2.4vw, 30px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel-bg);
+  box-shadow: 0 2px 8px rgba(36, 60, 50, 0.06);
+  text-decoration: none;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    translate 160ms ease;
+}
+.studio-library .gallery-library-card::after {
+  content: none;
+}
+.studio-library .gallery-library-card:hover,
+.studio-library .gallery-library-card:focus-visible {
+  border-color: var(--brand);
+  box-shadow: var(--shadow);
+}
+.studio-library .gallery-card-top {
+  grid-row: 1;
+}
+.studio-library .gallery-library-card h3 {
+  grid-row: 2;
+  margin: 0;
+  font-size: clamp(19px, 1.8vw, 23px);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.studio-library .gallery-library-card p {
+  grid-row: 3;
+  margin: 0;
+  color: var(--muted);
+}
+.studio-library .gallery-card-bottom {
+  grid-row: 4;
+  min-height: 44px;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+.studio-library .gallery-library-card:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+@media (max-width: 640px) {
+  .studio-library .library-heading {
+    align-items: flex-start;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio-library .gallery-library-card {
+    transition: none;
+  }
+  .studio-library .gallery-library-card:hover {
+    translate: none;
+  }
+}
+
+.client-gallery-shell .client-gallery {
+  padding-block: clamp(var(--space-8), 4vw, var(--space-12))
+    clamp(80px, 10vw, 128px);
+}
+.client-gallery-shell .client-gallery .gallery-header {
+  padding-block: var(--space-4) var(--space-6);
+  margin-bottom: var(--session-section-gap);
+}
+.client-gallery-shell .client-gallery .gallery-intro {
+  margin-top: var(--space-3);
+}
+.client-access-shell .auth-panel .panel-header {
+  gap: var(--space-5);
+  margin-bottom: var(--space-6);
+}
+.client-access-shell .auth-panel .stack {
+  gap: var(--space-5);
+  margin-top: var(--space-6);
+}
+@media (max-width: 640px) {
+  .client-gallery-shell .client-gallery {
+    padding-top: var(--space-6);
+  }
+  .client-gallery-shell .client-gallery .client-photo-grid {
+    margin-top: var(--space-6);
+  }
 }

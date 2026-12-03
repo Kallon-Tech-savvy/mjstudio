@@ -112,15 +112,11 @@ export default function PhotographerGalleriesPage() {
       <header className="library-heading">
         <div>
           <p className="eyebrow">The studio / Galleries</p>
-          <h1>
-            {showCreator
-              ? "Make space for the story."
-              : "Your work. Their memories."}
-          </h1>
+          <h1>{showCreator ? "Create a gallery" : "Your galleries"}</h1>
           <p className="muted">
             {showCreator
-              ? "A few details, then you’re ready to add photographs."
-              : "Prepare a gallery, gather their favourites, deliver something personal."}
+              ? "A name and a client to get started."
+              : "Create, review, deliver."}
           </p>
         </div>
         {!loading && !error && !showCreator ? (
@@ -205,10 +201,9 @@ export default function PhotographerGalleriesPage() {
               <div className="library-empty">
                 <span aria-hidden="true">01 /</span>
                 <div>
-                  <h3>Your first story starts above.</h3>
+                  <h3>No galleries yet.</h3>
                   <p className="muted">
-                    Create a private gallery, add your photographs, then prepare
-                    client access.
+                    Create a gallery to start with a client.
                   </p>
                 </div>
               </div>

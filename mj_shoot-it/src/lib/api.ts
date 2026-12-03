@@ -288,6 +288,14 @@ export async function listClients(
   );
 }
 
+export async function getClient(clientId: string): Promise<ClientRecord> {
+  return normalizeClient(
+    await apiRequest<Record<string, unknown>>(
+      `/clients/${encodeURIComponent(clientId)}`,
+    ),
+  );
+}
+
 export async function listGalleries(
   page = 1,
   limit = 20,

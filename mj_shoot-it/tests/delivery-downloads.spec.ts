@@ -131,9 +131,7 @@ test("paces 64 files below the download limit and requires an explicit restart",
   page,
 }) => {
   test.setTimeout(60_000);
-  const time = new Date();
-  await page.clock.install({ time });
-  await page.clock.pauseAt(time);
+  await page.clock.pauseAt(new Date(Date.now() + 60_000));
   const { requests, requestTimes } = await deliveryFixture(page, 64);
   await page.getByRole("button", { name: "Download all", exact: true }).click();
   await page.clock.runFor(1);

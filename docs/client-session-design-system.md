@@ -106,3 +106,13 @@ actions remain together with 12px internal spacing; note forms and viewer
 fields have 16px gaps. Spacing uses existing tokens and stays smaller on phones
 to keep the main action and photographs within easy reach. This is a client-only
 visual refinement; it adds no interaction, policy, request or dependency.
+
+## Client access inset correction
+
+`/client/access` uses the authentication shell, not the gallery shell. It now
+has a dedicated `client-access-shell` scope: card padding increases by 8px to
+32–48px, and input horizontal padding increases from 14px to 24px. The card
+retains its 540px maximum width and fits its available parent width on phones.
+Heading/card geometry, field padding, invitation/manual entry, expanded help
+and horizontal bounds are checked at 320, 390, 768 and 1440px. Photographer
+sign-in and other authentication screens do not inherit this override.

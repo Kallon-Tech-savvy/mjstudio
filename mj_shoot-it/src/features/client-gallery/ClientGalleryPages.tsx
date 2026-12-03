@@ -114,110 +114,125 @@ function ClientAccessPage() {
   };
 
   return (
-    <main className="page-shell auth-shell">
-      <div className="panel auth-panel">
-        <div className="panel-header">
-          <p className="eyebrow">Private gallery</p>
-          <h1>Your gallery is just a step away.</h1>
-          <p className="muted">
-            Use the private gallery link and six-digit PIN your photographer
-            shared. You don’t need to create an account.
-          </p>
+    <main className="auth-layout-shell client-access-shell">
+      <aside className="auth-layout-visual" aria-hidden="true">
+        <div className="auth-layout-mark">
+          MJ <span>STUDIO</span>
         </div>
+      </aside>
+      <section
+        className="auth-layout-content"
+        aria-label="Client gallery access"
+      >
+        <div className="panel auth-panel">
+          <div className="panel-header">
+            <p className="eyebrow">Private gallery</p>
+            <h1>Your gallery is just a step away.</h1>
+            <p className="muted">
+              Use the private gallery link and six-digit PIN your photographer
+              shared. You don’t need to create an account.
+            </p>
+          </div>
 
-        <form className="stack" onSubmit={handleSubmit}>
-          {hasLinkSecret ? (
-            <div className="stack">
-              <p className="muted">
-                Your private gallery link is ready. Enter the matching PIN to
-                continue.
-              </p>
-              <button
-                className="secondary-button"
-                type="button"
-                disabled={isSubmitting}
-                onClick={() => {
-                  setHasLinkSecret(false);
-                  setSecret("");
-                  setPin("");
-                  setError("");
-                  requestAnimationFrame(() => accessKeyInput.current?.focus());
-                }}
-              >
-                Use a different gallery link
-              </button>
-            </div>
-          ) : (
+          <form className="stack" onSubmit={handleSubmit}>
+            {hasLinkSecret ? (
+              <div className="stack">
+                <p className="muted">
+                  Your private gallery link is ready. Enter the matching PIN to
+                  continue.
+                </p>
+                <button
+                  className="secondary-button"
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => {
+                    setHasLinkSecret(false);
+                    setSecret("");
+                    setPin("");
+                    setError("");
+                    requestAnimationFrame(() =>
+                      accessKeyInput.current?.focus(),
+                    );
+                  }}
+                >
+                  Use a different gallery link
+                </button>
+              </div>
+            ) : (
+              <label className="field">
+                <span>Private gallery link</span>
+                <input
+                  ref={accessKeyInput}
+                  value={secret}
+                  onChange={(event) => setSecret(event.target.value)}
+                  placeholder="Paste your gallery link"
+                  aria-describedby="access-key-help"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  required
+                />
+                <small id="access-key-help">
+                  Paste the complete private link shared with you.
+                </small>
+              </label>
+            )}
+
             <label className="field">
-              <span>Private gallery link</span>
+              <span>Six-digit gallery PIN</span>
               <input
-                ref={accessKeyInput}
-                value={secret}
-                onChange={(event) => setSecret(event.target.value)}
-                placeholder="Paste your gallery link"
-                autoCapitalize="none"
-                spellCheck={false}
+                value={pin}
+                onChange={(event) =>
+                  setPin(event.target.value.replace(/\D/g, "").slice(0, 6))
+                }
+                placeholder="6 digits"
+                aria-describedby="gallery-pin-help"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                pattern="\d{6}"
                 required
               />
             </label>
-          )}
 
-          <label className="field">
-            <span>Six-digit gallery PIN</span>
-            <input
-              value={pin}
-              onChange={(event) =>
-                setPin(event.target.value.replace(/\D/g, "").slice(0, 6))
-              }
-              placeholder="6 digits"
-              aria-describedby="gallery-pin-help"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
-              pattern="\d{6}"
-              required
-            />
-          </label>
+            <p id="gallery-pin-help" className="field-help">
+              Enter the PIN paired with this gallery link.
+            </p>
+            {error ? (
+              <div
+                ref={accessError}
+                className="error-box auth-error-summary"
+                role="alert"
+                tabIndex={-1}
+              >
+                {error}
+              </div>
+            ) : null}
 
-          <p id="gallery-pin-help" className="field-help">
-            Missing or not working? Ask your photographer for a new link and
-            PIN.
-          </p>
-          {error ? (
-            <div
-              ref={accessError}
-              className="error-box auth-error-summary"
-              role="alert"
-              tabIndex={-1}
+            <button
+              className="primary-button"
+              type="submit"
+              disabled={isSubmitting}
             >
-              {error}
-            </div>
-          ) : null}
+              {isSubmitting ? "Verifying..." : "Open gallery"}
+            </button>
+          </form>
 
-          <button
-            className="primary-button"
-            type="submit"
-            disabled={isSubmitting}
-          >
-            {isSubmitting ? "Verifying..." : "Open gallery"}
-          </button>
           <details className="help-details">
             <summary>Need help with your invitation?</summary>
             <p>
-              You can also paste its access key. A gallery ID or photographer
-              sign-in does not grant client access. If you refreshed this page,
-              reopen the original invitation. Ask your photographer for a new
-              link and PIN if needed.
+              Reopen the latest private invitation and use its matching PIN. You
+              can also paste its access key. A gallery ID or photographer
+              sign-in does not grant client access. Ask your photographer for a
+              new link and PIN if needed.
             </p>
           </details>
-        </form>
-
-        <div className="inline-actions">
-          <Link to="/">Return home</Link>
-          <Link to="/photographer/login">Photographer sign-in</Link>
+          <div className="inline-actions">
+            <Link to="/">Return home</Link>
+            <Link to="/photographer/login">Photographer sign-in</Link>
+          </div>
+          <PublicInformationLinks />
         </div>
-        <PublicInformationLinks />
-      </div>
+      </section>
     </main>
   );
 }
@@ -1884,8 +1899,8 @@ function ClientGalleryWorkspace() {
             <h1>{galleryName}</h1>
             <p className="gallery-intro">
               {selectionStatus === "submitted"
-                ? "Your shortlist is with your photographer. You can still browse your photographs and leave a note."
-                : "Open a photograph for a closer look. Choose an action beside it."}
+                ? "Selection sent. Browse the gallery or leave a note."
+                : "Browse your photographs and choose a next step."}
             </p>
           </div>
         </header>
@@ -2004,6 +2019,10 @@ function ClientGalleryWorkspace() {
           ) : (
             photos.map((photo) => {
               const selected = selectedPhotoIds.has(photo.photoId);
+              const thumbnailAspect =
+                photo.thumbnail.width > 0 && photo.thumbnail.height > 0
+                  ? `${photo.thumbnail.width} / ${photo.thumbnail.height}`
+                  : "4 / 3";
               return (
                 <article
                   key={photo.photoId}
@@ -2012,6 +2031,7 @@ function ClientGalleryWorkspace() {
                   <button
                     type="button"
                     className="photo-thumb"
+                    style={{ aspectRatio: thumbnailAspect }}
                     onClick={() => {
                       setError("");
                       setRequestChanges(false);
@@ -2036,8 +2056,7 @@ function ClientGalleryWorkspace() {
 
                   <div className="photo-meta">
                     <span className="photo-position">
-                      Photograph {photo.position + 1} · Open to view or add a
-                      note
+                      Photograph {photo.position + 1}
                     </span>
                     {photo.recommended ? (
                       <span className="tag">Recommended</span>

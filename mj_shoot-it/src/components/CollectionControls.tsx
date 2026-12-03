@@ -22,6 +22,12 @@ type Props = { busy?: boolean } & (
       onApply: (filters: ClientPhotoFilters) => void;
     }
 );
+
+const fieldClass =
+  "flex min-w-0 flex-col gap-2 text-sm font-semibold text-ma-forest";
+const controlClass =
+  "min-h-[44px] w-full min-w-0 rounded-ma-md border border-ma-border bg-ma-panel px-3 py-2 text-sm font-normal text-ma-forest outline-none transition-colors placeholder:text-ma-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ma-earth disabled:cursor-not-allowed disabled:opacity-60";
+
 export function CollectionControls(props: Props) {
   const gallery = props.kind === "galleries";
   const [query, setQuery] = useState(props.value.q ?? "");
@@ -35,6 +41,7 @@ export function CollectionControls(props: Props) {
         ? (props.value.status ?? "all")
         : "all",
   );
+
   function apply(clear = false) {
     if (props.busy) return;
     const q = clear ? "" : query.trim();
@@ -59,23 +66,39 @@ export function CollectionControls(props: Props) {
       });
     else props.onApply({ q, sort: order as ClientPhotoFilters["sort"] });
   }
+
+  const hasActiveFilters =
+    Boolean(props.value.q) ||
+    ("status" in props.value && props.value.status !== "all") ||
+    ("visibility" in props.value && props.value.visibility !== "all") ||
+    Boolean(
+      props.value.sort &&
+        props.value.sort !== (gallery ? "newest" : "position"),
+    );
+
   return (
     <details
-      className="collection-controls-panel"
+      className="collection-controls-panel overflow-hidden rounded-ma-lg border border-ma-border bg-ma-panel"
       open={gallery ? true : undefined}
     >
-      <summary>
-        {gallery ? "Filter and sort galleries" : "Filter and sort photographs"}
-        {props.value.q ||
-        ("status" in props.value && props.value.status !== "all") ||
-        ("visibility" in props.value && props.value.visibility !== "all") ||
-        (props.value.sort &&
-          props.value.sort !== (gallery ? "newest" : "position"))
-          ? " · Filters applied"
-          : ""}
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-ma-forest outline-none transition-colors hover:bg-ma-stone/40 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ma-earth [&::-webkit-details-marker]:hidden">
+        <span>
+          {gallery
+            ? "Filter and sort galleries"
+            : "Filter and sort photographs"}
+        </span>
+        {hasActiveFilters ? (
+          <span className="shrink-0 rounded-full bg-ma-stone px-2.5 py-1 text-xs font-medium text-ma-forest">
+            Filters applied
+          </span>
+        ) : (
+          <span className="shrink-0 text-xs font-normal text-ma-muted">
+            Refine results
+          </span>
+        )}
       </summary>
       <form
-        className="collection-controls"
+        className="collection-controls grid grid-cols-1 gap-4 border-t border-ma-border px-4 py-4 sm:grid-cols-2 xl:grid-cols-4"
         aria-label={gallery ? "Gallery filters" : "Photo filters"}
         aria-busy={props.busy}
         onSubmit={(event) => {
@@ -83,9 +106,10 @@ export function CollectionControls(props: Props) {
           apply();
         }}
       >
-        <label className="field collection-search">
+        <label className={`${fieldClass} collection-search`}>
           <span>{gallery ? "Search galleries" : "Search photographs"}</span>
           <input
+            className={controlClass}
             type="search"
             value={query}
             maxLength={200}
@@ -95,9 +119,10 @@ export function CollectionControls(props: Props) {
           />
         </label>
         {props.kind !== "clientPhotos" ? (
-          <label className="field">
+          <label className={fieldClass}>
             <span>{gallery ? "Gallery visibility" : "Photo status"}</span>
             <select
+              className={controlClass}
               value={status}
               disabled={props.busy}
               onChange={(event) => setStatus(event.target.value)}
@@ -120,9 +145,10 @@ export function CollectionControls(props: Props) {
             </select>
           </label>
         ) : null}
-        <label className="field">
+        <label className={fieldClass}>
           <span>{gallery ? "Sort galleries" : "Sort photographs"}</span>
           <select
+            className={controlClass}
             value={sort}
             disabled={props.busy}
             onChange={(event) => setSort(event.target.value)}
@@ -142,24 +168,25 @@ export function CollectionControls(props: Props) {
             </option>
           </select>
         </label>
-        <div className="collection-control-actions">
+        <div className="collection-control-actions flex flex-wrap items-end gap-2 sm:col-span-2 xl:col-span-1">
           <button
             type="submit"
-            className="secondary-button"
+            className="secondary-button inline-flex min-h-11 flex-1 items-center justify-center rounded-ma-md border border-ma-border px-4 py-2 text-sm font-semibold text-ma-forest transition-colors hover:bg-ma-stone/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ma-earth disabled:cursor-not-allowed disabled:opacity-60"
             disabled={props.busy}
           >
             {props.busy ? "Updating…" : "Apply filters"}
           </button>
           <button
             type="button"
-            className="button-ghost"
+            className="button-ghost inline-flex min-h-11 items-center justify-center rounded-ma-md px-3 py-2 text-sm font-medium text-ma-muted transition-colors hover:bg-ma-stone/50 hover:text-ma-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ma-earth disabled:cursor-not-allowed disabled:opacity-60"
+            aria-label="Clear filters"
             disabled={props.busy}
             onClick={() => apply(true)}
           >
-            Clear filters
+            Clear
           </button>
         </div>
-        <p className="field-help">
+        <p className="field-help m-0 text-xs font-normal leading-relaxed text-ma-muted sm:col-span-2 xl:col-span-4">
           Search and sorting apply to the full collection. Saved choices are
           unchanged.
         </p>
