@@ -57,11 +57,21 @@ export class CatalogService {
     if (!['owner', 'admin'].includes(actor.role)) throw new ForbiddenError('Client updates are not permitted for this studio role.');
     if (Object.values(input).every((value) => value === undefined)) throw new ValidationError('INVALID_CLIENT_DATA', 'At least one editable field is required.');
     if (input.name !== undefined && (!input.name.trim() || input.name.trim().length > 200)) throw new ValidationError('INVALID_CLIENT_DATA', 'Client name must be between 1 and 200 characters.');
+    const existing = await this.getClient(actor, clientId);
+    const channel = input.preferredContactChannel ?? existing.preferredContactChannel ?? 'none';
+    const consent = input.contactConsentStatus ?? existing.contactConsentStatus ?? 'unknown';
+    const email = input.email !== undefined ? input.email : existing.email;
+    const phone = input.phone !== undefined ? input.phone : existing.phone;
+    if (consent === 'opted_in' && (channel === 'none' || (channel === 'email' && !email) || (channel === 'whatsapp' && !phone))) throw new ValidationError('INVALID_CONTACT_CONSENT', 'An opted-in contact needs a preferred channel and matching contact detail.');
     const result = await this.database.query(
       `UPDATE clients SET name = COALESCE($3, name), email = CASE WHEN $4 THEN $5 ELSE email END,
-           phone = CASE WHEN $6 THEN $7 ELSE phone END, updated_at = NOW()
-        WHERE id = $1 AND studio_id = $2 RETURNING id, name, email, phone, updated_at AS "updatedAt"`,
-      [clientId, actor.studioId, input.name?.trim() ?? null, input.email !== undefined, input.email?.trim() || null, input.phone !== undefined, input.phone?.trim() || null]);
+           phone = CASE WHEN $6 THEN $7 ELSE phone END,
+           preferred_contact_channel = CASE WHEN $8 THEN $9 ELSE preferred_contact_channel END,
+           contact_consent_status = CASE WHEN $10 THEN $11 ELSE contact_consent_status END,
+           contact_consent_recorded_at = CASE WHEN $10 THEN CASE WHEN $11 = 'unknown' THEN NULL ELSE NOW() END ELSE contact_consent_recorded_at END,
+           contact_consent_source = CASE WHEN $12 THEN $13 ELSE contact_consent_source END, updated_at = NOW()
+        WHERE id = $1 AND studio_id = $2 RETURNING id, name, email, phone, preferred_contact_channel AS "preferredContactChannel", contact_consent_status AS "contactConsentStatus", contact_consent_recorded_at AS "contactConsentRecordedAt", contact_consent_source AS "contactConsentSource", updated_at AS "updatedAt"`,
+      [clientId, actor.studioId, input.name?.trim() ?? null, input.email !== undefined, input.email?.trim() || null, input.phone !== undefined, input.phone?.trim() || null, input.preferredContactChannel !== undefined, input.preferredContactChannel, input.contactConsentStatus !== undefined, input.contactConsentStatus, input.contactConsentSource !== undefined, input.contactConsentSource?.trim() || null]);
     if (!result.rows[0]) throw new NotFoundError('CLIENT_NOT_FOUND', 'Client not found.');
     return result.rows[0];
   }
