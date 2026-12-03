@@ -1,11 +1,12 @@
+import { Download, Heart, Images } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ActionButton } from "@/components/ActionButton";
 import { ArrowIcon } from "@/components/ArrowIcon";
 import { AuthLayout } from "@/components/AuthLayout";
-import { JourneyIllustration } from "@/components/JourneyIllustration";
 import { PasswordField } from "@/components/PasswordField";
 import { PublicInformationLinks } from "@/components/PublicInformationLinks";
+import { Icon } from "@/design-system/Icon";
 import PhotographerGalleriesPage from "@/features/studio/pages/PhotographerGalleriesPage";
 import {
   type ClientRecord,
@@ -19,149 +20,94 @@ import {
   photographerLogout,
 } from "@/lib/api";
 
+const howItWorks = [
+  {
+    icon: Images,
+    title: "Open",
+    text: "Use the private link and six-digit PIN from your photographer.",
+  },
+  {
+    icon: Heart,
+    title: "Choose",
+    text: "Pick your favourites and leave a note on any photo.",
+  },
+  {
+    icon: Download,
+    title: "Download",
+    text: "Save your photos when your photographer enables downloads. Ask for retouching if needed.",
+  },
+];
+
 function HomePage() {
   return (
-    <main className="atelier-home">
-      <nav className="atelier-nav" aria-label="Main navigation">
-        <Link to="/" className="atelier-logo" aria-label="MJ Studio home">
+    <main className="home">
+      <header className="home-header">
+        <Link to="/" className="home-logo" aria-label="MJ Studio home">
           mj<span>STUDIO</span>
-          <i aria-hidden="true">✳</i>
         </Link>
-        <a href="#experience" className="atelier-nav-story">
-          A little more personal.
-        </a>
-        <Link to="/client/access" className="atelier-nav-link">
-          Your gallery <ArrowIcon />
-        </Link>
-        <div className="atelier-auth-links">
-          <Link to="/photographer/login" className="atelier-studio-link">
+        <nav aria-label="Main navigation">
+          <Link to="/photographer/login" className="home-nav-link">
             Studio sign in
           </Link>
-          <Link
-            to="/photographer/create-account"
-            className="atelier-studio-link atelier-signup-link"
-          >
-            Create account
+        </nav>
+      </header>
+
+      <section className="home-hero" aria-labelledby="home-title">
+        <div className="home-hero-copy">
+          <h1 id="home-title">Your photos, ready to choose and keep.</h1>
+          <p className="home-lead">
+            Open your private gallery, pick your favourites, send notes to your
+            photographer, and download your photos.
+          </p>
+          <Link to="/client/access" className="primary-button">
+            Open your gallery <ArrowIcon />
           </Link>
-        </div>
-      </nav>
-
-      <section className="atelier-hero" aria-labelledby="home-title">
-        <div className="atelier-copy">
-          <p className="eyebrow">
-            <span className="atelier-dot" /> PHOTOGRAPHS. PEOPLE. CONNECTION.
-          </p>
-          <h1 id="home-title">
-            The moment
-            <br />
-            was yours.
-            <br />
-            <em>Keep the feeling.</em>
-          </h1>
-          <p className="atelier-intro">
-            More than a collection of photographs. A little space to relive it
-            all, find your favourites, and make the final details feel like you.
-          </p>
-          <div className="atelier-actions">
-            <Link to="/client/access" className="primary-button">
-              Open your gallery <ArrowIcon />
-            </Link>
-            <a href="#experience" className="atelier-text-link">
-              How it feels <ArrowIcon down />
-            </a>
-          </div>
-          <p className="atelier-reassurance">
-            Your private gallery. Your pace. Your photographer, a note away.
+          <p className="home-help">
+            Use the link and six-digit PIN from your photographer.
           </p>
         </div>
-        <div className="print-scene">
-          <div className="scene-orbit" aria-hidden="true" />
-          <figure className="photo-print print-main">
-            <img
-              src="/images/wedding.jpg"
-              alt="A couple sharing a moment at their outdoor wedding"
-              fetchPriority="high"
-              width="1400"
-              height="933"
-            />
-            <figcaption>
-              <span>The moments between.</span>
-              <span>01 /</span>
-            </figcaption>
-          </figure>
-          <figure className="photo-print print-small">
-            <img
-              src="/images/family.jpg"
-              alt="A family walking together in warm evening light"
-              width="900"
-              height="600"
-            />
-            <figcaption>Close to the heart.</figcaption>
-          </figure>
-          <div className="scene-note">
-            <span aria-hidden="true">♡</span>
-            <div>
-              Some things deserve
-              <br />
-              to be felt again.
-            </div>
-          </div>
-          <p className="scene-caption">LIFE, BEAUTIFULLY UNPOSED.</p>
-        </div>
+        <figure className="home-hero-photo">
+          <img
+            src="/images/wedding.jpg"
+            alt="A couple sharing a moment at their outdoor wedding"
+            fetchPriority="high"
+            width="1400"
+            height="933"
+          />
+        </figure>
       </section>
 
-      <section
-        id="experience"
-        className="atelier-experience"
-        aria-labelledby="experience-title"
-      >
-        <div className="experience-heading">
-          <p className="eyebrow">FROM OUR STUDIO TO YOU</p>
-          <h2 id="experience-title">A thoughtful little journey.</h2>
-          <p>The photographs are only the beginning.</p>
-        </div>
-        <div className="experience-steps">
-          <article>
-            <JourneyIllustration kind="discover" />
-            <span className="journey-number">01 / DISCOVER</span>
-            <h3>Settle into your story.</h3>
-            <p>
-              Open your private gallery and give every moment a little room. On
-              your phone, or the big screen.
-            </p>
-            <Link to="/client/access">
-              Open your gallery <ArrowIcon />
-            </Link>
-          </article>
-          <article>
-            <JourneyIllustration kind="connect" />
-            <span className="journey-number">02 / CONNECT</span>
-            <h3>Tell us what you love.</h3>
-            <p>
-              Choose your favourites. Leave a note on the little details. Your
-              photographer takes it from there.
-            </p>
-            <span className="journey-detail">Your eye. Our care.</span>
-          </article>
-          <article>
-            <JourneyIllustration kind="keep" />
-            <span className="journey-number">03 / KEEP</span>
-            <h3>Yours to come back to.</h3>
-            <p>
-              Download available photos when your photographer enables it. Ask
-              for retouching if needed.
-            </p>
-            <span className="journey-detail">Made to be remembered.</span>
-          </article>
-        </div>
+      <section className="home-steps" aria-labelledby="steps-title">
+        <h2 id="steps-title">How it works</h2>
+        <ol>
+          {howItWorks.map((step) => (
+            <li key={step.title}>
+              <span className="home-step-icon">
+                <Icon icon={step.icon} size="lg" />
+              </span>
+              <h3>{step.title}</h3>
+              <p>{step.text}</p>
+            </li>
+          ))}
+        </ol>
       </section>
-      <footer className="atelier-footer">
-        <Link to="/" className="atelier-footer-brand">
-          mj studio
+
+      <section className="home-studio" aria-labelledby="studio-title">
+        <div>
+          <h2 id="studio-title">Are you a photographer?</h2>
+          <p>
+            Create a private studio to deliver galleries, collect selections and
+            see what needs attention.
+          </p>
+        </div>
+        <Link to="/photographer/create-account" className="secondary-button">
+          Create account
         </Link>
-        <p>Behind every photograph, a person.</p>
-        <Link to="/photographer/create-account">
-          Create your private studio <ArrowIcon />
+      </section>
+
+      <footer className="home-footer">
+        <Link to="/" className="home-footer-brand">
+          mj studio
         </Link>
         <PublicInformationLinks />
       </footer>

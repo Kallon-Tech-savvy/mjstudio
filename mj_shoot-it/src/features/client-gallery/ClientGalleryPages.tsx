@@ -154,28 +154,14 @@ function ClientAccessPage() {
                 ref={accessKeyInput}
                 value={secret}
                 onChange={(event) => setSecret(event.target.value)}
-                placeholder="Paste the link your photographer sent"
-                aria-describedby="access-key-help"
+                placeholder="Paste your gallery link"
                 autoCapitalize="none"
                 spellCheck={false}
                 required
               />
-              <small id="access-key-help">
-                Paste the link your photographer sent. Then enter its six-digit
-                PIN.
-              </small>
             </label>
           )}
 
-          <details className="help-details">
-            <summary>Need help with your invitation?</summary>
-            <p>
-              You can also paste its access key. A gallery ID or photographer
-              sign-in does not grant client access. If you refreshed this page,
-              reopen the original invitation. Ask your photographer for a new
-              link and PIN if needed.
-            </p>
-          </details>
           <label className="field">
             <span>Six-digit gallery PIN</span>
             <input
@@ -183,7 +169,7 @@ function ClientAccessPage() {
               onChange={(event) =>
                 setPin(event.target.value.replace(/\D/g, "").slice(0, 6))
               }
-              placeholder="Enter 6 digits"
+              placeholder="6 digits"
               aria-describedby="gallery-pin-help"
               inputMode="numeric"
               autoComplete="one-time-code"
@@ -194,8 +180,8 @@ function ClientAccessPage() {
           </label>
 
           <p id="gallery-pin-help" className="field-help">
-            Use the PIN paired with this gallery link. If it’s missing or no
-            longer works, ask your photographer for the latest link and PIN.
+            Missing or not working? Ask your photographer for a new link and
+            PIN.
           </p>
           {error ? (
             <div
@@ -215,6 +201,15 @@ function ClientAccessPage() {
           >
             {isSubmitting ? "Verifying..." : "Open gallery"}
           </button>
+          <details className="help-details">
+            <summary>Need help with your invitation?</summary>
+            <p>
+              You can also paste its access key. A gallery ID or photographer
+              sign-in does not grant client access. If you refreshed this page,
+              reopen the original invitation. Ask your photographer for a new
+              link and PIN if needed.
+            </p>
+          </details>
         </form>
 
         <div className="inline-actions">
