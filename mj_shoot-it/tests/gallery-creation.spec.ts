@@ -219,7 +219,9 @@ test("new client: record an explicit preferred channel and opt-in", async ({
     .getByRole("combobox", { name: "Who is this shoot for?" })
     .fill("Aminata");
   await page.getByRole("option", { name: /Create “Aminata”/ }).click();
-  await page.getByLabel("Email (optional)", { exact: true }).fill("aminata@example.test");
+  await page
+    .getByLabel("Email (optional)", { exact: true })
+    .fill("aminata@example.test");
   await page.getByLabel("Preferred contact channel").selectOption("email");
   await page.getByLabel("Contact consent").selectOption("opted_in");
   await page.getByRole("button", { name: "Use this client" }).click();
