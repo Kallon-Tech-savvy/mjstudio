@@ -323,9 +323,7 @@ export default function ClientDirectoryPage() {
                   <button
                     className="primary-button"
                     type="submit"
-                    disabled={
-                      saving || !name.trim() || optedInNeedsDetail
-                    }
+                    disabled={saving || !name.trim() || optedInNeedsDetail}
                   >
                     {saving ? "Saving…" : "Save client"}
                   </button>
