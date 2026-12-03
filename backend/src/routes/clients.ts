@@ -5,8 +5,10 @@ import type { ApplicationServices } from '../services/container.js';
 import { collectionEnvelope, successEnvelope } from '../utils/response.js';
 import { clientParamSchema, paginationSchema, parseInput, requireJsonBody } from '../http/validation.js';
 
-const createSchema = z.object({ name: z.string().trim().min(1).max(200), email: z.string().trim().email().optional(), phone: z.string().trim().max(40).optional() }).strict();
-const updateSchema = z.object({ name: z.string().trim().min(1).max(200).optional(), email: z.union([z.string().trim().email(), z.null()]).optional(), phone: z.union([z.string().trim().max(40), z.null()]).optional() }).strict().refine((value) => Object.keys(value).length > 0);
+const contactChannel = z.enum(['none', 'whatsapp', 'email']);
+const consentStatus = z.enum(['unknown', 'opted_in', 'opted_out']);
+const createSchema = z.object({ name: z.string().trim().min(1).max(200), email: z.string().trim().email().optional(), phone: z.string().trim().max(40).optional(), preferredContactChannel: contactChannel.optional(), contactConsentStatus: consentStatus.optional(), contactConsentSource: z.string().trim().max(120).optional() }).strict();
+const updateSchema = z.object({ name: z.string().trim().min(1).max(200).optional(), email: z.union([z.string().trim().email(), z.null()]).optional(), phone: z.union([z.string().trim().max(40), z.null()]).optional(), preferredContactChannel: contactChannel.optional(), contactConsentStatus: consentStatus.optional(), contactConsentSource: z.union([z.string().trim().max(120), z.null()]).optional() }).strict().refine((value) => Object.keys(value).length > 0);
 
 export function clientsRouter(services: ApplicationServices) {
   const router = Router();
