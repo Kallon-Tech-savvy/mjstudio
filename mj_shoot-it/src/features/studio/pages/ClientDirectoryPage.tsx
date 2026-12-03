@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ApiError,
@@ -28,17 +28,19 @@ export default function ClientDirectoryPage() {
   const [consent, setConsent] = useState<ConsentStatus>("unknown");
   const [consentSource, setConsentSource] = useState("");
 
-  const selected = clients.find((client) => client.clientId === selectedId) ?? null;
+  const selected =
+    clients.find((client) => client.clientId === selectedId) ?? null;
   const filtered = useMemo(() => {
     const term = query.trim().toLocaleLowerCase();
     if (!term) return clients;
     return clients.filter((client) =>
-      [client.name, client.email, client.phone]
-        .some((value) => String(value ?? "").toLocaleLowerCase().includes(term)),
+      [client.name, client.email, client.phone].some((value) =>
+        String(value ?? "").toLocaleLowerCase().includes(term),
+      ),
     );
   }, [clients, query]);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
@@ -56,15 +58,17 @@ export default function ClientDirectoryPage() {
         navigate("/photographer/login", { replace: true });
         return;
       }
-      setError(caught instanceof Error ? caught.message : "Unable to load clients.");
+      setError(
+        caught instanceof Error ? caught.message : "Unable to load clients.",
+      );
     } finally {
       setLoading(false);
     }
-  };
+  }, [navigate]);
 
   useEffect(() => {
     void load();
-  }, []);
+  }, [load]);
 
   useEffect(() => {
     if (!selected) return;
@@ -100,11 +104,17 @@ export default function ClientDirectoryPage() {
         contactConsentSource: consentSource.trim() || null,
       });
       setClients((current) =>
-        current.map((client) => client.clientId === updated.clientId ? updated : client),
+        current.map((client) =>
+          client.clientId === updated.clientId ? updated : client,
+        ),
       );
       setNotice("Client details saved.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to save client details.");
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : "Unable to save client details.",
+      );
     } finally {
       setSaving(false);
     }
@@ -117,8 +127,12 @@ export default function ClientDirectoryPage() {
           mj<span>studio / workspace</span>
         </Link>
         <div className="flex flex-wrap items-center gap-4">
-          <Link to="/photographer/galleries" className="tiny-link">Galleries</Link>
-          <Link to="/photographer/dashboard" className="tiny-link">← Dashboard</Link>
+          <Link to="/photographer/galleries" className="tiny-link">
+            Galleries
+          </Link>
+          <Link to="/photographer/dashboard" className="tiny-link">
+            ← Dashboard
+          </Link>
         </div>
       </nav>
 
@@ -126,16 +140,26 @@ export default function ClientDirectoryPage() {
         <div>
           <p className="eyebrow">The studio / Clients</p>
           <h1>Client directory</h1>
-          <p className="muted">Keep client details and contact preferences accurate.</p>
+          <p className="muted">
+            Keep client details and contact preferences accurate.
+          </p>
         </div>
         <span className="library-count">{clients.length} clients</span>
       </header>
 
-      {error ? <div className="error-box" role="alert">{error}</div> : null}
-      {notice ? <p className="success-message" role="status">{notice}</p> : null}
+      {error ? (
+        <div className="error-box" role="alert">
+          {error}
+        </div>
+      ) : null}
+      {notice ? (
+        <output className="success-message">{notice}</output>
+      ) : null}
 
       {loading ? (
-        <output className="panel library-message">Loading client directory…</output>
+        <output className="panel library-message">
+          Loading client directory…
+        </output>
       ) : (
         <div className="grid gap-5 lg:grid-cols-[minmax(15rem,0.8fr)_minmax(0,1.5fr)]">
           <section className="panel min-w-0 p-4" aria-label="Client list">
@@ -149,7 +173,9 @@ export default function ClientDirectoryPage() {
                 autoComplete="off"
               />
             </label>
-            <p className="my-3 text-sm opacity-60">{filtered.length} matching clients</p>
+            <p className="my-3 text-sm opacity-60">
+              {filtered.length} matching clients
+            </p>
             {filtered.length ? (
               <ul className="divide-y divide-white/10">
                 {filtered.map((client) => (
@@ -158,7 +184,11 @@ export default function ClientDirectoryPage() {
                       type="button"
                       onClick={() => setSelectedId(client.clientId)}
                       aria-pressed={selectedId === client.clientId}
-                      className={`w-full rounded-lg px-3 py-3 text-left transition-colors ${selectedId === client.clientId ? "bg-white/10" : "hover:bg-white/5"}`}
+                      className={`w-full rounded-lg px-3 py-3 text-left transition-colors ${
+                        selectedId === client.clientId
+                          ? "bg-white/10"
+                          : "hover:bg-white/5"
+                      }`}
                     >
                       <strong className="block truncate">{client.name}</strong>
                       <span className="block truncate text-sm opacity-60">
@@ -170,38 +200,67 @@ export default function ClientDirectoryPage() {
               </ul>
             ) : (
               <p className="py-8 text-center text-sm opacity-60">
-                {clients.length ? "No clients match this search." : "No clients have been added yet."}
+                {clients.length
+                  ? "No clients match this search."
+                  : "No clients have been added yet."}
               </p>
             )}
           </section>
 
-          <section className="panel min-w-0 p-4 sm:p-6" aria-label="Client details">
+          <section
+            className="panel min-w-0 p-4 sm:p-6"
+            aria-label="Client details"
+          >
             {selected ? (
               <form className="space-y-5" onSubmit={save}>
                 <div>
                   <p className="eyebrow">Client record</p>
                   <h2 className="text-xl font-semibold">{selected.name}</h2>
-                  <p className="mt-1 text-sm opacity-60">Contact details and consent record</p>
+                  <p className="mt-1 text-sm opacity-60">
+                    Contact details and consent record
+                  </p>
                 </div>
-                <fieldset disabled={!canEdit || saving} className="space-y-4">
+
+                <fieldset
+                  disabled={!canEdit || saving}
+                  className="space-y-4"
+                >
                   <label className="field block">
                     <span>Client name</span>
-                    <input value={name} onChange={(event) => setName(event.target.value)} required maxLength={200} />
+                    <input
+                      value={name}
+                      onChange={(event) => setName(event.target.value)}
+                      required
+                      maxLength={200}
+                    />
                   </label>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <label className="field block">
                       <span>Email address</span>
-                      <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
+                      <input
+                        type="email"
+                        value={email}
+                        onChange={(event) => setEmail(event.target.value)}
+                      />
                     </label>
                     <label className="field block">
                       <span>Phone number</span>
-                      <input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
+                      <input
+                        type="tel"
+                        value={phone}
+                        onChange={(event) => setPhone(event.target.value)}
+                      />
                     </label>
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <label className="field block">
                       <span>Preferred contact channel</span>
-                      <select value={channel} onChange={(event) => setChannel(event.target.value as ContactChannel)}>
+                      <select
+                        value={channel}
+                        onChange={(event) =>
+                          setChannel(event.target.value as ContactChannel)
+                        }
+                      >
                         <option value="none">Not set</option>
                         <option value="whatsapp">WhatsApp</option>
                         <option value="email">Email</option>
@@ -209,7 +268,12 @@ export default function ClientDirectoryPage() {
                     </label>
                     <label className="field block">
                       <span>Contact consent</span>
-                      <select value={consent} onChange={(event) => setConsent(event.target.value as ConsentStatus)}>
+                      <select
+                        value={consent}
+                        onChange={(event) =>
+                          setConsent(event.target.value as ConsentStatus)
+                        }
+                      >
                         <option value="unknown">Not recorded</option>
                         <option value="opted_in">Opted in</option>
                         <option value="opted_out">Opted out</option>
@@ -218,27 +282,46 @@ export default function ClientDirectoryPage() {
                   </div>
                   <label className="field block">
                     <span>Consent source or note (optional)</span>
-                    <input value={consentSource} onChange={(event) => setConsentSource(event.target.value)} maxLength={120} placeholder="e.g. Verbal confirmation at booking" />
+                    <input
+                      value={consentSource}
+                      onChange={(event) => setConsentSource(event.target.value)}
+                      maxLength={120}
+                      placeholder="e.g. Verbal confirmation at booking"
+                    />
                   </label>
                 </fieldset>
 
                 {optedInNeedsDetail ? (
                   <p className="text-sm text-red-300" role="alert">
-                    An opted-in contact needs a preferred channel and its matching email or phone number.
+                    An opted-in contact needs a preferred channel and its
+                    matching email or phone number.
                   </p>
                 ) : null}
                 <p className="text-sm leading-relaxed opacity-60">
-                  This records the client’s stated preference only. It does not send WhatsApp or email messages.
+                  This records the client’s stated preference only. It does not
+                  send WhatsApp or email messages.
                 </p>
                 {selected.contactConsentRecordedAt ? (
                   <p className="text-xs opacity-50">
-                    Consent status last recorded: {new Date(selected.contactConsentRecordedAt).toLocaleString()}
+                    Consent status last recorded:{" "}
+                    {new Date(
+                      selected.contactConsentRecordedAt,
+                    ).toLocaleString()}
                   </p>
                 ) : null}
                 {!canEdit ? (
-                  <p className="text-sm opacity-60">You can view client records. Only studio owners and admins can edit them.</p>
+                  <p className="text-sm opacity-60">
+                    You can view client records. Only studio owners and admins
+                    can edit them.
+                  </p>
                 ) : (
-                  <button className="primary-button" type="submit" disabled={saving || !name.trim() || optedInNeedsDetail}>
+                  <button
+                    className="primary-button"
+                    type="submit"
+                    disabled={
+                      saving || !name.trim() || optedInNeedsDetail
+                    }
+                  >
                     {saving ? "Saving…" : "Save client"}
                   </button>
                 )}
