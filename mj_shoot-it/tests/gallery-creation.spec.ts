@@ -227,7 +227,7 @@ test("new client: record an explicit preferred channel and opt-in", async ({
   await page.getByRole("button", { name: "Use this client" }).click();
   await page.getByRole("button", { name: "Continue →" }).click();
   await page.getByRole("button", { name: "Create gallery →" }).click();
-  await expect(page).toHaveURL(/gallery-augusta\\?created=1#photo-upload$/);
+  await expect(page).toHaveURL(/gallery-augusta\?created=1#photo-upload$/);
   expect(posts[0]).toMatchObject({
     newClient: {
       name: "Aminata",

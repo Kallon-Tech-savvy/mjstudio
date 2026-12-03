@@ -24,7 +24,7 @@ export class CatalogService {
     const [items, count] = await Promise.all([
       this.database.query(
         `SELECT id, name, email, phone, preferred_contact_channel AS "preferredContactChannel", contact_consent_status AS "contactConsentStatus", contact_consent_recorded_at AS "contactConsentRecordedAt", contact_consent_source AS "contactConsentSource", created_at AS "createdAt"
-          WHERE studio_id = $1 ORDER BY created_at DESC, id LIMIT $2 OFFSET $3`, [actor.studioId, limit, offset]),
+           FROM clients WHERE studio_id = $1 ORDER BY created_at DESC, id LIMIT $2 OFFSET $3`, [actor.studioId, limit, offset]),
       this.database.query<{ count: string }>('SELECT COUNT(*)::text AS count FROM clients WHERE studio_id = $1', [actor.studioId]),
     ]);
     return { items: items.rows, total: Number(count.rows[0]?.count ?? 0) };
