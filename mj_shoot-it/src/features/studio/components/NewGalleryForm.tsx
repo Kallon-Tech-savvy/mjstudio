@@ -61,8 +61,17 @@ export function NewGalleryForm({ clients, onCreated }: Props) {
                 name: choice.name,
                 email: choice.email,
                 phone: choice.phone,
-                preferredContactChannel: choice.preferredContactChannel,
-                contactConsentStatus: choice.contactConsentStatus,
+                ...(choice.preferredContactChannel &&
+                choice.preferredContactChannel !== "none"
+                  ? {
+                      preferredContactChannel:
+                        choice.preferredContactChannel,
+                    }
+                  : {}),
+                ...(choice.contactConsentStatus &&
+                choice.contactConsentStatus !== "unknown"
+                  ? { contactConsentStatus: choice.contactConsentStatus }
+                  : {}),
               },
               name: name.trim(),
               expiresAt: null,
