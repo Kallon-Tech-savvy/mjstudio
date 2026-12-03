@@ -185,11 +185,9 @@ textarea {
 
 .eyebrow {
   margin: 0 0 10px;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--brand-dark);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--muted);
 }
 
 h1,
@@ -1315,7 +1313,7 @@ textarea:focus-visible {
 }
 
 .studio-selection-grid {
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(200px, 260px));
   margin-top: 18px;
 }
 
@@ -1979,67 +1977,6 @@ textarea:focus-visible {
   list-style: none;
   gap: 0;
 }
-.gallery-library-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(150px, 0.8fr) auto;
-  align-items: center;
-  gap: 6px 24px;
-  min-height: 0;
-  padding: 18px 4px;
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  border-radius: 0;
-  transition: background-color 0.15s ease;
-}
-.gallery-library-card:hover {
-  background: var(--panel-alt);
-}
-.gallery-card-top,
-.gallery-card-bottom {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-}
-.gallery-card-top {
-  grid-column: 1;
-  grid-row: 1;
-  justify-content: flex-start;
-}
-.gallery-index {
-  font: 12px var(--font-mono);
-  color: var(--muted);
-}
-.gallery-library-card h3 {
-  grid-column: 1;
-  grid-row: 2;
-  font-size: 22px;
-  line-height: 1.2;
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.gallery-library-card p {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  margin: 0;
-  font-size: 13px;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-.gallery-card-bottom {
-  grid-column: 3;
-  grid-row: 1 / span 2;
-  margin: 0;
-  padding: 0;
-  border-top: 0;
-  font-size: 12px;
-  color: var(--brand-dark);
-}
-
-.gallery-card-bottom span:first-child {
-  overflow-wrap: anywhere;
-}
 .creation-stage [role="listbox"] {
   background: #fff;
   color: var(--ink);
@@ -2204,24 +2141,6 @@ textarea:focus-visible {
   .gallery-card-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-  .gallery-library-card {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 6px 14px;
-    padding: 16px 2px;
-  }
-  .gallery-library-card h3 {
-    font-size: 19px;
-  }
-  .gallery-library-card p {
-    grid-column: 1;
-    grid-row: 3;
-  }
-  .gallery-card-bottom {
-    grid-column: 2;
-    grid-row: 1 / span 3;
-    max-width: 145px;
-    text-align: right;
-  }
   .library-empty {
     gap: 18px;
   }
@@ -2235,12 +2154,6 @@ textarea:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .creation-stage {
     animation: none;
-  }
-  .gallery-library-card {
-    transition: none;
-  }
-  .gallery-library-card:hover {
-    background: transparent;
   }
 }
 
@@ -2513,12 +2426,6 @@ body {
 .client-photo-grid .photo-thumb:hover img {
   transform: scale(1.025);
 }
-.gallery-library-card {
-  background: var(--panel-bg);
-  box-shadow: var(--shadow);
-  border-radius: 12px;
-  border-top: 3px solid #a8b59c;
-}
 @media (prefers-reduced-motion: reduce) {
   .client-photo-grid .photo-thumb img {
     transition: none;
@@ -2610,20 +2517,6 @@ button,
     height: 23px;
   }
 }
-.gallery-library-card {
-  position: relative;
-  overflow: hidden;
-}
-.gallery-library-card::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 60px;
-  height: 60px;
-  pointer-events: none;
-  background: linear-gradient(225deg, #dce3d24d, transparent 70%);
-}
 .gallery-journey [aria-current="step"] > span {
   box-shadow:
     inset 0 1px 1px #ffffff40,
@@ -2650,8 +2543,7 @@ button,
 }
 .primary-button,
 .secondary-button,
-.button-ghost,
-.gallery-library-card {
+.button-ghost {
   transition:
     transform 180ms ease,
     box-shadow 180ms ease,
@@ -2659,10 +2551,6 @@ button,
     border-color 180ms ease;
 }
 @media (hover: hover) and (pointer: fine) {
-  .gallery-library-card:hover {
-    transform: perspective(900px) translateY(-4px) rotateX(1deg);
-    box-shadow: 0 16px 30px #243c3215;
-  }
   .photo-thumb:focus-visible {
     outline-offset: -4px;
   }
@@ -2672,13 +2560,11 @@ button,
   .primary-button,
   .secondary-button,
   .button-ghost,
-  .gallery-library-card,
   .field input,
   .field textarea,
   .textarea {
     transition: none;
   }
-  .gallery-library-card:hover,
   .primary-button:hover,
   .primary-button:active:not(:disabled),
   .secondary-button:hover,
