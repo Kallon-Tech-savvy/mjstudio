@@ -2976,11 +2976,9 @@ body {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .photo-print,
   .client-photo-grid .photo-thumb img {
     transition: none;
   }
-  .photo-print:hover,
   .client-photo-grid .photo-thumb:hover img {
     transform: none;
   }
@@ -3068,88 +3066,6 @@ button,
     height: 23px;
   }
 }
-
-/* Physical paper and dimensional graphics: no animation or rendering dependency. */
-.atelier-home {
-  background: radial-gradient(ellipse at 85% 25%, #e4e8d980, transparent 46%);
-}
-.atelier-nav {
-  position: relative;
-}
-.atelier-nav::after {
-  content: "";
-  position: absolute;
-  width: 52px;
-  height: 3px;
-  background: var(--color-earth);
-  bottom: -2px;
-  left: 0;
-}
-.print-scene {
-  isolation: isolate;
-}
-.print-scene::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 18% 5% 0;
-  border-radius: 50%;
-  background: radial-gradient(ellipse, #7a8c6322, transparent 65%);
-  transform: rotate(-15deg);
-}
-.photo-print {
-  border: 1px solid #fff;
-  border-bottom-color: #d9d6cc;
-}
-.print-main::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 4px -4px -5px 5px;
-  background: #e8e5db;
-  border: 1px solid #d8d5c9;
-  border-radius: 2px;
-  transform: rotate(-2deg);
-}
-.scene-orbit::before,
-.scene-orbit::after {
-  content: "+";
-  position: absolute;
-  color: #8c977d;
-  font: 22px var(--font-mono);
-}
-.scene-orbit::before {
-  left: 20px;
-  top: 35px;
-}
-.scene-orbit::after {
-  right: 0;
-  bottom: 45px;
-}
-.journey-illustration {
-  width: 140px;
-  height: 88px;
-  margin-bottom: 18px;
-  color: var(--brand);
-}
-.journey-illustration svg {
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-.illustration-front {
-  transition: transform 240ms ease;
-}
-.experience-steps article {
-  position: relative;
-}
-.experience-steps article:hover .illustration-front {
-  transform: translateY(-4px);
-}
-.experience-steps article:first-child:hover .illustration-front {
-  transform: translateY(-4px) rotate(7deg);
-  transform-origin: 90px 49px;
-}
 .gallery-library-card {
   position: relative;
   overflow: hidden;
@@ -3199,13 +3115,6 @@ button,
     background-color 180ms ease,
     border-color 180ms ease;
 }
-.atelier-nav a:focus-visible,
-.atelier-text-link:focus-visible,
-.experience-steps a:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 5px;
-  border-radius: 3px;
-}
 @media (hover: hover) and (pointer: fine) {
   .primary-button:hover:not(:disabled) {
     box-shadow: none;
@@ -3214,27 +3123,11 @@ button,
     transform: perspective(900px) translateY(-4px) rotateX(1deg);
     box-shadow: 0 16px 30px #243c3215;
   }
-  .atelier-nav-link:hover,
-  .atelier-studio-link:hover {
-    color: var(--color-earth);
-  }
   .photo-thumb:focus-visible {
     outline-offset: -4px;
   }
 }
-@media (max-width: 640px) {
-  .journey-illustration {
-    float: right;
-    width: 105px;
-    height: 68px;
-    margin: 0 0 10px 15px;
-  }
-  .experience-steps article {
-    display: flow-root;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .illustration-front,
   .photo-select-button,
   .primary-button,
   .secondary-button,
@@ -3245,8 +3138,6 @@ button,
   .textarea {
     transition: none;
   }
-  .experience-steps article:hover .illustration-front,
-  .experience-steps article:first-child:hover .illustration-front,
   .gallery-library-card:hover,
   .primary-button:hover,
   .primary-button:active:not(:disabled),
@@ -3586,34 +3477,6 @@ button:enabled:active {
   border-radius: 3px;
 }
 
-.atelier-auth-links {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.atelier-auth-links .atelier-studio-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-}
-.atelier-signup-link {
-  background: var(--accent);
-  color: white;
-  font-weight: 600;
-}
-@media (max-width: 640px) {
-  .atelier-nav {
-    flex-wrap: wrap;
-    padding-block: 14px;
-    row-gap: 12px;
-  }
-  .atelier-auth-links {
-    flex-basis: 100%;
-    justify-content: flex-end;
-  }
-}
-
 .auth-create-account {
   margin-top: 24px;
   padding-top: 20px;
@@ -3630,15 +3493,7 @@ button:enabled:active {
   justify-content: center;
   min-height: 44px;
 }
-
-/* Consistent icons and comfortable targets without font-dependent glyphs. */
-.arrow-icon {
-  display: inline-block;
-  flex-shrink: 0;
-  vertical-align: middle;
-}
 .auth-panel .inline-actions > a,
-.atelier-footer .information-links > a,
 .help-details summary {
   display: inline-flex;
   align-items: center;
@@ -3649,9 +3504,6 @@ button:enabled:active {
   padding: 12px 18px;
 }
 .information-links {
-  flex-wrap: wrap;
-}
-.atelier-footer {
   flex-wrap: wrap;
 }
 .help-details {

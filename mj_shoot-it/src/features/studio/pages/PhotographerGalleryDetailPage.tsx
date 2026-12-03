@@ -417,10 +417,7 @@ function PhotographerGalleryWorkspace() {
   );
 
   useEffect(() => {
-    if (
-      !accessCredentials ||
-      gallery?.publicationStatus !== "published"
-    ) {
+    if (!accessCredentials || gallery?.publicationStatus !== "published") {
       setClientContact(null);
       setClientContactStatus("loading");
       return;
@@ -1737,8 +1734,8 @@ function PhotographerGalleryWorkspace() {
               ) : null}
               {invitationPublished && clientContactStatus === "error" ? (
                 <output className="muted" aria-live="polite">
-                  Couldn’t load this client’s contact details. Copy the link
-                  and PIN to share them manually.
+                  Couldn’t load this client’s contact details. Copy the link and
+                  PIN to share them manually.
                 </output>
               ) : null}
               {invitationPublished && clientContactStatus === "ready" ? (

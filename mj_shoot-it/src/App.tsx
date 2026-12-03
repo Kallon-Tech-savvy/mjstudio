@@ -1,3 +1,4 @@
+import { Download, Heart, Images } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ActionButton } from "@/components/ActionButton";
@@ -5,6 +6,7 @@ import { ArrowIcon } from "@/components/ArrowIcon";
 import { AuthLayout } from "@/components/AuthLayout";
 import { PasswordField } from "@/components/PasswordField";
 import { PublicInformationLinks } from "@/components/PublicInformationLinks";
+import { Icon } from "@/design-system/Icon";
 import PhotographerGalleriesPage from "@/features/studio/pages/PhotographerGalleriesPage";
 import {
   type ClientRecord,
@@ -18,103 +20,98 @@ import {
   photographerLogout,
 } from "@/lib/api";
 
+const howItWorks = [
+  {
+    icon: Images,
+    title: "Open",
+    text: "Use the private link and six-digit PIN from your photographer.",
+  },
+  {
+    icon: Heart,
+    title: "Choose",
+    text: "Pick your favourites and leave a note on any photo.",
+  },
+  {
+    icon: Download,
+    title: "Download",
+    text: "Save your photos when your photographer enables downloads. Ask for retouching if needed.",
+  },
+];
+
 function HomePage() {
   return (
-    <div className="atelier-home">
-      <a className="skip-link" href="#main-content">
-        Skip to content
-      </a>
-      <nav className="atelier-nav" aria-label="Main navigation">
-        <Link to="/" className="atelier-logo" aria-label="MJ Studio home">
-          MJ <span>STUDIO</span>
+    <main className="home">
+      <header className="home-header">
+        <Link to="/" className="home-logo" aria-label="MJ Studio home">
+          mj<span>STUDIO</span>
         </Link>
-        <div className="atelier-nav-actions">
-          <Link to="/photographer/login" className="atelier-studio-link">
+        <nav aria-label="Main navigation">
+          <Link to="/photographer/login" className="home-nav-link">
             Studio sign in
           </Link>
-          <Link to="/client/access" className="atelier-nav-link">
-            Open gallery <ArrowIcon />
+        </nav>
+      </header>
+
+      <section className="home-hero" aria-labelledby="home-title">
+        <div className="home-hero-copy">
+          <h1 id="home-title">Your photos, ready to choose and keep.</h1>
+          <p className="home-lead">
+            Open your private gallery, pick your favourites, send notes to your
+            photographer, and download your photos.
+          </p>
+          <Link to="/client/access" className="primary-button">
+            Open your gallery <ArrowIcon />
           </Link>
+          <p className="home-help">
+            Use the link and six-digit PIN from your photographer.
+          </p>
         </div>
-      </nav>
+        <figure className="home-hero-photo">
+          <img
+            src="/images/wedding.jpg"
+            alt="A couple sharing a moment at their outdoor wedding"
+            fetchPriority="high"
+            width="1400"
+            height="933"
+          />
+        </figure>
+      </section>
 
-      <main id="main-content" tabIndex={-1}>
-        <section className="atelier-hero" aria-labelledby="home-title">
-          <div className="atelier-copy">
-            <h1 id="home-title">Your photos, ready to review.</h1>
-            <p className="atelier-intro">
-              Open the private gallery your photographer shared to choose
-              favourites and download photos when they’re ready.
-            </p>
-            <div className="atelier-actions">
-              <Link to="/client/access" className="primary-button">
-                Open your gallery <ArrowIcon />
-              </Link>
-            </div>
-            <p className="atelier-reassurance">
-              Have the gallery link and six-digit PIN from your photographer?
-            </p>
-          </div>
-          <figure className="gallery-preview">
-            <img
-              src="/images/wedding.jpg"
-              alt="A couple sharing a moment at their outdoor wedding"
-              fetchPriority="high"
-              width="1400"
-              height="933"
-            />
-          </figure>
-        </section>
+      <section className="home-steps" aria-labelledby="steps-title">
+        <h2 id="steps-title">How it works</h2>
+        <ol>
+          {howItWorks.map((step) => (
+            <li key={step.title}>
+              <span className="home-step-icon">
+                <Icon icon={step.icon} size="lg" />
+              </span>
+              <h3>{step.title}</h3>
+              <p>{step.text}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
 
-        <section
-          className="atelier-experience"
-          aria-labelledby="experience-title"
-        >
-          <div className="experience-heading">
-            <h2 id="experience-title">From gallery to keepsake</h2>
-            <p>Everything you need for the next step, in one place.</p>
-          </div>
-          <ol className="experience-steps">
-            <li>
-              <span className="journey-number" aria-hidden="true">
-                1
-              </span>
-              <h3>Open your gallery</h3>
-              <p>Use the private link and PIN your photographer sent.</p>
-            </li>
-            <li>
-              <span className="journey-number" aria-hidden="true">
-                2
-              </span>
-              <h3>Choose your favourites</h3>
-              <p>Review the photos and save the ones you want to keep close.</p>
-            </li>
-            <li>
-              <span className="journey-number" aria-hidden="true">
-                3
-              </span>
-              <h3>Download when ready</h3>
-              <p>
-                Get your photos when your photographer makes them available.
-              </p>
-            </li>
-          </ol>
-        </section>
-      </main>
-      <footer className="atelier-footer">
-        <Link to="/" className="atelier-footer-brand">
-          mj studio
+      <section className="home-studio" aria-labelledby="studio-title">
+        <div>
+          <h2 id="studio-title">Are you a photographer?</h2>
+          <p>
+            Create a private studio to deliver galleries, collect selections and
+            see what needs attention.
+          </p>
+        </div>
+        <Link to="/photographer/create-account" className="secondary-button">
+          Create account
         </Link>
-        <p>For photographers</p>
-        <Link
-          to="/photographer/create-account"
-          className="photographer-account-link"
-        >
-          Create account <ArrowIcon />
+      </section>
+
+      <footer className="home-footer">
+        <Link to="/" className="home-footer-brand">
+          mj studio
         </Link>
         <PublicInformationLinks />
       </footer>
-    </div>
+    </main>
   );
 }
 
