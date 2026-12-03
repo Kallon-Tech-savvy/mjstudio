@@ -7,6 +7,7 @@ import "./tailwind.css";
 import "./styles/client-session.css";
 import "./styles/home.css";
 import "./styles/auth.css";
+import "./styles/studio.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("The application root is missing.");

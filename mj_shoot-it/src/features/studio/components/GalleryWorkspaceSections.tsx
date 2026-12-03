@@ -18,7 +18,10 @@ export function StudioSelectionReview({
       <div className="panel-header compact-header">
         <div>
           <p className="eyebrow">Client decision</p>
-          <h2>{selection.length} photographs selected</h2>
+          <h2>
+            {selection.length}{" "}
+            {selection.length === 1 ? "photograph" : "photographs"} selected
+          </h2>
           <p className="muted">
             Received
             {submittedAt ? ` · ${new Date(submittedAt).toLocaleString()}` : ""}.

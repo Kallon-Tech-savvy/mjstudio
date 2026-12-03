@@ -1,3 +1,4 @@
+import { ArrowDown } from "lucide-react";
 import type { FormEvent } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -10,6 +11,7 @@ import {
 import { ActionButton } from "@/components/ActionButton";
 import { CollectionControls } from "@/components/CollectionControls";
 import { ModalDialog } from "@/components/ModalDialog";
+import { Icon } from "@/design-system/Icon";
 import {
   StudioDeliverySection,
   StudioFeedbackReview,
@@ -1170,7 +1172,7 @@ function PhotographerGalleryWorkspace() {
             creating this draft.
           </p>
           <a className="primary-button" href="#photo-upload">
-            Add photographs ↓
+            Add photographs <Icon icon={ArrowDown} size="sm" />
           </a>
         </section>
       ) : null}

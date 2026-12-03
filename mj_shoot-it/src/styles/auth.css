@@ -30,14 +30,6 @@
   background: transparent;
   box-shadow: none;
 }
-.auth-panel .eyebrow {
-  margin-bottom: var(--space-2);
-  font-size: 0.875rem;
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--muted);
-}
 .auth-page-heading {
   font-size: clamp(2rem, 3.5vw, 2.5rem);
   line-height: 1.1;
