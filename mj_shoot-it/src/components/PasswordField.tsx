@@ -62,7 +62,10 @@ export function PasswordField({
         {label}
       </label>
 
-      <div className="pf-control relative rounded-ma-md" data-invalid={error ? true : undefined}>
+      <div
+        className="pf-control relative rounded-ma-md"
+        data-invalid={error ? true : undefined}
+      >
         <input
           ref={inputRef}
           id={id}
@@ -107,13 +110,13 @@ export function PasswordField({
       </div>
 
       {/* The live region stays mounted so screen readers announce changes. */}
-      <div role="status" className="empty:-mt-2">
+      <output aria-live="polite" className="empty:-mt-2">
         {capsLock ? (
           <p id={capsId} className="pf-message m-0 text-[13px] font-normal text-ma-earth">
             Caps Lock is on
           </p>
         ) : null}
-      </div>
+      </output>
 
       {help ? (
         <p
@@ -125,7 +128,10 @@ export function PasswordField({
       ) : null}
 
       {error ? (
-        <p id={errorId} className="field-error pf-message m-0 text-sm font-normal text-red-800">
+        <p
+          id={errorId}
+          className="field-error pf-message m-0 text-sm font-normal text-red-800"
+        >
           {error}
         </p>
       ) : null}
@@ -149,6 +155,7 @@ const iconProps = {
 function VisibilityIcon({ revealed }: { revealed: boolean }) {
   return (
     <svg {...iconProps} className="pf-eye" data-revealed={revealed}>
+      <title>Toggle password visibility</title>
       <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
       <circle className="pf-pupil" cx="12" cy="12" r="3" />
       <path className="pf-slash" d="M3 3l18 18" pathLength={1} />
