@@ -327,6 +327,9 @@ function PhotographerDashboardPage() {
           <Link to="/photographer/galleries" className="secondary-button">
             Manage galleries
           </Link>
+          <Link to="/photographer/clients" className="secondary-button">
+            Client directory
+          </Link>
           <button type="button" className="button-ghost" onClick={handleLogout}>
             Log out
           </button>
