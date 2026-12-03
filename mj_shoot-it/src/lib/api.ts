@@ -49,6 +49,10 @@ export type ClientRecord = {
   name: string;
   email?: string | null;
   phone?: string | null;
+  preferredContactChannel?: "none" | "whatsapp" | "email";
+  contactConsentStatus?: "unknown" | "opted_in" | "opted_out";
+  contactConsentRecordedAt?: string | null;
+  contactConsentSource?: string | null;
   studioId?: string;
   [key: string]: unknown;
 };
@@ -307,7 +311,14 @@ export async function listGalleries(
   );
 }
 
-export type NewClientInput = { name: string; email?: string; phone?: string };
+export type NewClientInput = {
+  name: string;
+  email?: string;
+  phone?: string;
+  preferredContactChannel?: "none" | "whatsapp" | "email";
+  contactConsentStatus?: "unknown" | "opted_in" | "opted_out";
+  contactConsentSource?: string;
+};
 
 /** Provide exactly one of `clientId` (existing client) or `newClient` (created together with the gallery). */
 export async function createGallery(input: {

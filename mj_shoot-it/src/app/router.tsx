@@ -6,6 +6,7 @@ import {
 } from "@/components/AccountPages";
 
 import { PrivacyPage, SupportPage } from "@/components/PublicInformationPages";
+import ReviewModePage from "@/features/review/ReviewModePage";
 
 type AppRouterProps = {
   home: ReactNode;
@@ -36,6 +37,7 @@ export default function AppRouter({
     <BrowserRouter>
       <Routes>
         <Route path="/" element={home} />
+        <Route path="/review" element={<ReviewModePage />} />
         <Route path="/support" element={<SupportPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/photographer/login" element={photographerLogin} />
