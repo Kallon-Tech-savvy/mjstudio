@@ -1,4 +1,10 @@
-import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  type FormEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ApiError,
@@ -35,7 +41,9 @@ export default function ClientDirectoryPage() {
     if (!term) return clients;
     return clients.filter((client) =>
       [client.name, client.email, client.phone].some((value) =>
-        String(value ?? "").toLocaleLowerCase().includes(term),
+        String(value ?? "")
+          .toLocaleLowerCase()
+          .includes(term),
       ),
     );
   }, [clients, query]);
@@ -150,9 +158,7 @@ export default function ClientDirectoryPage() {
           {error}
         </div>
       ) : null}
-      {notice ? (
-        <output className="success-message">{notice}</output>
-      ) : null}
+      {notice ? <output className="success-message">{notice}</output> : null}
 
       {loading ? (
         <output className="panel library-message">
@@ -223,10 +229,7 @@ export default function ClientDirectoryPage() {
                   </p>
                 </div>
 
-                <fieldset
-                  disabled={!canEdit || saving}
-                  className="space-y-4"
-                >
+                <fieldset disabled={!canEdit || saving} className="space-y-4">
                   <label className="field block">
                     <span>Client name</span>
                     <input
