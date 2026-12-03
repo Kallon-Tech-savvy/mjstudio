@@ -78,8 +78,6 @@ export default function ClientDirectoryPage() {
     setChannel(selected.preferredContactChannel ?? "none");
     setConsent(selected.contactConsentStatus ?? "unknown");
     setConsentSource(selected.contactConsentSource ?? "");
-    setNotice("");
-    setError("");
   }, [selected]);
 
   const optedInNeedsDetail =
@@ -182,7 +180,11 @@ export default function ClientDirectoryPage() {
                   <li key={client.clientId}>
                     <button
                       type="button"
-                      onClick={() => setSelectedId(client.clientId)}
+                      onClick={() => {
+                        setSelectedId(client.clientId);
+                        setNotice("");
+                        setError("");
+                      }}
                       aria-pressed={selectedId === client.clientId}
                       className={`w-full rounded-lg px-3 py-3 text-left transition-colors ${
                         selectedId === client.clientId
