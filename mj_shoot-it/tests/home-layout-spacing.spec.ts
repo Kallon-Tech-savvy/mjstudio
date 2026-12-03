@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-for (const width of [390, 768, 1440]) {
+for (const width of [360, 390, 768, 1440]) {
   test(`home composition keeps intentional spacing at ${width}px`, async ({
     page,
   }) => {
@@ -11,7 +11,7 @@ for (const width of [390, 768, 1440]) {
     await expect(hero).toBeVisible();
     await expect(
       page.getByRole("heading", {
-        name: "The moment was yours. Keep the feeling.",
+        name: "Your photos, ready to review.",
       }),
     ).toBeVisible();
     const layout = await page.evaluate(() => {
@@ -58,3 +58,39 @@ for (const width of [390, 768, 1440]) {
     expect(layout.overflow).toEqual([]);
   });
 }
+
+test("home guides clients first and supports keyboard navigation", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+
+  const skipLink = page.getByRole("link", { name: "Skip to content" });
+  const main = page.getByRole("main");
+  await page.keyboard.press("Tab");
+  await expect(skipLink).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(main).toBeFocused();
+
+  await expect(
+    page.getByRole("link", { name: "Open your gallery" }),
+  ).toHaveAttribute("href", "/client/access");
+  await expect(
+    page.getByRole("link", { name: "Studio sign in" }),
+  ).toBeVisible();
+  await expect(page.getByRole("list").getByRole("listitem")).toHaveCount(3);
+  await expect(
+    page.getByRole("link", { name: "Create account" }),
+  ).toBeVisible();
+
+  const header = page.getByRole("navigation", { name: "Main navigation" });
+  const headerLayout = await header.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      flexWrap: style.flexWrap,
+      overflow: element.scrollWidth > element.clientWidth,
+    };
+  });
+  expect(headerLayout.flexWrap).toBe("nowrap");
+  expect(headerLayout.overflow).toBe(false);
+});
