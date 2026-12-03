@@ -60,7 +60,7 @@ export function NewGalleryForm({ clients, onCreated }: Props) {
               newClient: {
                 name: choice.name,
                 email: choice.email,
-                phone: choice.phone,
+                phone: choice.phone,\n                preferredContactChannel: choice.preferredContactChannel,\n                contactConsentStatus: choice.contactConsentStatus,
               },
               name: name.trim(),
               expiresAt: null,
