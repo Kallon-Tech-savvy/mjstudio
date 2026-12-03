@@ -112,9 +112,12 @@ export function PasswordField({
       {/* The live region stays mounted so screen readers announce changes. */}
       <output aria-live="polite" className="empty:-mt-2">
         {capsLock ? (
-          <p id={capsId} className="pf-message m-0 text-[13px] font-normal text-ma-earth">
+          <span
+            id={capsId}
+            className="pf-message m-0 text-[13px] font-normal text-ma-earth"
+          >
             Caps Lock is on
-          </p>
+          </span>
         ) : null}
       </output>
 
