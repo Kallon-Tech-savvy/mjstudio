@@ -46,6 +46,7 @@ function HomePage() {
           mj<span>STUDIO</span>
         </Link>
         <nav aria-label="Main navigation">
+          <Link to="/review" className="home-nav-link">Product review</Link>
           <Link to="/photographer/login" className="home-nav-link">
             Studio sign in
           </Link>
