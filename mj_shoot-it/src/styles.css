@@ -39,12 +39,6 @@ textarea {
   padding: clamp(32px, 4vw, 56px) 0 clamp(56px, 6vw, 80px);
 }
 
-.auth-shell {
-  display: grid;
-  place-items: center;
-  min-height: 100vh;
-}
-
 .panel {
   background: var(--panel-bg);
   border: 1px solid var(--line);
@@ -313,11 +307,6 @@ select:focus-visible,
 textarea:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
-}
-
-.auth-panel {
-  width: min(540px, calc(100vw - 30px));
-  padding: clamp(24px, 4vw, 40px);
 }
 
 .auth-panel .panel-header {
@@ -2529,35 +2518,6 @@ body {
   box-shadow: var(--shadow);
   border-radius: 12px;
   border-top: 3px solid #a8b59c;
-}
-.auth-shell {
-  position: relative;
-  isolation: isolate;
-}
-.auth-shell::before {
-  content: "";
-  position: fixed;
-  inset: 0 55% 0 0;
-  z-index: -1;
-  background:
-    linear-gradient(#233c3230, #233c3280),
-    url("/images/wedding.jpg") center / cover;
-}
-.auth-panel {
-  box-shadow: 0 24px 70px #213e3226;
-  border-top: 4px solid var(--brand);
-}
-.auth-panel .inline-actions {
-  margin-top: 24px;
-  font-size: 0.85rem;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-@media (max-width: 640px) {
-  .auth-shell::before {
-    inset: 0;
-    opacity: 0.2;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .client-photo-grid .photo-thumb img {
