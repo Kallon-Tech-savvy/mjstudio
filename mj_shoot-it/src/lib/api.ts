@@ -300,6 +300,27 @@ export async function getClient(clientId: string): Promise<ClientRecord> {
   );
 }
 
+export type UpdateClientInput = {
+  name?: string;
+  email?: string | null;
+  phone?: string | null;
+  preferredContactChannel?: "none" | "whatsapp" | "email";
+  contactConsentStatus?: "unknown" | "opted_in" | "opted_out";
+  contactConsentSource?: string | null;
+};
+
+export async function updateClient(
+  clientId: string,
+  input: UpdateClientInput,
+): Promise<ClientRecord> {
+  return normalizeClient(
+    await apiRequest<Record<string, unknown>>(
+      `/clients/${encodeURIComponent(clientId)}`,
+      { method: "PATCH", body: JSON.stringify(input) },
+    ),
+  );
+}
+
 export async function listGalleries(
   page = 1,
   limit = 20,
