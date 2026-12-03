@@ -3673,4 +3673,548 @@ button:enabled:active {
   margin-top: 20px;
 }
 
+/* Homepage: one clear client action, with studio access kept secondary. */
+.atelier-home {
+  max-width: 1600px;
+  margin: auto;
+  padding: 0 5%;
+  background: none;
+}
+.skip-link {
+  position: fixed;
+  z-index: 10;
+  top: 8px;
+  left: 8px;
+  padding: 12px 16px;
+  transform: translateY(-150%);
+  color: var(--color-white);
+  background: var(--color-forest);
+  border-radius: var(--radius-control);
+}
+.skip-link:focus {
+  transform: translateY(0);
+}
+.atelier-nav {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 80px;
+  padding-block: 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.atelier-nav::after {
+  content: none;
+}
+.atelier-logo {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-height: 44px;
+  font: 32px / 1 var(--font-display);
+  letter-spacing: -1px;
+}
+.atelier-logo span {
+  align-self: auto;
+  padding: 0;
+  font: 600 10px / 1 var(--font-ui);
+  letter-spacing: 1px;
+}
+.atelier-nav-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+}
+.atelier-nav-link,
+.atelier-studio-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+}
+.atelier-nav-link {
+  gap: 12px;
+  padding: 10px 16px;
+  color: var(--color-white);
+  background: var(--color-forest);
+  border-radius: var(--radius-control);
+  font-size: 14px;
+  font-weight: 600;
+}
+.atelier-nav-link:hover {
+  background: var(--color-moss);
+}
+.atelier-studio-link {
+  padding: 8px 4px;
+  color: var(--ink);
+  text-underline-offset: 4px;
+}
+.atelier-studio-link:hover {
+  text-decoration: underline;
+}
+.atelier-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: center;
+  min-height: 0;
+  gap: clamp(32px, 5vw, 72px);
+  padding: clamp(56px, 7vw, 88px) 0 clamp(64px, 8vw, 104px);
+}
+.atelier-copy h1 {
+  max-width: 16ch;
+  margin: 0;
+  font-size: clamp(48px, 5.2vw, 76px);
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+}
+.atelier-intro {
+  max-width: 46ch;
+  margin: 22px 0 28px;
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1.65;
+}
+.atelier-actions {
+  display: flex;
+  align-items: center;
+}
+.atelier-actions .primary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  min-height: 52px;
+  padding: 12px 20px;
+  font-size: 15px;
+  font-weight: 600;
+  box-shadow: none;
+}
+.atelier-reassurance {
+  max-width: 42ch;
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.gallery-preview {
+  width: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--panel-alt);
+  border-radius: var(--radius-lg);
+}
+.gallery-preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+}
+.atelier-experience {
+  padding: clamp(56px, 6vw, 80px) 0 clamp(64px, 7vw, 88px);
+  border-top: 1px solid var(--line);
+}
+.experience-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.experience-heading h2 {
+  margin: 0;
+  font-size: clamp(30px, 3.2vw, 40px);
+}
+.experience-heading > p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+.experience-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(24px, 4vw, 48px);
+  margin: 40px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.experience-steps li {
+  min-width: 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.journey-number {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--brand-dark);
+  background: var(--panel-alt);
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 600;
+}
+.experience-steps h3 {
+  margin: 16px 0 8px;
+  font-size: 21px;
+}
+.experience-steps p {
+  max-width: 34ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.65;
+}
+.atelier-footer {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 28px 0;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+}
+.atelier-footer-brand {
+  color: var(--ink);
+  font: 24px var(--font-display);
+}
+.atelier-footer p {
+  margin: 0;
+}
+.atelier-footer .photographer-account-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-left: auto;
+  text-underline-offset: 4px;
+}
+.atelier-footer .photographer-account-link:hover {
+  text-decoration: underline;
+}
+@media (max-width: 700px) {
+  .experience-steps {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .experience-steps p {
+    max-width: 50ch;
+  }
+}
+@media (max-width: 640px) {
+  .atelier-nav {
+    min-height: 72px;
+    gap: 8px;
+  }
+  .atelier-logo {
+    gap: 5px;
+    font-size: 27px;
+  }
+  .atelier-logo span {
+    font-size: 8px;
+  }
+  .atelier-nav-actions {
+    gap: 8px;
+  }
+  .atelier-nav-link {
+    gap: 7px;
+    padding: 9px 11px;
+    font-size: 12px;
+  }
+  .atelier-studio-link {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .atelier-hero {
+    grid-template-columns: 1fr;
+    gap: 32px;
+    padding: 56px 0 64px;
+  }
+  .atelier-copy h1 {
+    max-width: 14ch;
+    font-size: clamp(44px, 11vw, 56px);
+  }
+  .atelier-intro {
+    margin: 18px 0 24px;
+    font-size: 16px;
+  }
+  .atelier-actions .primary-button {
+    width: 100%;
+  }
+  .atelier-reassurance {
+    margin-top: 12px;
+  }
+  .experience-heading {
+    display: grid;
+    gap: 8px;
+  }
+  .experience-heading > p {
+    font-size: 14px;
+  }
+  .atelier-footer {
+    flex-wrap: wrap;
+    gap: 12px 20px;
+  }
+  .atelier-footer .photographer-account-link {
+    width: 100%;
+    margin-left: 0;
+  }
+  .auth-shell::before {
+    inset: 0;
+    opacity: 0.2;
+  }
+}
+@media (max-width: 360px) {
+  .atelier-home {
+    padding-inline: 4%;
+  }
+  .atelier-logo {
+    font-size: 24px;
+  }
+  .atelier-logo span {
+    font-size: 7px;
+  }
+  .atelier-nav-actions {
+    gap: 4px;
+  }
+  .atelier-studio-link {
+    font-size: 11px;
+  }
+  .atelier-nav-link {
+    gap: 4px;
+    padding-inline: 8px;
+    font-size: 11px;
+  }
+}
+
+/* Public auth surfaces: full-height split at desktop, calm single-column at phone widths. */
+.auth-layout-shell {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.95fr) minmax(520px, 1.05fr);
+  width: 100%;
+  min-height: 100vh;
+  background: var(--page-bg);
+}
+.auth-layout-visual {
+  position: relative;
+  min-height: 100vh;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgb(36 60 50 / 8%), rgb(36 60 50 / 38%)),
+    url("/images/wedding.jpg") center / cover;
+}
+.auth-layout-mark {
+  position: absolute;
+  bottom: 32px;
+  left: 40px;
+  color: white;
+  font: 38px / 1 var(--font-display);
+  text-shadow: 0 2px 18px rgb(20 32 27 / 35%);
+}
+.auth-layout-mark span {
+  margin-left: 6px;
+  font: 600 10px / 1 var(--font-ui);
+  letter-spacing: 2px;
+}
+.auth-layout-content {
+  display: grid;
+  align-items: center;
+  width: 100%;
+  min-height: 100vh;
+  padding: clamp(32px, 5vw, 72px);
+  background: var(--page-bg);
+}
+.auth-layout-content > .auth-panel {
+  width: min(520px, 100%);
+  margin: 0 auto;
+  padding: clamp(28px, 4vw, 44px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  background: var(--panel-bg);
+  box-shadow: var(--shadow);
+}
+.auth-layout-content .auth-page-heading {
+  margin: 0;
+  text-wrap: balance;
+}
+.auth-layout-content .auth-panel .panel-header {
+  display: grid;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+.auth-layout-content .auth-panel .panel-header .eyebrow {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.auth-layout-content .auth-panel .panel-header h1 {
+  margin: 0;
+  font-size: clamp(36px, 4vw, 48px);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+}
+.auth-layout-content .auth-panel .panel-header > :last-child {
+  max-width: 46ch;
+  line-height: 1.6;
+}
+.auth-layout-content .stack,
+.auth-layout-content .form-stack {
+  display: grid;
+  gap: 20px;
+  margin-top: 0;
+}
+.auth-layout-content .field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  font-weight: 600;
+}
+.auth-layout-content .field input,
+.auth-layout-content .field textarea {
+  min-width: 0;
+  width: 100%;
+  min-height: 48px;
+  padding-inline: 14px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--panel-bg);
+  color: var(--ink);
+}
+.client-access-shell .field input {
+  padding-inline: 24px;
+}
+.auth-layout-content .field small,
+.auth-layout-content .field-help {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.auth-layout-content .remember-login {
+  min-height: 44px;
+  align-items: center;
+  gap: 10px;
+}
+.auth-layout-content .primary-button,
+.auth-layout-content .secondary-button,
+.auth-layout-content .button-ghost {
+  width: 100%;
+  min-height: 48px;
+  box-shadow: none;
+}
+.auth-layout-content .auth-create-account {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 16px;
+  align-items: center;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.auth-layout-content .auth-create-account p {
+  margin: 0;
+}
+.auth-layout-content .auth-create-account .field-help {
+  grid-column: 1 / -1;
+}
+.auth-layout-content .auth-create-account .secondary-button {
+  width: auto;
+  min-height: 44px;
+  padding-inline: 14px;
+}
+.auth-layout-content > .auth-panel > .inline-actions,
+.auth-layout-content .inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 18px;
+  margin-top: 18px;
+  font-size: 13px;
+}
+.auth-layout-content .inline-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.auth-layout-content .information-links {
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.auth-layout-content .help-details {
+  margin: 18px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.auth-layout-content .help-details summary {
+  min-height: 44px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.auth-layout-content .error-box {
+  margin: 0;
+}
+
+@media (max-width: 860px) {
+  .auth-layout-shell {
+    grid-template-columns: 280px minmax(0, 1fr);
+  }
+  .auth-layout-content {
+    padding: 32px 24px;
+  }
+  .auth-layout-content > .auth-panel {
+    padding: 36px;
+  }
+}
+@media (max-width: 640px) {
+  .auth-layout-shell {
+    display: block;
+    min-height: 100vh;
+  }
+  .auth-layout-visual {
+    min-height: 180px;
+    height: 180px;
+  }
+  .auth-layout-mark {
+    bottom: 20px;
+    left: 20px;
+    font-size: 30px;
+  }
+  .auth-layout-content {
+    display: block;
+    min-height: calc(100vh - 180px);
+    padding: 20px 16px 32px;
+  }
+  .auth-layout-content > .auth-panel,
+  .client-access-shell .auth-panel {
+    width: 100%;
+    max-width: none;
+    padding: 32px;
+    border-radius: var(--radius-lg);
+  }
+  .auth-layout-content .auth-panel .panel-header h1 {
+    font-size: 34px;
+  }
+  .auth-layout-content .auth-create-account {
+    grid-template-columns: 1fr;
+  }
+  .auth-layout-content .auth-create-account .secondary-button {
+    width: 100%;
+  }
+  .auth-layout-content > .auth-panel > .inline-actions,
+  .auth-layout-content .inline-actions {
+    gap: 0 14px;
+  }
+}
+
 }
