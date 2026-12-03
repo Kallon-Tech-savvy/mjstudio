@@ -68,6 +68,7 @@
   --space-8: 32px;
   --space-10: 40px;
   --space-12: 48px;
+  --space-16: 64px;
   --content-width: 1200px;
   --state-success-bg: #e6efe7;
   --state-success-ink: #28543b;
@@ -110,6 +111,8 @@ textarea {
   color: #292724;
 }
 .icon {
+  display: inline-block;
+  vertical-align: middle;
   width: var(--icon-md);
   height: var(--icon-md);
   flex-shrink: 0;
