@@ -111,7 +111,7 @@ function HomePage() {
         </Link>
         <PublicInformationLinks />
       </footer>
-    </div>
+    </main>
   );
 }
 
