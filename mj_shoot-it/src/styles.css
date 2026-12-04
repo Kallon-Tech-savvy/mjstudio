@@ -2,6 +2,7 @@
 @import "../reset.css" layer(base);
 @import "./styles/tokens.css" layer(base);
 @import "./styles/client-session.css" layer(components);
+@import "./styles/home.css" layer(components);
 
 @layer components {
 
