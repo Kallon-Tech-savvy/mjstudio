@@ -40,7 +40,10 @@ const howItWorks = [
 
 function HomePage() {
   return (
-    <main className="home">
+    <main className="home" id="main-content" tabIndex={-1}>
+      <a className="skip-link" href="#main-content">
+        Skip to content
+      </a>
       <header className="home-header">
         <Link to="/" className="home-logo" aria-label="MJ Studio home">
           mj<span>STUDIO</span>
