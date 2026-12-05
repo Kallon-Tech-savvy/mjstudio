@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { StatusBadge } from "./StatusBadge";
+import { Badge as StatusBadge } from "@/design-system/Badge";
 
 /** Keep the next action visible; progressively disclose policy details. */
 export function ClientDeliveryStatus({
