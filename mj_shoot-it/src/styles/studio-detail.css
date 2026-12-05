@@ -28,7 +28,7 @@
   font-weight: 600;
 }
 .studio-gallery-workspace .photo-upload-picker > small {
-  color: var(--muted);
+  color: var(--color-ink);
 }
 .studio-gallery-workspace .photo-upload-picker input[type="file"] {
   position: absolute;
@@ -63,7 +63,7 @@
   white-space: nowrap;
 }
 .studio-gallery-workspace .saved-photo-icon {
-  color: var(--muted);
+  color: var(--color-ink);
 }
 .studio-gallery-workspace .spaced-list:has(.saved-photo-row) {
   display: grid;

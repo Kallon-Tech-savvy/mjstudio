@@ -41,14 +41,14 @@
 
 .gallery-workflow-next:focus-visible,
 .gallery-workflow-step a:focus-visible {
-  outline: 3px solid var(--focus);
+  outline: 3px solid var(--color-earth);
   outline-offset: 3px;
 }
 
 .gallery-workflow-intro {
   max-width: 760px;
   margin: -4px 0 16px;
-  color: var(--muted);
+  color: var(--color-ink);
   line-height: 1.55;
 }
 
@@ -72,7 +72,7 @@
   border-top: 1px solid var(--line);
   border-radius: 0;
   background: transparent;
-  color: var(--ink);
+  color: var(--color-forest);
   text-decoration: none;
   transition:
     border-color 140ms ease,
@@ -86,7 +86,7 @@
   place-items: center;
   border: 1px solid var(--control-border);
   border-radius: 50%;
-  color: var(--muted);
+  color: var(--color-ink);
   font-size: 0.72rem;
   font-variant-numeric: tabular-nums;
 }
@@ -99,23 +99,23 @@
 
 .gallery-workflow-state {
   grid-column: 2;
-  color: var(--muted);
+  color: var(--color-ink);
   font-size: 0.75rem;
   line-height: 1.2;
 }
 
 .gallery-workflow-step.is-complete .gallery-workflow-marker {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--ink);
+  border-color: var(--color-earth);
+  background: var(--color-earth);
+  color: var(--color-forest);
 }
 
 .gallery-workflow-step.is-current a {
-  border-top-color: var(--brand);
+  border-top-color: var(--color-moss);
 }
 
 .gallery-workflow-step.is-current .gallery-workflow-marker {
-  border-color: var(--brand);
+  border-color: var(--color-moss);
   color: var(--brand-dark);
 }
 

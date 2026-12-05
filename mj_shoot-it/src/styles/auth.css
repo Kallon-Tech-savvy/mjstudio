@@ -46,11 +46,11 @@
   padding-inline: 0;
 }
 .auth-panel .inline-actions a {
-  color: var(--muted);
+  color: var(--color-ink);
   text-decoration: none;
 }
 .auth-panel .inline-actions a:hover {
-  color: var(--ink);
+  color: var(--color-forest);
   text-decoration: underline;
   text-underline-offset: 4px;
 }

@@ -18,13 +18,13 @@
   gap: var(--space-2);
   font: 400 2.25rem / 1 var(--font-display);
   letter-spacing: -0.03em;
-  color: var(--ink);
+  color: var(--color-forest);
   text-decoration: none;
 }
 .home-logo span {
   font: 500 0.75rem / 1 var(--font-ui);
   letter-spacing: 0.14em;
-  color: var(--muted);
+  color: var(--color-ink);
 }
 .home-nav-link {
   display: inline-flex;
@@ -33,7 +33,7 @@
   padding: 0 var(--space-3);
   font-size: 0.9375rem;
   font-weight: 500;
-  color: var(--ink);
+  color: var(--color-forest);
   text-decoration: none;
 }
 .home-nav-link:hover {
@@ -54,19 +54,19 @@
   font-size: clamp(2.5rem, 5vw, 3.75rem);
   line-height: 1.08;
   letter-spacing: -0.025em;
-  color: var(--ink);
+  color: var(--color-forest);
 }
 .home-lead {
   max-width: 32rem;
   margin: var(--space-6) 0 var(--space-8);
   font-size: 1.125rem;
   line-height: 1.6;
-  color: var(--muted);
+  color: var(--color-ink);
 }
 .home-help {
   margin: var(--space-4) 0 0;
   font-size: 0.875rem;
-  color: var(--muted);
+  color: var(--color-ink);
 }
 .home-hero-photo {
   margin: 0;
@@ -90,7 +90,7 @@
   margin: 0;
   font-size: 2rem;
   line-height: 1.15;
-  color: var(--ink);
+  color: var(--color-forest);
 }
 .home-steps ol {
   display: grid;
@@ -116,14 +116,14 @@
   font-size: 1.125rem;
   font-weight: 600;
   letter-spacing: 0;
-  color: var(--ink);
+  color: var(--color-forest);
 }
 .home-steps li p {
   max-width: 24rem;
   margin: 0;
   font-size: 0.9375rem;
   line-height: 1.6;
-  color: var(--muted);
+  color: var(--color-ink);
 }
 
 .home-studio {
@@ -141,7 +141,7 @@
 .home-studio p {
   max-width: 34rem;
   margin: var(--space-2) 0 0;
-  color: var(--muted);
+  color: var(--color-ink);
   line-height: 1.6;
 }
 
@@ -157,7 +157,7 @@
 }
 .home-footer-brand {
   font: 400 1.25rem / 1 var(--font-display);
-  color: var(--ink);
+  color: var(--color-forest);
   text-decoration: none;
 }
 .home-footer .information-links {
@@ -169,7 +169,7 @@
   min-height: var(--control-min-size);
   padding: 0 var(--space-2);
   font-size: 0.875rem;
-  color: var(--muted);
+  color: var(--color-ink);
 }
 
 @media (max-width: 860px) {
