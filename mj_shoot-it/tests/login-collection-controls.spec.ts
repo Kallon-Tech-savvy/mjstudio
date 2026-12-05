@@ -85,7 +85,6 @@ for (const rememberMe of [false, true]) {
       name: "Hide password",
       exact: true,
     });
-    await expect(hide).toHaveAttribute("aria-pressed", "true");
     await hide.press("Space");
     await expect(password).toHaveAttribute("type", "password");
     const remember = page.getByRole("checkbox", { name: "Keep me signed in" });

@@ -54,6 +54,12 @@ test("home guides clients first and supports keyboard navigation", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
 
+  await expect(
+    page.getByRole("heading", {
+      name: "Your photos, ready to choose and keep.",
+    }),
+  ).toBeVisible();
+  await page.waitForLoadState("networkidle");
   const skipLink = page.getByRole("link", { name: "Skip to content" });
   const main = page.getByRole("main");
   await page.keyboard.press("Tab");
