@@ -1,3 +1,5 @@
+import { Image } from "lucide-react";
+import { Icon } from "@/design-system/Icon";
 import type {
   StudioDeliveryDetails,
   StudioFeedback,
@@ -331,6 +333,7 @@ export function StudioPhotoList({
       ) : (
         photos.map((photo) => (
           <li key={photo.photoId} className="list-row saved-photo-row">
+            <Icon icon={Image} size="md" className="saved-photo-icon" />
             <div>
               <strong>{photo.filename}</strong>
               <small>
