@@ -6,6 +6,7 @@ import { ArrowIcon } from "@/components/ArrowIcon";
 import { AuthLayout } from "@/components/AuthLayout";
 import { PasswordField } from "@/components/PasswordField";
 import { PublicInformationLinks } from "@/components/PublicInformationLinks";
+import { ButtonLink } from "@/design-system/Button";
 import { Icon } from "@/design-system/Icon";
 import PhotographerGalleriesPage from "@/features/studio/pages/PhotographerGalleriesPage";
 import {
@@ -65,9 +66,9 @@ function HomePage() {
             Open your private gallery, pick your favourites, send notes to your
             photographer, and download your photos.
           </p>
-          <Link to="/client/access" className="primary-button">
+          <ButtonLink to="/client/access">
             Open your gallery <ArrowIcon />
-          </Link>
+          </ButtonLink>
           <p className="home-help">
             Use the link and six-digit PIN from your photographer.
           </p>
@@ -106,9 +107,9 @@ function HomePage() {
             see what needs attention.
           </p>
         </div>
-        <Link to="/photographer/create-account" className="secondary-button">
+        <ButtonLink to="/photographer/create-account" variant="secondary">
           Create account
-        </Link>
+        </ButtonLink>
       </section>
 
       <footer className="home-footer">
@@ -238,9 +239,9 @@ function PhotographerLoginPage() {
 
       <div className="auth-create-account">
         <p>New to MJ Studio?</p>
-        <Link to="/photographer/create-account" className="secondary-button">
+        <ButtonLink to="/photographer/create-account" variant="secondary">
           Create account
-        </Link>
+        </ButtonLink>
         <p className="field-help">
           Verify your email to create your own private studio.
         </p>
