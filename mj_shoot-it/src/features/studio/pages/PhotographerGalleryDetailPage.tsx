@@ -1,4 +1,4 @@
-import { ArrowDown } from "lucide-react";
+import { ArrowDown, ImagePlus } from "lucide-react";
 import type { FormEvent } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -1394,7 +1394,9 @@ function PhotographerGalleryWorkspace() {
             </div>
           </div>
           <label className="field photo-upload-picker">
+            <Icon icon={ImagePlus} size="xl" />
             <span>Select photos to upload</span>
+            <small>JPG, PNG or HEIC. Choose as many as you like.</small>
             <input
               type="file"
               accept="image/*"
