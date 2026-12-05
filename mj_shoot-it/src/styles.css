@@ -1133,8 +1133,6 @@ textarea:focus-visible {
   margin-left: 10px;
   color: var(--on-dark-accent);
   font-size: 0.72rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .viewer-image-wrap {
@@ -1579,8 +1577,6 @@ textarea:focus-visible {
   padding: 4px 10px;
   font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
   border-radius: 2px;
 }
 
@@ -1656,8 +1652,6 @@ textarea:focus-visible {
 
 .studio-photo-feedback-panel h4 {
   font-size: 0.85rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--muted);
   margin-bottom: 10px;
 }
@@ -3340,8 +3334,6 @@ button:enabled:active {
   margin: 0;
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 .auth-layout-content .auth-panel .panel-header h1 {
   margin: 0;
@@ -3531,7 +3523,7 @@ button:enabled:active {
 .review-boundary-note{margin:24px 0 0;padding:16px 18px;border-left:3px solid var(--accent);background:var(--panel-bg);color:var(--muted);line-height:1.7}
 .review-roadmap{display:grid;gap:0}
 .review-roadmap-item{display:grid;grid-template-columns:100px 1fr;gap:20px;padding:20px 0;border-top:1px solid var(--line)}
-.review-roadmap-item>span{color:var(--brand-dark);font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.review-roadmap-item>span{color:var(--brand-dark);font-size:.78rem;font-weight:700}
 .review-roadmap-item h3{margin-top:0}
 .review-footer{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;padding-top:28px}
 .review-footer p{max-width:720px;color:var(--muted);font-size:.9rem;line-height:1.7}
