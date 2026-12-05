@@ -38,7 +38,7 @@
 .gallery-card-main p {
   margin: var(--space-1) 0 0;
   font-size: 0.875rem;
-  color: var(--muted);
+  color: var(--color-ink);
   overflow-wrap: anywhere;
 }
 .gallery-card-action {

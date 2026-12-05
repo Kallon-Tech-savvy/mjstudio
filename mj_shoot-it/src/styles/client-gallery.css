@@ -29,7 +29,7 @@
 .client-gallery-shell .client-delivery-status > .action-details {
   grid-column: 1 / -1;
   margin: 0;
-  color: var(--color-ink-secondary, var(--muted));
+  color: var(--color-ink-secondary, var(--color-ink));
   font-size: 14px;
 }
 .client-gallery-shell .journey-guidance {
@@ -74,7 +74,7 @@
   min-height: 0;
   padding: var(--space-3) var(--space-4) 0;
   font-size: 13px;
-  color: var(--muted);
+  color: var(--color-ink);
 }
 .client-gallery-shell .client-gallery .client-photo-grid .photo-action-row {
   display: flex;
@@ -108,7 +108,7 @@
   padding-inline: var(--space-2);
   border: 0;
   background: transparent;
-  color: var(--muted);
+  color: var(--color-ink);
   font-size: 13px;
 }
 .client-gallery-shell

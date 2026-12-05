@@ -8,8 +8,8 @@
   --color-ma-forest: var(--color-forest);
   --color-ma-moss: var(--color-moss);
   --color-ma-earth: var(--color-earth);
-  --color-ma-ink: var(--ink);
-  --color-ma-muted: var(--muted);
+  --color-ma-ink: var(--color-forest);
+  --color-ma-muted: var(--color-ink);
   --color-ma-border: var(--line);
   --color-ma-panel: var(--panel-bg);
   --radius-ma-sm: var(--radius-sm);
