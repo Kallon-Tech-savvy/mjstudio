@@ -66,7 +66,7 @@ export default function ReviewModePage() {
   return (
     <main className="review-page">
       <header className="review-header">
-        <Link to="/" className="home-logo" aria-label="MJ Studio home">
+        <Link to="/" className="home-logo" aria-label="mjSTUDIO home">
           mj<span>STUDIO</span>
         </Link>
         <nav aria-label="Review navigation">
