@@ -40,7 +40,6 @@ export function ClientDeliveryStatus({
     >
       <div className="panel-header compact-header">
         <div>
-          <p className="eyebrow">Your next step</p>
           <h2>
             {reviewNext
               ? "Your favourites, ready for a final look"
@@ -126,12 +125,6 @@ export function ClientDeliveryStatus({
           </button>
         ) : null}
       </div>
-      {reviewNext ? (
-        <p className="session-next-help">
-          Your choices save automatically. Review them before sending; sending
-          locks the shortlist. Downloading never sends it.
-        </p>
-      ) : null}
       <output aria-live="polite">
         {downloadPaused
           ? "Downloads are paused. You can still browse and send a photo note."

@@ -1,0 +1,138 @@
+/* Client gallery: photographs lead; status and guidance stay compact. */
+
+/* Next-step panel: one tight band instead of a tall card. */
+.client-gallery-shell .client-delivery-status {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-6);
+  padding: var(--space-4) var(--space-5);
+  margin-block: var(--space-4);
+}
+.client-gallery-shell .client-delivery-status .panel-header {
+  grid-column: 1;
+  margin: 0;
+  gap: var(--space-2) var(--space-4);
+  flex-wrap: wrap;
+}
+.client-gallery-shell .client-delivery-status h2 {
+  font-size: clamp(20px, 2vw, 24px);
+  margin: 0;
+}
+.client-gallery-shell .client-delivery-status .inline-actions {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0;
+}
+.client-gallery-shell .client-delivery-status > output,
+.client-gallery-shell .client-delivery-status > p,
+.client-gallery-shell .client-delivery-status > .action-details {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--color-ink-secondary, var(--muted));
+  font-size: 14px;
+}
+.client-gallery-shell .journey-guidance {
+  margin-block: 0 var(--space-4);
+  padding-block: var(--space-2);
+}
+.client-gallery-shell .gallery-summary {
+  margin: var(--space-6) 0 var(--space-4);
+}
+
+/* Photo card: image first, one quiet action row. */
+.client-gallery-shell .client-gallery .client-photo-grid > .photo-card {
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+  transition:
+    border-color var(--motion-fast, 150ms) ease,
+    box-shadow var(--motion-fast, 150ms) ease;
+}
+.client-gallery-shell
+  .client-gallery
+  .client-photo-grid
+  > .photo-card.is-selected {
+  border-color: var(--color-forest);
+  box-shadow: 0 0 0 1px var(--color-forest);
+}
+.client-gallery-shell .client-gallery .client-photo-grid .photo-selected-badge {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  bottom: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 4px 10px 4px 8px;
+  border-radius: 999px;
+  background: var(--color-forest);
+  color: var(--color-white, #fffefa);
+  font-size: 12px;
+  letter-spacing: 0;
+}
+.client-gallery-shell .client-gallery .client-photo-grid .photo-meta {
+  min-height: 0;
+  padding: var(--space-3) var(--space-4) 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.client-gallery-shell .client-gallery .client-photo-grid .photo-action-row {
+  display: flex;
+  border-top: 0;
+  padding: var(--space-3) var(--space-4) var(--space-2);
+}
+.client-gallery-shell .client-gallery .client-photo-grid .photo-select-button {
+  flex: 1 1 auto;
+  margin: 0;
+}
+.client-gallery-shell
+  .client-gallery
+  .client-photo-grid
+  .photo-select-button.is-selected
+  .icon {
+  fill: currentColor;
+}
+.client-gallery-shell
+  .client-gallery
+  .client-photo-grid
+  .photo-download-button {
+  flex: 0 0 auto;
+  margin: 0;
+}
+.client-gallery-shell .client-gallery .client-photo-grid .photo-request-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  margin: 0 var(--space-3) var(--space-2);
+  padding-inline: var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+}
+.client-gallery-shell
+  .client-gallery
+  .client-photo-grid
+  .photo-request-button:hover {
+  color: var(--color-forest);
+}
+
+@media (max-width: 860px) {
+  .client-gallery-shell .client-delivery-status {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-4);
+  }
+  .client-gallery-shell .client-delivery-status .inline-actions {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}
+
+.client-gallery-shell
+  .client-gallery
+  .client-photo-grid
+  .photo-select-button:not(.is-selected) {
+  border: 1px solid var(--line);
+  background: transparent;
+}

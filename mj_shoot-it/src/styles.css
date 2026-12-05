@@ -5,7 +5,7 @@
 @import "./styles/home.css" layer(components);
 @import "./styles/auth.css" layer(components);
 @import "./styles/studio.css" layer(components);
-@import "./styles/studio-detail.css" layer(components);
+@import "./styles/client-gallery.css" layer(components);
 
 @layer components {
 

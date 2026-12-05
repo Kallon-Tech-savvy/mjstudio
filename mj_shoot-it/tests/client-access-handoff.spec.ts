@@ -165,7 +165,7 @@ for (const width of [390, 1440]) {
       .getByText("Need help with your invitation?", { exact: true })
       .click();
     await expect(
-      page.getByText("Reopen the original invitation", { exact: false }),
+      page.getByText("Reopen the latest private invitation", { exact: false }),
     ).toBeVisible();
     await expect(page.getByLabel("Private gallery link")).toBeEditable();
     await page.goto(
