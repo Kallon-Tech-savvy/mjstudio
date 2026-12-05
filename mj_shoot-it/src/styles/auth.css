@@ -1,0 +1,72 @@
+/* Sign-in, account and client access pages: photograph on one side, form on the other. */
+.auth-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  width: auto;
+  min-height: 100vh;
+  margin: 0;
+  padding: 0;
+}
+.auth-shell::before {
+  content: "";
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  grid-column: 1;
+  grid-row: 1;
+  background:
+    linear-gradient(#233c3220, #233c3260),
+    url("/images/wedding.jpg") center 30% / cover;
+}
+.auth-panel {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
+  justify-self: center;
+  width: min(480px, 100%);
+  padding: var(--space-12) clamp(20px, 4vw, 48px);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.auth-page-heading {
+  font-size: clamp(2rem, 3.5vw, 2.5rem);
+  line-height: 1.1;
+}
+.auth-panel .inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  margin-top: var(--space-4);
+  font-size: 0.875rem;
+}
+.auth-panel .inline-actions > a,
+.auth-panel .help-details summary {
+  padding-inline: 0;
+}
+.auth-panel .inline-actions a {
+  color: var(--muted);
+  text-decoration: none;
+}
+.auth-panel .inline-actions a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.auth-panel .information-links {
+  margin-top: 0;
+}
+
+@media (max-width: 860px) {
+  .auth-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .auth-shell::before {
+    display: none;
+  }
+  .auth-panel {
+    grid-column: 1;
+    padding-block: var(--space-8) var(--space-12);
+  }
+}

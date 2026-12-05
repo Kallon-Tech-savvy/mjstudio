@@ -254,7 +254,7 @@ test("recent galleries: filter, empty results, and focus the new gallery form", 
       "No galleries match these filters. Clear filters to see all galleries.",
     ),
   ).toBeVisible();
-  await page.getByRole("button", { name: "+ New gallery" }).click();
+  await page.getByRole("button", { name: "New gallery" }).click();
   await expect(page.getByLabel("Gallery name", { exact: true })).toBeFocused();
 });
 

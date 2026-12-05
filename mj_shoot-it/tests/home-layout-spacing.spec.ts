@@ -7,30 +7,22 @@ for (const width of [360, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
 
-    const hero = page.locator(".atelier-hero");
-    await expect(hero).toBeVisible();
+    await expect(page.locator(".home-hero")).toBeVisible();
     await expect(
       page.getByRole("heading", {
-        name: "Your photos, ready to review.",
+        name: "Your photos, ready to choose and keep.",
       }),
     ).toBeVisible();
     const layout = await page.evaluate(() => {
-      const heroElement = document.querySelector(".atelier-hero");
-      const experienceElement = document.querySelector(".atelier-experience");
-      const steps = document.querySelector(".experience-steps");
-      if (!heroElement || !experienceElement || !steps)
-        throw new Error("Home composition elements are missing.");
-      const heroStyle = getComputedStyle(heroElement);
-      const experienceStyle = getComputedStyle(experienceElement);
-      const heroRect = heroElement.getBoundingClientRect();
-      const experienceRect = experienceElement.getBoundingClientRect();
+      const hero = document.querySelector(".home-hero");
+      const steps = document.querySelector(".home-steps");
+      if (!hero || !steps) throw new Error("Home sections are missing.");
+      const heroStyle = getComputedStyle(hero);
       return {
         heroColumns: heroStyle.gridTemplateColumns.split(" ").length,
-        heroGap: Number.parseFloat(heroStyle.gap),
+        heroGap: Number.parseFloat(heroStyle.columnGap),
         heroPaddingTop: Number.parseFloat(heroStyle.paddingTop),
-        experiencePaddingTop: Number.parseFloat(experienceStyle.paddingTop),
-        stepsMarginTop: Number.parseFloat(getComputedStyle(steps).marginTop),
-        sectionGap: experienceRect.top - heroRect.bottom,
+        stepsPaddingTop: Number.parseFloat(getComputedStyle(steps).paddingTop),
         overflow: Array.from(document.querySelectorAll("body *"))
           .map((element) => {
             const rect = element.getBoundingClientRect();
@@ -49,16 +41,13 @@ for (const width of [360, 390, 768, 1440]) {
       };
     });
 
-    expect(layout.heroColumns).toBe(width < 640 ? 1 : 2);
-    expect(layout.heroGap).toBeGreaterThanOrEqual(width <= 900 ? 32 : 40);
-    expect(layout.heroPaddingTop).toBeGreaterThanOrEqual(48);
-    expect(layout.experiencePaddingTop).toBeGreaterThanOrEqual(56);
-    expect(layout.stepsMarginTop).toBeGreaterThanOrEqual(40);
-    expect(layout.sectionGap).toBe(0);
+    expect(layout.heroColumns).toBe(width <= 860 ? 1 : 2);
+    expect(layout.heroGap).toBeGreaterThanOrEqual(24);
+    expect(layout.heroPaddingTop).toBeGreaterThanOrEqual(24);
+    expect(layout.stepsPaddingTop).toBeGreaterThanOrEqual(32);
     expect(layout.overflow).toEqual([]);
   });
 }
-
 test("home guides clients first and supports keyboard navigation", async ({
   page,
 }) => {

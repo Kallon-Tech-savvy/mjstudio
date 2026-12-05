@@ -1,6 +1,9 @@
+import { ArrowLeft, ArrowUpRight, Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { CollectionControls } from "@/components/CollectionControls";
+import { StatusBadge } from "@/components/StatusBadge";
+import { Icon } from "@/design-system/Icon";
 import {
   ApiError,
   type ClientRecord,
@@ -106,17 +109,16 @@ export default function PhotographerGalleriesPage() {
           mj<span>studio / workspace</span>
         </Link>
         <Link to="/photographer/dashboard" className="tiny-link">
-          ← Dashboard
+          <Icon icon={ArrowLeft} size="sm" /> Dashboard
         </Link>
       </nav>
       <header className="library-heading">
         <div>
-          <p className="eyebrow">The studio / Galleries</p>
-          <h1>{showCreator ? "Create a gallery" : "Your galleries"}</h1>
+          <h1>{showCreator ? "New gallery" : "Galleries"}</h1>
           <p className="muted">
             {showCreator
-              ? "A name and a client to get started."
-              : "Create, review, deliver."}
+              ? "Add a few details, then upload photographs."
+              : "Prepare galleries, collect selections and deliver photos."}
           </p>
         </div>
         {!loading && !error && !showCreator ? (
@@ -126,7 +128,7 @@ export default function PhotographerGalleriesPage() {
             aria-expanded={false}
             onClick={startGallery}
           >
-            + New gallery
+            <Icon icon={Plus} size="sm" /> New gallery
           </button>
         ) : creating && galleries.length > 0 ? (
           <button
@@ -178,9 +180,8 @@ export default function PhotographerGalleriesPage() {
             hidden={showCreator}
             aria-labelledby="gallery-library-title"
           >
-            <header className="library-toolbar">
+            <header className="library-toolbar visually-hidden">
               <div>
-                <p className="eyebrow">The collection</p>
                 <h2 id="gallery-library-title">
                   Galleries <span className="library-count">{total}</span>
                 </h2>
@@ -209,35 +210,44 @@ export default function PhotographerGalleriesPage() {
               </div>
             ) : (
               <ul className="gallery-card-grid">
-                {galleries.map((gallery, index) => (
-                  <li key={gallery.galleryId}>
-                    <Link
-                      className="gallery-library-card"
-                      to={`/photographer/galleries/${gallery.galleryId}`}
-                    >
-                      <div className="gallery-card-top">
-                        <span className="gallery-index">
-                          {String(index + 1).padStart(2, "0")}
-                        </span>
-                        <span className="tag">
-                          {gallery.selectionStatus === "submitted"
+                {galleries.map((gallery) => {
+                  const received = gallery.selectionStatus === "submitted";
+                  const published = gallery.status === "published";
+                  return (
+                    <li key={gallery.galleryId}>
+                      <Link
+                        className="gallery-library-card"
+                        to={`/photographer/galleries/${gallery.galleryId}`}
+                      >
+                        <div className="gallery-card-main">
+                          <h3>{gallery.name}</h3>
+                          <p>{gallery.clientName ?? "Client gallery"}</p>
+                        </div>
+                        <StatusBadge
+                          tone={
+                            received
+                              ? "warning"
+                              : published
+                                ? "success"
+                                : "neutral"
+                          }
+                        >
+                          {received
                             ? "Selection received"
-                            : (gallery.status ?? "draft")}
-                        </span>
-                      </div>
-                      <h3>{gallery.name}</h3>
-                      <p>{gallery.clientName ?? "Client gallery"}</p>
-                      <div className="gallery-card-bottom">
-                        <span>
-                          {gallery.selectionStatus === "submitted"
+                            : published
+                              ? "Published"
+                              : "Draft"}
+                        </StatusBadge>
+                        <span className="gallery-card-action">
+                          {received
                             ? `${gallery.selectedCount ?? 0} selected · Review selections`
                             : "Open workspace"}
+                          <Icon icon={ArrowUpRight} size="sm" />
                         </span>
-                        <span aria-hidden="true">↗</span>
-                      </div>
-                    </Link>
-                  </li>
-                ))}
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
             )}
             <nav
