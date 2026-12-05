@@ -46,7 +46,7 @@ function HomePage() {
         Skip to content
       </a>
       <header className="home-header">
-        <Link to="/" className="home-logo" aria-label="MJ Studio home">
+        <Link to="/" className="home-logo" aria-label="mjSTUDIO home">
           mj<span>STUDIO</span>
         </Link>
         <nav aria-label="Main navigation">

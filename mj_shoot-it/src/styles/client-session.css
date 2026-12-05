@@ -43,7 +43,7 @@
 }
 .session-next-help {
   max-width: 64ch;
-  color: var(--muted);
+  color: var(--color-ink);
   font-size: 14px;
   line-height: 1.6;
 }
@@ -85,7 +85,7 @@
 }
 .session-enquiry-help {
   padding: var(--space-3);
-  border-left: 3px solid var(--brand);
+  border-left: 3px solid var(--color-moss);
   background: var(--panel-alt);
 }
 .client-gallery-shell .primary-button,
@@ -178,7 +178,7 @@
   max-width: 65ch;
   font-size: 14px;
   line-height: 1.6;
-  color: var(--muted);
+  color: var(--color-ink);
 }
 .client-delivery-status .action-details {
   margin-top: var(--space-3);
@@ -239,7 +239,7 @@
   flex-shrink: 0;
 }
 .client-gallery-shell .photo-card:focus-within {
-  border-color: var(--brand);
+  border-color: var(--color-moss);
 }
 @media (max-width: 640px) {
   .client-gallery {
@@ -450,7 +450,7 @@
 }
 .studio-library .gallery-library-card:hover,
 .studio-library .gallery-library-card:focus-visible {
-  border-color: var(--brand);
+  border-color: var(--color-moss);
   box-shadow: var(--shadow);
 }
 .studio-library .gallery-card-top {
@@ -467,7 +467,7 @@
 .studio-library .gallery-library-card p {
   grid-row: 3;
   margin: 0;
-  color: var(--muted);
+  color: var(--color-ink);
 }
 .studio-library .gallery-card-bottom {
   grid-row: 4;
@@ -476,7 +476,7 @@
   border-top: 1px solid var(--line);
 }
 .studio-library .gallery-library-card:focus-visible {
-  outline: 3px solid var(--focus);
+  outline: 3px solid var(--color-earth);
   outline-offset: 3px;
 }
 @media (max-width: 640px) {
