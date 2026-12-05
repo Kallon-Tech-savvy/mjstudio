@@ -1,3 +1,4 @@
+import { Check, Download, Heart, MessageSquare } from "lucide-react";
 import {
   type FormEvent,
   type TouchEvent,
@@ -14,6 +15,7 @@ import { CollectionControls } from "@/components/CollectionControls";
 import { GalleryJourney } from "@/components/GalleryJourney";
 import { ModalDialog } from "@/components/ModalDialog";
 import { PublicInformationLinks } from "@/components/PublicInformationLinks";
+import { Icon } from "@/design-system/Icon";
 import {
   ApiError,
   type ClientDeliveryResponse,
@@ -262,17 +264,7 @@ function PhotoDownloadButton({
       aria-label={`Download photograph ${position + 1}`}
       aria-describedby="gallery-action-boundary"
     >
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 24 24"
-        width="20"
-        height="20"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-      >
-        <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
-      </svg>
+      <Icon icon={Download} size="sm" />
       {busy ? "Preparing…" : "Download"}
     </ActionButton>
   );
@@ -1001,7 +993,10 @@ function ClientSelectionReviewPage() {
                     alt={`Selected photograph ${photo.position + 1}`}
                     loading="lazy"
                   />
-                  <span className="photo-selected-badge">Selected</span>
+                  <span className="photo-selected-badge">
+                    <Icon icon={Check} size="xs" />
+                    Selected
+                  </span>
                 </div>
                 <PhotoDownloadButton
                   position={photo.position}
@@ -2078,6 +2073,7 @@ function ClientGalleryWorkspace() {
                       aria-pressed={selected}
                       aria-label={`${selected ? "Selected" : "Select"} photograph ${photo.position + 1}`}
                     >
+                      <Icon icon={Heart} size="sm" />
                       {savingPhotoId === photo.photoId
                         ? "Saving…"
                         : selected
@@ -2113,6 +2109,7 @@ function ClientGalleryWorkspace() {
                     }}
                     aria-label={`Request retouch for photograph ${photo.position + 1}`}
                   >
+                    <Icon icon={MessageSquare} size="xs" />
                     Request retouch
                   </button>
                 </article>
