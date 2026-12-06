@@ -19,6 +19,7 @@ async function openDirectory(page: Page, role = "owner") {
       return route.fulfill({
         json: {
           data: {
+            authenticated: true,
             user: {
               userId: "user-1",
               studioId: "studio-1",
@@ -26,6 +27,8 @@ async function openDirectory(page: Page, role = "owner") {
               email: "studio@example.test",
               displayName: "Studio",
             },
+            studios: [{ studioId: "studio-1", name: "Studio", role }],
+            selectionRequired: false,
           },
         },
       });
@@ -74,7 +77,6 @@ test("owner can find a client and update contact preference and consent", async 
     {
       name: "Aminata Koroma",
       email: "aminata@example.test",
-      phone: "+23276123456",
       preferredContactChannel: "whatsapp",
       contactConsentStatus: "opted_out",
       contactConsentSource: "Client requested no messages",

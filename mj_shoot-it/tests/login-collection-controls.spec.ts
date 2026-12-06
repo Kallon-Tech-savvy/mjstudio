@@ -65,7 +65,12 @@ for (const rememberMe of [false, true]) {
         return route.fulfill({
           json: {
             data: {
+              authenticated: Boolean(submitted),
               user: submitted ? { userId: "owner", studioId: "studio" } : null,
+              studios: submitted
+                ? [{ studioId: "studio", name: "Studio", role: "owner" }]
+                : [],
+              selectionRequired: false,
             },
           },
         });
