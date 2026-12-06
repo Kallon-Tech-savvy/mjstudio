@@ -78,7 +78,9 @@ export default function PhotographerProjectsPage() {
       if (projectId) {
         const [detail, galleryResponse] = await Promise.all([
           getProject(projectId),
-          manager ? listGalleries(1, 100) : Promise.resolve({ items: [], total: 0 }),
+          manager
+            ? listGalleries(1, 100)
+            : Promise.resolve({ items: [], total: 0 }),
         ]);
         if (version !== requestVersion.current) return;
         setProject(detail);
@@ -397,7 +399,9 @@ export default function PhotographerProjectsPage() {
                     <div>
                       <Link
                         className="font-medium underline-offset-4 hover:underline"
-                        to={`/photographer/galleries/${encodeURIComponent(gallery.galleryId)}`}
+                        to={
+                          `/photographer/galleries/${encodeURIComponent(gallery.galleryId)}`
+                        }
                       >
                         {gallery.name}
                       </Link>
@@ -567,7 +571,9 @@ export default function PhotographerProjectsPage() {
                 {projects.map((item) => (
                   <li key={item.projectId} className="py-4">
                     <Link
-                      to={`/photographer/projects/${encodeURIComponent(item.projectId)}`}
+                      to={
+                        `/photographer/projects/${encodeURIComponent(item.projectId)}`
+                      }
                       className="flex flex-wrap items-center justify-between gap-3 rounded-lg px-2 py-2 hover:bg-white/5"
                     >
                       <span>
