@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ActionButton } from "@/components/ActionButton";
 import { ArrowIcon } from "@/components/ArrowIcon";
 import { AuthLayout } from "@/components/AuthLayout";
+import { LoadingScreen } from "@/components/LoadingScreen";
 import { PasswordField } from "@/components/PasswordField";
 import { PublicInformationLinks } from "@/components/PublicInformationLinks";
 import { ButtonLink } from "@/design-system/Button";
@@ -433,9 +434,7 @@ function PhotographerDashboardPage() {
   if (isLoading) {
     return (
       <main className="page-shell">
-        <div className="panel">
-          <p>Loading studio dashboard…</p>
-        </div>
+        <LoadingScreen label="Loading studio dashboard…" />
       </main>
     );
   }

@@ -13,6 +13,7 @@ import { ClientDeliveryStatus } from "@/components/ClientDeliveryStatus";
 import { ClientPhotoImage } from "@/components/ClientPhotoImage";
 import { CollectionControls } from "@/components/CollectionControls";
 import { GalleryJourney } from "@/components/GalleryJourney";
+import { LoadingScreen } from "@/components/LoadingScreen";
 import { ModalDialog } from "@/components/ModalDialog";
 import { PublicInformationLinks } from "@/components/PublicInformationLinks";
 import { Icon } from "@/design-system/Icon";
@@ -860,15 +861,18 @@ function ClientSelectionReviewPage() {
 
   if (!galleryId) return <Navigate to="/client/access" replace />;
 
-  if (loading || loadError)
+  if (loading)
+    return (
+      <main className="page-shell client-gallery-shell">
+        <LoadingScreen label="Loading your shortlist…" />
+      </main>
+    );
+
+  if (loadError)
     return (
       <main className="page-shell client-gallery-shell">
         <section className="panel workflow-state">
-          <h1>
-            {loading
-              ? "Loading your shortlist…"
-              : "Your shortlist couldn’t be loaded."}
-          </h1>
+          <h1>Your shortlist couldn’t be loaded.</h1>
           {loadError ? (
             <>
               <p className="error-box" role="alert">
@@ -1240,9 +1244,7 @@ function ClientDeliveryWorkspace() {
   if (loading) {
     return (
       <main className="page-shell">
-        <div className="panel">
-          <p className="muted">Loading your delivered photographs…</p>
-        </div>
+        <LoadingScreen label="Loading your delivered photographs…" />
       </main>
     );
   }
@@ -1860,9 +1862,7 @@ function ClientGalleryWorkspace() {
               : "Your gallery couldn’t be loaded"}
           </h1>
           {loading ? (
-            <output aria-live="polite">
-              Loading your photographs and saved choices…
-            </output>
+            <LoadingScreen label="Loading your photographs and saved choices…" />
           ) : (
             <div className="empty-state">
               <p className="error-box" role="alert">
