@@ -14,6 +14,7 @@ import { PostgresRateLimitService } from './rate-limit-service.js';
 import { JobService } from './job-service.js';
 import { PhotoRepresentationService } from './photo-representation-service.js';
 import { ProofingService } from './proofing-service.js';
+import { ProjectService } from './project-service.js';
 
 export type ApplicationServices = {
   auth: PhotographerAuthService;
@@ -31,6 +32,7 @@ export type ApplicationServices = {
   catalog: CatalogService;
   rateLimits: RateLimitProvider;
   jobs: JobService;
+  projects: ProjectService;
 };
 
 export interface RateLimitProvider {
@@ -67,6 +69,7 @@ export function createApplicationServices(providers: ServiceProviders): Applicat
     ),
     rateLimits: providers.rateLimits,
     jobs: new JobService(providers.database),
+    projects: new ProjectService(providers.database),
   };
 }
 
@@ -88,6 +91,7 @@ export function unavailableServices(): ApplicationServices {
     catalog: { listClients: unavailable, getClient: unavailable, createClient: unavailable, updateClient: unavailable, listGalleries: unavailable, listPhotos: unavailable, getClientGallery: unavailable, listClientPhotos: unavailable, getStudioSummary: unavailable, listStudioMembers: unavailable } as unknown as CatalogService,
     rateLimits: { assertAllowed: unavailable },
     jobs: { enqueue: unavailable, enqueueInTransaction: unavailable, claim: unavailable, heartbeat: unavailable, complete: unavailable, fail: unavailable } as unknown as JobService,
+    projects: { create: unavailable, list: unavailable, get: unavailable, update: unavailable, linkGallery: unavailable, unlinkGallery: unavailable } as unknown as ProjectService,
   };
 }
 export function developmentAccessDelivery(): AccessCredentialDelivery {
