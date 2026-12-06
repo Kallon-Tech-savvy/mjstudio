@@ -90,6 +90,18 @@ describe('ProjectService', () => {
     await expect(projects.get(f.actor, project.id)).resolves.toMatchObject({ galleries: [{ id: second.id }] });
   });
 
+  it('requires an explicit unlink before moving a gallery to another project', async () => {
+    const f = await fixture();
+    const gallery = await galleries.create(f.actor, { clientId: f.clientId, name: 'Single assignment gallery' });
+    const first = await projects.create(f.actor, { clientId: f.clientId, name: 'First assignment' });
+    const second = await projects.create(f.actor, { clientId: f.clientId, name: 'Second assignment' });
+    await projects.linkGallery(f.actor, first.id, gallery.id);
+    await expect(projects.linkGallery(f.actor, second.id, gallery.id))
+      .rejects.toMatchObject({ code: 'GALLERY_ALREADY_ASSIGNED', statusCode: 409 });
+    await projects.unlinkGallery(f.actor, first.id, gallery.id);
+    await expect(projects.linkGallery(f.actor, second.id, gallery.id)).resolves.toMatchObject({ projectId: second.id, galleryId: gallery.id });
+  });
+
   it('rejects linking a gallery owned by a different client', async () => {
     const f = await fixture();
     const otherClientId = randomUUID();
