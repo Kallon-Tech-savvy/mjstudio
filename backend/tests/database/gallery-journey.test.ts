@@ -74,6 +74,19 @@ async function waitForBlockedRequest(blockerPid: number, settled: () => boolean)
   return false;
 }
 
+async function waitForBlockedQuery(blockerPid: number, queryPattern: string) {
+  const deadline = Date.now() + 5_000;
+  while (Date.now() < deadline) {
+    const result = await pool.query(
+      'SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)) AND query ILIKE $2) AS blocked',
+      [blockerPid, queryPattern],
+    );
+    if (result.rows[0].blocked) return true;
+    await delay(10);
+  }
+  return false;
+}
+
 beforeAll(async () => {
   const result = await pool.query('SELECT COUNT(*)::int AS count FROM schema_migrations');
   expect(result.rows[0].count).toBeGreaterThanOrEqual(7);
@@ -207,6 +220,52 @@ describe('PostgreSQL gallery journey', () => {
       await expiring.query('ROLLBACK');
       expiring.release();
       await verification;
+    }
+  });
+
+  it.each(['gallery', 'photo'] as const)('serializes %s feedback with an overlapping invitation reset', async (kind) => {
+    const f = await publishedFixture();
+    const feedback = new FeedbackService(pool);
+    const blocker = await pool.connect();
+    let reset: Promise<unknown> | undefined;
+    let submission: Promise<unknown> | undefined;
+    try {
+      await blocker.query('BEGIN');
+      const { rows: [{ pid }] } = await blocker.query('SELECT pg_backend_pid() AS pid');
+      await blocker.query('SELECT id FROM galleries WHERE id = $1 FOR UPDATE', [f.galleryId]);
+
+      let resetSettled = false;
+      reset = access.reset(f.actor, f.galleryId, 'view_download').then(
+        (value) => { resetSettled = true; return value; },
+        (error: unknown) => { resetSettled = true; return error; },
+      );
+      expect(await waitForBlockedRequest(pid, () => resetSettled), 'reset must queue behind the held gallery lock').toBe(true);
+
+      let submissionSettled = false;
+      submission = (kind === 'gallery'
+        ? feedback.createGalleryFeedback(f.client, 'A gallery-level note')
+        : feedback.createPhotoFeedback(f.client, f.photoId, 'Please adjust this portrait.', 'retouch')
+      ).then(
+        (value) => { submissionSettled = true; return value; },
+        (error: unknown) => { submissionSettled = true; return error; },
+      );
+      expect(
+        await waitForBlockedQuery(pid, 'SELECT id FROM galleries WHERE id = $1 FOR SHARE'),
+        'feedback must queue behind the already-waiting reset',
+      ).toBe(true);
+
+      await blocker.query('COMMIT');
+      expect(await reset).toMatchObject({ id: expect.any(String) });
+      expect(await submission).toMatchObject({ code: 'INVALID_GALLERY_ACCESS', statusCode: 403 });
+
+      const table = kind === 'gallery' ? 'gallery_feedback' : 'photo_feedback';
+      const stored = await pool.query(`SELECT COUNT(*)::int AS count FROM ${table} WHERE gallery_access_id = $1`, [f.client.galleryAccessId]);
+      expect(stored.rows[0].count).toBe(0);
+    } finally {
+      await blocker.query('ROLLBACK');
+      blocker.release();
+      await reset;
+      await submission;
     }
   });
 
