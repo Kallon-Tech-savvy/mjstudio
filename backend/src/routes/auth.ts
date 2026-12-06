@@ -2,10 +2,9 @@ import { accountEmailSchema, accountTokenSchema, newPasswordSchema, signupDetail
 import { parseInput } from '../http/validation.js';
 import { Router } from 'express';
 import { z } from 'zod';
-import { UnauthorizedError, ValidationError } from '../errors.js'
+import { UnauthorizedError, ValidationError } from '../errors.js';
 import { PHOTOGRAPHER_COOKIE, requirePhotographerAuth, type AuthenticatedRequest } from '../middleware/authentication.js';
 import type { ApplicationServices } from '../services/container.js';
-import { env } from '../config/env.js';
 import { successEnvelope } from '../utils/response.js';
 
 const loginSchema = z.object({
