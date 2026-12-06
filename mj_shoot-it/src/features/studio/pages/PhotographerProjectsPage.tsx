@@ -320,6 +320,14 @@ export default function PhotographerProjectsPage() {
                     ? "gallery"
                     : "galleries"}
                 </p>
+                {project.delivery ? (
+                  <p className="mt-1 text-sm">
+                    <strong>{deliveryLabels[project.delivery.state]}</strong>
+                    {project.delivery.galleryCount > 0
+                      ? ` · ${project.delivery.releasedCount} of ${project.delivery.galleryCount} released to the client`
+                      : null}
+                  </p>
+                ) : null}
               </div>
               {canManage ? (
                 <div className="flex flex-wrap items-end gap-2">
@@ -632,3 +640,9 @@ function describeActivity(
       return `${who} updated the project.`;
   }
 }
+
+const deliveryLabels = {
+  not_started: "Delivery not started",
+  in_progress: "Delivery in progress",
+  delivered: "Delivered",
+} as const;

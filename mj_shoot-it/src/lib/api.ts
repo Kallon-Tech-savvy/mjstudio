@@ -85,6 +85,12 @@ export type ProjectActivity = {
   actorName?: string;
 };
 
+export type ProjectDelivery = {
+  state: "not_started" | "in_progress" | "delivered";
+  releasedCount: number;
+  galleryCount: number;
+};
+
 export type ProjectRecord = {
   projectId: string;
   studioId: string;
@@ -97,6 +103,7 @@ export type ProjectRecord = {
   updatedAt?: string;
   galleries?: ProjectGallery[];
   activity?: ProjectActivity[];
+  delivery?: ProjectDelivery;
 };
 
 export type ClientRecord = {
@@ -421,6 +428,18 @@ function normalizeProject(item: Record<string, unknown>): ProjectRecord {
         };
       })
     : undefined;
+  const rawDelivery = item.delivery as Record<string, unknown> | undefined;
+  const delivery =
+    rawDelivery &&
+    (rawDelivery.state === "not_started" ||
+      rawDelivery.state === "in_progress" ||
+      rawDelivery.state === "delivered")
+      ? {
+          state: rawDelivery.state,
+          releasedCount: Number(rawDelivery.releasedCount ?? 0),
+          galleryCount: Number(rawDelivery.galleryCount ?? 0),
+        }
+      : undefined;
   return {
     ...item,
     projectId: String(item.projectId ?? item.id ?? ""),
@@ -437,6 +456,7 @@ function normalizeProject(item: Record<string, unknown>): ProjectRecord {
         : galleries?.length,
     galleries,
     activity,
+    delivery,
   } as ProjectRecord;
 }
 

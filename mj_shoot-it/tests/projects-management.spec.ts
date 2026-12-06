@@ -100,6 +100,11 @@ async function projectFixture(
               },
             ]
           : [],
+        delivery: {
+          state: linked ? "in_progress" : "not_started",
+          releasedCount: 0,
+          galleryCount: linked ? 1 : 0,
+        },
         activity: [
           {
             id: "event-2",
@@ -173,6 +178,7 @@ test("studio managers can create a project, link a client gallery and explicitly
       .first(),
   ).toBeVisible();
   await expect(page.getByText("Client: Sample client")).toBeVisible();
+  await expect(page.getByText("Delivery not started")).toBeVisible();
   const activity = page.getByRole("region", { name: "Recent activity" });
   await expect(
     activity.getByText(
@@ -195,6 +201,8 @@ test("studio managers can create a project, link a client gallery and explicitly
   await expect(
     page.getByRole("link", { name: "Ceremony photographs" }),
   ).toBeVisible();
+  await expect(page.getByText("Delivery in progress")).toBeVisible();
+  await expect(page.getByText("0 of 1 released to the client")).toBeVisible();
   expect(actions.linked).toBe(1);
 
   await page.getByRole("button", { name: "Unlink" }).click();
