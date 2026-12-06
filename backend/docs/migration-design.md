@@ -1,202 +1,137 @@
-# Database migration design
+# Database Migration Design
 
-## Existing schema
+**Audit date:** 2026-12-06  
+**Source of truth:** `backend/src/db/migrations/*.sql` and the migration runner.
 
-The backend already includes the core domain model for a private client-gallery application:
+## 1. Migration execution model
 
-- users
-- studios
-- studio_members
-- clients
-- galleries
-- gallery_members
-- photos
-- photo_assets
-- gallery_access
-- client_sessions
-- photo_selections
-- photo_downloads
-- gallery_feedback
-- photo_feedback
-- recommendations
+- `src/db/migration-files.ts` discovers all `.sql` files in the migrations directory and sorts their filenames.
+- `src/db/migrate.ts` applies each migration in a transaction.
+- A transaction-scoped PostgreSQL advisory lock serialises migration execution.
+- The runner creates `schema_migrations`, skips filenames already recorded and inserts the filename after successful SQL execution.
+- `src/db/readiness.ts` checks the migration ledger against the currently packaged SQL files. The readiness check is read-only and does not apply migrations.
 
-This foundation is intentionally narrow and server-side only. The browser is never treated as a trust boundary.
+The repository contains 15 migration files:
+`001`–`008` and `010`–`016`. Migration 009 is absent. The runner does not require consecutive numbering. Do not renumber applied migrations or add a placeholder migration solely to close the numbering gap.
 
-## Migration design
+## 2. Tables introduced by the migration set
 
-The migration strategy is to treat the database as the source of truth for the studio-gallery domain and to enforce invariants at the schema layer before exposing behavior through HTTP routes or application services.
+The following table inventory is derived from CREATE TABLE statements in the current SQL migration files.
 
-## Tables
+### Identity and studio
+- `users`
+- `studios`
+- `studio_members`
+- `photographer_sessions`
+- `account_action_tokens`
 
-### users
-- Stores the canonical account record for studio members and authenticated principals.
-- `email` is unique and required.
-- `password_hash` and `auth_provider` are mutually constrained so external auth and local credential auth remain explicit.
+### Client and gallery
+- `clients`
+- `galleries`
+- `gallery_members`
+- `gallery_access`
+- `client_sessions`
+- `gallery_creation_requests`
 
-### studios
-- Represents a private studio entity that owns gallery records and client records.
-- Name is required and non-empty.
+### Photographs and assets
+- `photos`
+- `photo_assets`
 
-### studio_members
-- Connects a user to a studio and records role membership.
-- Role is constrained to a narrow enum: `owner`, `admin`, `photographer`, `assistant`.
+### Client interaction and delivery
+- `photo_selections` (legacy selection representation)
+- `gallery_selections`
+- `gallery_selection_items`
+- `recommendations` (photo recommendations within a gallery; not customer referral tracking)
+- `gallery_feedback`
+- `photo_feedback`
+- `gallery_proofing_reviews`
+- `gallery_deliveries`
+- `gallery_delivery_items`
+- `photo_downloads`
 
-### clients
-- Represents a client associated with a specific studio.
-- Name is required; optional contact details must be non-empty when provided.
+### Processing and operations
+- `photo_processing_jobs` (legacy/earlier processing representation)
+- `storage_cleanup_jobs` (legacy/earlier cleanup representation)
+- `application_jobs` (current durable application job queue)
+- `api_rate_limit_buckets`
+- `photo_worker_heartbeats`
 
-### galleries
-- Represents a client-facing gallery with workflow and publication states.
-- Workflow status is restricted to `draft`, `reviewing`, `completed`.
-- Publication status is restricted to `unpublished`, `published`, `revoked`.
-- Published galleries require a `published_at` timestamp.
+This is a 28-table inventory. It does not include PostgreSQL system objects or the `schema_migrations` ledger created by the runner.
 
-### gallery_members
-- Defines gallery-level collaborators and uploaders.
-- Each user can appear once per gallery.
-- A gallery can only have one `owner` role entry at a time.
+## 3. Migration history by responsibility
 
-### photos
-- Stores a gallery image record.
-- Position is non-negative and the record may be soft-deleted with `deleted_at`.
+| Migration | Responsibility |
+|---|---|
+| 001 | Core users, studios, clients, galleries, gallery members, photos, assets, access and initial client interactions |
+| 002 | Photographer sessions, rate-limit buckets, download/job tables and cross-studio gallery/client invariant |
+| 003 | Asset lifecycle states and durable application job queue |
+| 004 | Photo asset dimensions |
+| 005 | Gallery selections and selection-item migration |
+| 006 | Gallery proofing reviews |
+| 007 | Gallery deliveries and delivery items |
+| 008 | Idempotent gallery creation requests |
+| 010 | Case-insensitive email identity uniqueness |
+| 011 | Gallery selection/download controls and feedback request type |
+| 012 | Upload capability expiry and photo worker heartbeat |
+| 013 | Bind gallery access to its gallery client and make access identity immutable |
+| 014 | Verified account-action tokens and email verification timestamp |
+| 015 | Client contact channel and contact-consent fields |
+| 016 | Reconcile account-action token constraints for drifted databases |
 
-### photo_assets
-- Stores storage metadata for original, preview, and thumbnail versions.
-- Each asset type is unique per photo and state.
-- Valid file metadata is enforced with a non-negative size and non-empty storage keys.
+## 4. Important relational invariants
 
-### gallery_access
-- Stores access credentials for a gallery.
-- Secret token and PIN hashes are required before access is valid.
-- One active access record per gallery is enforced with a partial unique index.
+The migration set enforces or introduces:
+- Unique studio membership per user/studio.
+- Unique gallery membership per user/gallery.
+- Gallery client must belong to the same studio as the gallery.
+- Gallery access is bound to the gallery's client using a composite foreign key.
+- Gallery access identity cannot be reassigned to a different gallery/client.
+- Gallery access secret hashes are unique.
+- One active gallery access row per gallery is enforced by a partial unique index.
+- Photo asset storage keys are unique and current asset type is constrained.
+- Selection rows are unique per selection/photo.
+- Gallery delivery is unique per gallery.
+- User email identity is unique case-insensitively.
+- Account-action token hashes and expiry are constrained.
+- Client contact channel and consent status use enumerated constraints.
 
-### client_sessions
-- Tracks signed-in client sessions for a gallery access record.
-- Expiration and revocation timestamps must be coherent.
+For exact details, inspect the SQL migration rather than relying on this summary. Some invariants are enforced in service transactions in addition to database constraints.
 
-### photo_selections
-- Stores a client’s selection for a photo under a gallery access token.
-- Selection is constrained to `neutral`, `favourite`, `not_for_me`.
+## 5. Known schema-history complexity
 
-### photo_downloads
-- Records successful or logged downloads from a client session.
+- The repository contains both legacy `photo_selections` and newer `gallery_selections` / `gallery_selection_items` structures.
+- Earlier job tables coexist with `application_jobs`.
+- Migration 013 deliberately binds access grants to a gallery's client and prevents identity reassignment.
+- Migration 015 reconciles contact-consent columns across fresh and partially provisioned databases.
+- Migration 016 adds missing account-action constraints without replacing existing rows or RLS settings.
 
-### gallery_feedback
-- Stores feedback text tied to a gallery access record.
+These are reasons to inspect the live schema and migration ledger before any production DDL. Do not infer that every database has the exact state of a clean database built from scratch.
 
-### photo_feedback
-- Stores per-photo comment text tied to a gallery access record.
+## 6. Schema representation drift
 
-### recommendations
-- Stores a list of recommended photos for a gallery.
-- Prevents duplicate photo recommendations within a single gallery.
+`src/db/schema.ts` contains a separate SQL array and marker list used by `tests/db-schema.test.ts`. The production migration runner uses files in `src/db/migrations/`, not this array.
 
-## Foreign keys
+This creates two representations that can diverge. The current schema test checks expected SQL markers but is not a full equivalence test between the SQL array and the migration sequence.
 
-Every table that depends on another record enforces FK integrity:
+Recommendation: in a separate engineering task, either remove the duplicate schema representation if it is no longer needed, or generate/check it from the migrations. Do not treat it as the authoritative production schema.
 
-- `studio_members.studio_id` -> `studios.id`
-- `clients.studio_id` -> `studios.id`
-- `galleries.studio_id` -> `studios.id`
-- `galleries.client_id` -> `clients.id`
-- `gallery_members.gallery_id` -> `galleries.id`
-- `gallery_members.user_id` -> `users.id`
-- `photos.gallery_id` -> `galleries.id`
-- `photo_assets.photo_id` -> `photos.id`
-- `gallery_access.gallery_id` -> `galleries.id`
-- `client_sessions.gallery_access_id` -> `gallery_access.id`
-- `photo_selections.gallery_access_id` -> `gallery_access.id`
-- `photo_selections.photo_id` -> `photos.id`
-- `photo_downloads.gallery_access_id` -> `gallery_access.id`
-- `photo_downloads.client_session_id` -> `client_sessions.id`
-- `photo_downloads.photo_id` -> `photos.id`
-- `gallery_feedback.gallery_access_id` -> `gallery_access.id`
-- `photo_feedback.gallery_access_id` -> `gallery_access.id`
-- `photo_feedback.photo_id` -> `photos.id`
-- `recommendations.gallery_id` -> `galleries.id`
-- `recommendations.photo_id` -> `photos.id`
+## 7. Production migration safeguards
 
-All foreign keys use `ON DELETE CASCADE` for the core ownership chain so studio cleanup remains predictable and consistent.
+Before applying any new migration to production:
 
-## Unique constraints
+1. Confirm the exact database host/project and database role.
+2. Read the production `schema_migrations` ledger.
+3. Compare applied versions with the 15 packaged migration filenames.
+4. Inspect actual columns, constraints, indexes, triggers, functions and RLS state for affected tables.
+5. Check row counts and existing data conditions for any new constraint.
+6. Test the migration against a production-like copy and a clean PostgreSQL database.
+7. Make a verified backup and document the restore point.
+8. Apply one reviewed migration at a time through the established runner.
+9. Verify post-migration constraints and application workflows.
+10. Do not manually rerun SQL fragments from an already-recorded migration unless performing a separately reviewed repair.
 
-The schema uses uniqueness to preserve domain invariants:
+The latest inspected CI run successfully applied migrations twice to a PostgreSQL service and ran database tests. This verifies the CI migration path at that commit, not the state of the production database.
 
-- `users.email` must be unique
-- `studio_members(studio_id, user_id)` must be unique
-- `gallery_members(gallery_id, user_id)` must be unique
-- `gallery_members(gallery_id, role)` is constrained by a deferred unique rule to keep ownership logic predictable
-- `photo_assets(photo_id, type, state)` must be unique
-- `photo_selections(gallery_access_id, photo_id)` must be unique
-- `recommendations(gallery_id, photo_id)` must be unique
-- `gallery_access` enforces a single active access row per gallery with a partial unique index
+## Conclusion
 
-## Check constraints
-
-The schema uses check constraints to ensure state validity:
-
-- email and name payloads are non-empty
-- password or auth provider is always set for account records
-- gallery workflow and publication states are restricted to the allowed enums
-- publication rules prevent a gallery from being published without a valid timestamp
-- photo positions cannot be negative
-- storage metadata and content types must be coherent
-- session and access expiry timestamps must be logically ordered
-
-## Indexes
-
-The critical indexes are designed to accelerate access path patterns used by studio/private-gallery operations:
-
-- users by email
-- studio membership by studio and user
-- clients by studio
-- galleries by studio and client
-- gallery membership by gallery and user
-- photos by gallery
-- photo assets by photo
-- gallery access by gallery
-- client sessions by gallery access
-- photo selections by gallery access
-- photo downloads by gallery access
-- unique active gallery access per gallery
-
-## Transaction / concurrency requirements
-
-The database layer should enforce the following operational expectations:
-
-1. Account and studio membership writes must be atomic.
-2. Gallery creation should validate the client and studio relationship in the same transaction.
-3. Gallery access issuance should be atomic so the access record and the corresponding session state remain aligned.
-4. Photo selection and download writes should be transactional to avoid partial state updates.
-5. All ownership changes must be protected by a consistent transaction boundary.
-6. Row updates that rely on uniqueness (especially gallery member roles and current access records) must be treated as conflict-sensitive operations.
-7. The application should treat database uniqueness violations and foreign-key violations as controlled business errors rather than generic server failures.
-
-## Seed / test fixtures
-
-The seed layer deliberately creates a minimal private studio fixture that exercises the main trust boundary:
-
-- owner user
-- studio
-- studio membership for the owner
-- single client
-- single gallery tied to the studio and client
-- active gallery access records
-- photos in the gallery
-- gallery feedback and selection rows
-
-This gives the test suite a stable, meaningful fixture with realistic relationships without adding irrelevant product features.
-
-## Migration tests
-
-The migration contract is validated in tests by asserting that the schema includes the required domain tables, constraints, and indexes. The tests intentionally enforce the guardrails around the critical user/studio/gallery flow rather than broad UI behavior.
-
-The migration test set checks:
-
-- all required tables exist
-- gallery workflow and publication enums are enforced
-- rights and roles are constrained
-- key unique indexes are present
-- identity and access relationships are protected by foreign keys
-
-This keeps the behavior focused on backend integrity and avoids testing mock-only behavior.
+The migration system is ordered, ledger-based and protected by a transaction advisory lock. The immediate risk is not missing migration 009; it is schema-history drift between environments and duplicate schema representations. Inspect production state before designing ecosystem tables.
