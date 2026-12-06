@@ -276,18 +276,17 @@ export async function photographerLogin(
   },
   signal?: AbortSignal,
 ): Promise<PhotographerSession> {
-  return apiRequest<PhotographerSession>(
-    "/auth/login",
-    {
-      method: "POST",
-      signal,
-      body: JSON.stringify(input),
-    },
-  );
+  return apiRequest<PhotographerSession>("/auth/login", {
+    method: "POST",
+    signal,
+    body: JSON.stringify(input),
+  });
 }
 
 
-export async function selectPhotographerStudio(studioId: string): Promise<{ user: PhotographerUser }> {
+export async function selectPhotographerStudio(
+  studioId: string,
+): Promise<{ user: PhotographerUser }> {
   return apiRequest<{ user: PhotographerUser }>("/auth/studio/select", {
     method: "POST",
     body: JSON.stringify({ studioId }),
