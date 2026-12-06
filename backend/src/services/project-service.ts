@@ -78,7 +78,10 @@ export class ProjectService {
         `SELECT p.id, p.studio_id AS "studioId", p.client_id AS "clientId", p.name, p.status,
                 p.created_at AS "createdAt", p.updated_at AS "updatedAt",
                 c.name AS "clientName",
-                (SELECT COUNT(*)::int FROM galleries g WHERE g.project_id = p.id) AS "galleryCount"
+                (SELECT COUNT(*)::int
+                   FROM galleries g
+                   JOIN gallery_members cgm ON cgm.gallery_id = g.id AND cgm.user_id = $1
+                  WHERE g.project_id = p.id AND g.studio_id = p.studio_id) AS "galleryCount"
            FROM projects p
            JOIN clients c ON c.id = p.client_id AND c.studio_id = p.studio_id
            JOIN studio_members sm ON sm.studio_id = p.studio_id AND sm.user_id = $1
@@ -133,9 +136,14 @@ export class ProjectService {
          FROM project_events e
          LEFT JOIN users u ON u.id = e.actor_user_id
         WHERE e.project_id = $1 AND e.studio_id = $2
+          AND (e.gallery_id IS NULL OR EXISTS (
+            SELECT 1 FROM galleries eg
+            JOIN gallery_members egm ON egm.gallery_id = eg.id AND egm.user_id = $3
+            WHERE eg.id = e.gallery_id AND eg.studio_id = e.studio_id
+          ))
         ORDER BY e.created_at DESC, e.id DESC
-        LIMIT $3`,
-      [projectId, actor.studioId, ACTIVITY_LIMIT],
+        LIMIT $4`,
+      [projectId, actor.studioId, actor.userId, ACTIVITY_LIMIT],
     );
     return {
       ...project.rows[0],
