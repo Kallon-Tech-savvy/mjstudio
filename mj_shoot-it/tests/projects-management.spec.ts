@@ -10,7 +10,10 @@ const project = {
   galleryCount: 1,
 };
 
-async function projectFixture(page: Page, role: "owner" | "photographer" = "owner") {
+async function projectFixture(
+  page: Page,
+  role: "owner" | "photographer" = "owner",
+) {
   let linked = role === "photographer";
   let status = "active";
   const actions = { linked: 0, unlinked: 0, statusUpdates: 0 };
@@ -36,10 +39,9 @@ async function projectFixture(page: Page, role: "owner" | "photographer" = "owne
       });
 
     if (path === "/api/clients")
-      return ok(
-        [{ clientId: "client-1", name: "Sample client" }],
-        { total: 1 },
-      );
+      return ok([{ clientId: "client-1", name: "Sample client" }], {
+        total: 1,
+      });
 
     if (path === "/api/galleries")
       return ok(
@@ -64,7 +66,7 @@ async function projectFixture(page: Page, role: "owner" | "photographer" = "owne
             status: "published",
           },
         ],
-        { total: 2 },
+        { total: 3 },
       );
 
     if (path === "/api/projects" && method === "GET")
@@ -106,16 +108,26 @@ async function projectFixture(page: Page, role: "owner" | "photographer" = "owne
       return ok({ ...project, status });
     }
 
-    if (path === "/api/projects/project-1/galleries/gallery-1" && method === "PUT") {
+    if (
+      path === "/api/projects/project-1/galleries/gallery-1" &&
+      method === "PUT"
+    ) {
       linked = true;
       actions.linked += 1;
       return ok({ projectId: "project-1", galleryId: "gallery-1" });
     }
 
-    if (path === "/api/projects/project-1/galleries/gallery-1" && method === "DELETE") {
+    if (
+      path === "/api/projects/project-1/galleries/gallery-1" &&
+      method === "DELETE"
+    ) {
       linked = false;
       actions.unlinked += 1;
-      return ok({ projectId: "project-1", galleryId: "gallery-1", unlinked: true });
+      return ok({
+        projectId: "project-1",
+        galleryId: "gallery-1",
+        unlinked: true,
+      });
     }
 
     return ok([]);
@@ -131,27 +143,37 @@ test("studio managers can create a project, link a client gallery and explicitly
   const actions = await projectFixture(page);
   await page.goto("/photographer/projects");
 
-  await expect(page.getByRole("heading", { name: "Projects", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Projects", exact: true }),
+  ).toBeVisible();
   await page.getByLabel("Project name").fill("Wedding collection");
   await page.getByLabel("Client", { exact: true }).selectOption("client-1");
   await page.getByRole("button", { name: "Create project" }).click();
 
   await expect(page).toHaveURL(/\/photographer\/projects\/project-1$/);
-  await expect(page.getByRole("heading", { name: "Wedding collection" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Wedding collection" }),
+  ).toBeVisible();
   await expect(page.getByText("Client: Sample client")).toBeVisible();
 
   const gallerySelect = page.getByLabel("Add a gallery for this client");
   await expect(gallerySelect.locator("option")).toHaveCount(2);
-  await expect(gallerySelect.locator("option")).not.toContainText("Already assigned gallery");
+  await expect(gallerySelect.locator("option")).not.toContainText(
+    "Already assigned gallery",
+  );
   await gallerySelect.selectOption("gallery-1");
   await page.getByRole("button", { name: "Add gallery" }).click();
-  await expect(page.getByRole("link", { name: "Ceremony photographs" })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Ceremony photographs" }),
+  ).toBeVisible();
   expect(actions.linked).toBe(1);
 
   await page.getByRole("button", { name: "Unlink" }).click();
   await expect(page.getByText("Remove this link?")).toBeVisible();
   await page.getByRole("button", { name: "Confirm" }).click();
-  await expect(page.getByText("No linked galleries are visible in this project yet.")).toBeVisible();
+  await expect(
+    page.getByText("No linked galleries are visible in this project yet."),
+  ).toBeVisible();
   expect(actions.unlinked).toBe(1);
 
   await page.getByLabel("Project status").selectOption("completed");
@@ -159,7 +181,9 @@ test("studio managers can create a project, link a client gallery and explicitly
   await expect(page.getByText("Project status updated.")).toBeVisible();
   expect(actions.statusUpdates).toBe(1);
   expect(
-    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
   ).toBe(true);
 });
 
@@ -169,10 +193,19 @@ test("photographers can view projects but cannot manage project status or galler
   await projectFixture(page, "photographer");
   await page.goto("/photographer/projects");
 
-  await expect(page.getByRole("link", { name: /Wedding collection/ })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: /Wedding collection/ }),
+  ).toBeVisible();
   await page.getByRole("link", { name: /Wedding collection/ }).click();
-  await expect(page.getByRole("heading", { name: "Wedding collection" })).toBeVisible();
-  await expect(page.getByText("Only studio owners and admins can change project details or gallery links.")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Wedding collection" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "You can view this project. Only studio owners and admins can change project details or gallery links.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Ceremony photographs" })).toBeVisible();
   await expect(page.getByLabel("Project status")).toHaveCount(0);
   await expect(page.getByLabel("Add a gallery for this client")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Unlink" })).toHaveCount(0);
