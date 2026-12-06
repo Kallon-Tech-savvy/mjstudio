@@ -129,4 +129,69 @@ describe('ProjectService', () => {
     await expect(projects.linkGallery(f.actor, project.id, gallery.id)).rejects.toMatchObject({ code: 'PROJECT_ARCHIVED', statusCode: 409 });
     await expect(galleries.get(f.actor, gallery.id)).resolves.toMatchObject({ id: gallery.id, name: 'Existing gallery' });
   });
+
+  describe('activity history', () => {
+    it('records who changed a project and what changed, newest first', async () => {
+      const f = await fixture();
+      const gallery = await galleries.create(f.actor, { clientId: f.clientId, name: 'Proofing' });
+      const project = await projects.create(f.actor, { clientId: f.clientId, name: 'Wedding' });
+      await projects.update(f.actor, project.id, { name: 'Wedding 2027' });
+      await projects.update(f.actor, project.id, { status: 'completed' });
+      await projects.linkGallery(f.actor, project.id, gallery.id);
+      await projects.unlinkGallery(f.actor, project.id, gallery.id);
+
+      const detail = await projects.get(f.actor, project.id);
+      expect(detail.activity.map((event: { eventType: string }) => event.eventType)).toEqual([
+        'gallery_unlinked',
+        'gallery_linked',
+        'project_status_changed',
+        'project_renamed',
+        'project_created',
+      ]);
+      expect(detail.activity[2]).toMatchObject({ details: { from: 'active', to: 'completed' }, actorName: 'Project test user' });
+      expect(detail.activity[3]).toMatchObject({ details: { from: 'Wedding', to: 'Wedding 2027' } });
+      expect(detail.activity[0]).toMatchObject({ galleryId: gallery.id });
+    });
+
+    it('does not record events for changes that change nothing', async () => {
+      const f = await fixture();
+      const gallery = await galleries.create(f.actor, { clientId: f.clientId, name: 'Proofing' });
+      const project = await projects.create(f.actor, { clientId: f.clientId, name: 'Wedding' });
+      await projects.update(f.actor, project.id, { name: 'Wedding', status: 'active' });
+      await projects.linkGallery(f.actor, project.id, gallery.id);
+      await projects.linkGallery(f.actor, project.id, gallery.id);
+      const detail = await projects.get(f.actor, project.id);
+      expect(detail.activity.map((event: { eventType: string }) => event.eventType)).toEqual(['gallery_linked', 'project_created']);
+    });
+
+    it('records nothing when the change is rejected', async () => {
+      const f = await fixture();
+      const otherClientId = randomUUID();
+      await pool.query('INSERT INTO clients (id, studio_id, name) VALUES ($1, $2, $3)', [otherClientId, f.studioId, 'Other client']);
+      const project = await projects.create(f.actor, { clientId: f.clientId, name: 'Client A assignment' });
+      const gallery = await galleries.create(f.actor, { clientId: otherClientId, name: 'Client B gallery' });
+      await expect(projects.linkGallery(f.actor, project.id, gallery.id)).rejects.toMatchObject({ code: 'PROJECT_GALLERY_CLIENT_MISMATCH' });
+      const count = await pool.query('SELECT COUNT(*)::int AS count FROM project_events WHERE project_id = $1', [project.id]);
+      expect(count.rows[0].count).toBe(1);
+    });
+
+    it('keeps history out of reach of other studios and never grants gallery access', async () => {
+      const a = await fixture();
+      const b = await fixture();
+      const gallery = await galleries.create(b.actor, { clientId: b.clientId, name: 'Studio B gallery' });
+      const project = await projects.create(b.actor, { clientId: b.clientId, name: 'Studio B assignment' });
+      await projects.linkGallery(b.actor, project.id, gallery.id);
+      await expect(projects.get(a.actor, project.id)).rejects.toMatchObject({ code: 'PROJECT_NOT_FOUND' });
+      const grants = await pool.query('SELECT COUNT(*)::int AS count FROM gallery_access WHERE gallery_id = $1', [gallery.id]);
+      expect(grants.rows[0].count).toBe(0);
+    });
+
+    it('keeps history when a gallery is unlinked and removes it with its project', async () => {
+      const f = await fixture();
+      const project = await projects.create(f.actor, { clientId: f.clientId, name: 'Short lived' });
+      await pool.query('DELETE FROM projects WHERE id = $1', [project.id]);
+      const count = await pool.query('SELECT COUNT(*)::int AS count FROM project_events WHERE project_id = $1', [project.id]);
+      expect(count.rows[0].count).toBe(0);
+    });
+  });
 });

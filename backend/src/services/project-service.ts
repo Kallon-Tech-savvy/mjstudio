@@ -18,6 +18,15 @@ type ProjectRow = {
   updatedAt: Date;
 };
 
+type ProjectEventType =
+  | 'project_created'
+  | 'project_renamed'
+  | 'project_status_changed'
+  | 'gallery_linked'
+  | 'gallery_unlinked';
+
+const ACTIVITY_LIMIT = 20;
+
 export class ProjectService {
   constructor(private readonly database: Database, private readonly createId: () => string = randomUUID) {}
 
@@ -37,6 +46,7 @@ export class ProjectService {
                    created_at AS "createdAt", updated_at AS "updatedAt"`,
         [this.createId(), actor.studioId, input.clientId, name],
       );
+      await this.recordEvent(transaction, actor, result.rows[0].id, 'project_created', null, { name });
       return { ...result.rows[0], galleryCount: 0 };
     });
   }
@@ -102,7 +112,17 @@ export class ProjectService {
         ORDER BY g.created_at DESC, g.id`,
       [actor.userId, projectId, actor.studioId],
     );
-    return { ...project.rows[0], galleries: galleries.rows };
+    const activity = await this.database.query(
+      `SELECT e.id, e.event_type AS "eventType", e.gallery_id AS "galleryId", e.details,
+              e.created_at AS "createdAt", u.display_name AS "actorName"
+         FROM project_events e
+         LEFT JOIN users u ON u.id = e.actor_user_id
+        WHERE e.project_id = $1 AND e.studio_id = $2
+        ORDER BY e.created_at DESC, e.id DESC
+        LIMIT $3`,
+      [projectId, actor.studioId, ACTIVITY_LIMIT],
+    );
+    return { ...project.rows[0], galleries: galleries.rows, activity: activity.rows };
   }
 
   async update(actor: PhotographerContext, projectId: string, input: UpdateProjectInput) {
@@ -112,6 +132,11 @@ export class ProjectService {
     const name = input.name === undefined ? undefined : this.validateName(input.name);
     return inTransaction(this.database, async (transaction) => {
       await this.assertStudioManager(transaction, actor);
+      const before = await transaction.query(
+        'SELECT name, status FROM projects WHERE id = $1 AND studio_id = $2 FOR UPDATE',
+        [projectId, actor.studioId],
+      );
+      if (!before.rows[0]) throw new NotFoundError('PROJECT_NOT_FOUND', 'Project not found.');
       const result = await transaction.query(
         `UPDATE projects
             SET name = COALESCE($3, name), status = COALESCE($4, status), updated_at = NOW()
@@ -121,6 +146,12 @@ export class ProjectService {
         [projectId, actor.studioId, name ?? null, input.status ?? null],
       );
       if (!result.rows[0]) throw new NotFoundError('PROJECT_NOT_FOUND', 'Project not found.');
+      if (name !== undefined && name !== before.rows[0].name) {
+        await this.recordEvent(transaction, actor, projectId, 'project_renamed', null, { from: before.rows[0].name, to: name });
+      }
+      if (input.status !== undefined && input.status !== before.rows[0].status) {
+        await this.recordEvent(transaction, actor, projectId, 'project_status_changed', null, { from: before.rows[0].status, to: input.status });
+      }
       return result.rows[0];
     });
   }
@@ -158,6 +189,9 @@ export class ProjectService {
         [galleryId, actor.studioId, projectId],
       );
       if (!result.rows[0]) throw new NotFoundError('GALLERY_NOT_FOUND', 'Gallery not found.');
+      if (gallery.projectId !== projectId) {
+        await this.recordEvent(transaction, actor, projectId, 'gallery_linked', galleryId, {});
+      }
       return { projectId, galleryId };
     });
   }
@@ -174,8 +208,25 @@ export class ProjectService {
         [galleryId, actor.studioId, projectId, actor.userId],
       );
       if (!result.rows[0]) throw new NotFoundError('PROJECT_GALLERY_NOT_FOUND', 'Linked gallery not found in this project.');
+      await this.recordEvent(transaction, actor, projectId, 'gallery_unlinked', galleryId, {});
       return { projectId, galleryId, unlinked: true };
     });
+  }
+
+  /** Runs inside the caller's transaction so a change and its history commit or fail together. */
+  private async recordEvent(
+    transaction: Pick<PoolClient, 'query'>,
+    actor: PhotographerContext,
+    projectId: string,
+    eventType: ProjectEventType,
+    galleryId: string | null,
+    details: Record<string, string>,
+  ) {
+    await transaction.query(
+      `INSERT INTO project_events (id, project_id, studio_id, actor_user_id, event_type, gallery_id, details)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)`,
+      [this.createId(), projectId, actor.studioId, actor.userId, eventType, galleryId, JSON.stringify(details)],
+    );
   }
 
   private async assertStudioMember(queryable: Pick<Database, 'query'>, actor: PhotographerContext) {
