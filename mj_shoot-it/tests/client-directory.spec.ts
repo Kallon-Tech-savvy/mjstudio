@@ -77,7 +77,6 @@ test("owner can find a client and update contact preference and consent", async 
     {
       name: "Aminata Koroma",
       email: "aminata@example.test",
-      phone: "+23276123456",
       preferredContactChannel: "whatsapp",
       contactConsentStatus: "opted_out",
       contactConsentSource: "Client requested no messages",
