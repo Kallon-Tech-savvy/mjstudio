@@ -1,4 +1,5 @@
 export const migrationSql = [
+  `ALTER TABLE photographer_sessions ADD COLUMN IF NOT EXISTS active_studio_id UUID REFERENCES studios(id) ON DELETE SET NULL;`,
   `
     CREATE TABLE IF NOT EXISTS users (
       id UUID PRIMARY KEY,
@@ -276,6 +277,7 @@ export const migrationSql = [
 ];
 
 export const requiredSchemaMarkers = [
+  'active_studio_id UUID REFERENCES studios(id)',
   'CREATE TABLE IF NOT EXISTS users',
   'CREATE TABLE IF NOT EXISTS studios',
   'CREATE TABLE IF NOT EXISTS studio_members',
