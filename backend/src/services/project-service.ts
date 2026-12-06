@@ -1,0 +1,208 @@
+import { randomUUID } from 'node:crypto';
+import type { PhotographerContext } from '../auth/context.js';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../errors.js';
+import { inTransaction, type Database } from './service-common.js';
+
+export type ProjectStatus = 'active' | 'completed' | 'archived';
+export type CreateProjectInput = { clientId: string; name: string };
+export type UpdateProjectInput = { name?: string; status?: ProjectStatus };
+
+type ProjectRow = {
+  id: string;
+  studioId: string;
+  clientId: string;
+  name: string;
+  status: ProjectStatus;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export class ProjectService {
+  constructor(private readonly database: Database, private readonly createId: () => string = randomUUID) {}
+
+  async create(actor: PhotographerContext, input: CreateProjectInput) {
+    const name = this.validateName(input.name);
+    return inTransaction(this.database, async (transaction) => {
+      await this.assertStudioManager(transaction, actor);
+      const client = await transaction.query(
+        'SELECT id FROM clients WHERE id = $1 AND studio_id = $2 FOR SHARE',
+        [input.clientId, actor.studioId],
+      );
+      if (!client.rows[0]) throw new NotFoundError('CLIENT_NOT_FOUND', 'Client not found in this studio.');
+      const result = await transaction.query<ProjectRow>(
+        `INSERT INTO projects (id, studio_id, client_id, name)
+         VALUES ($1, $2, $3, $4)
+         RETURNING id, studio_id AS "studioId", client_id AS "clientId", name, status,
+                   created_at AS "createdAt", updated_at AS "updatedAt"`,
+        [this.createId(), actor.studioId, input.clientId, name],
+      );
+      return { ...result.rows[0], galleryCount: 0 };
+    });
+  }
+
+  async list(actor: PhotographerContext, page: number, limit: number, clientId?: string) {
+    this.validatePagination(page, limit);
+    await this.assertStudioMember(this.database, actor);
+    const offset = (page - 1) * limit;
+    const visibility = `(sm.role IN ('owner', 'admin') OR EXISTS (
+      SELECT 1 FROM galleries vg
+      JOIN gallery_members vgm ON vgm.gallery_id = vg.id AND vgm.user_id = $1
+      WHERE vg.project_id = p.id AND vg.studio_id = p.studio_id
+    ))`;
+    const [items, count] = await Promise.all([
+      this.database.query(
+        `SELECT p.id, p.studio_id AS "studioId", p.client_id AS "clientId", p.name, p.status,
+                p.created_at AS "createdAt", p.updated_at AS "updatedAt",
+                c.name AS "clientName",
+                (SELECT COUNT(*)::int FROM galleries g WHERE g.project_id = p.id) AS "galleryCount"
+           FROM projects p
+           JOIN clients c ON c.id = p.client_id AND c.studio_id = p.studio_id
+           JOIN studio_members sm ON sm.studio_id = p.studio_id AND sm.user_id = $1
+          WHERE p.studio_id = $2 AND ${visibility}
+            AND ($5::uuid IS NULL OR p.client_id = $5)
+          ORDER BY p.updated_at DESC, p.id
+          LIMIT $3 OFFSET $4`,
+        [actor.userId, actor.studioId, limit, offset, clientId ?? null],
+      ),
+      this.database.query<{ count: string }>(
+        `SELECT COUNT(*)::text AS count
+           FROM projects p
+           JOIN studio_members sm ON sm.studio_id = p.studio_id AND sm.user_id = $1
+          WHERE p.studio_id = $2 AND ${visibility}
+            AND ($3::uuid IS NULL OR p.client_id = $3)`,
+        [actor.userId, actor.studioId, clientId ?? null],
+      ),
+    ]);
+    return { items: items.rows, total: Number(count.rows[0]?.count ?? 0) };
+  }
+
+  async get(actor: PhotographerContext, projectId: string) {
+    const project = await this.database.query(
+      `SELECT p.id, p.studio_id AS "studioId", p.client_id AS "clientId", p.name, p.status,
+              p.created_at AS "createdAt", p.updated_at AS "updatedAt", c.name AS "clientName"
+         FROM projects p
+         JOIN clients c ON c.id = p.client_id AND c.studio_id = p.studio_id
+         JOIN studio_members sm ON sm.studio_id = p.studio_id AND sm.user_id = $1
+        WHERE p.id = $2 AND p.studio_id = $3
+          AND (sm.role IN ('owner', 'admin') OR EXISTS (
+            SELECT 1 FROM galleries vg
+            JOIN gallery_members vgm ON vgm.gallery_id = vg.id AND vgm.user_id = $1
+            WHERE vg.project_id = p.id AND vg.studio_id = p.studio_id
+          ))`,
+      [actor.userId, projectId, actor.studioId],
+    );
+    if (!project.rows[0]) throw new NotFoundError('PROJECT_NOT_FOUND', 'Project not found.');
+    const galleries = await this.database.query(
+      `SELECT g.id, g.name, g.workflow_status AS "workflowStatus",
+              g.publication_status AS "publicationStatus", g.created_at AS "createdAt"
+         FROM galleries g
+         JOIN gallery_members gm ON gm.gallery_id = g.id AND gm.user_id = $1
+        WHERE g.project_id = $2 AND g.studio_id = $3
+        ORDER BY g.created_at DESC, g.id`,
+      [actor.userId, projectId, actor.studioId],
+    );
+    return { ...project.rows[0], galleries: galleries.rows };
+  }
+
+  async update(actor: PhotographerContext, projectId: string, input: UpdateProjectInput) {
+    if (input.name === undefined && input.status === undefined) {
+      throw new ValidationError('INVALID_PROJECT_DATA', 'At least one editable project field is required.');
+    }
+    const name = input.name === undefined ? undefined : this.validateName(input.name);
+    return inTransaction(this.database, async (transaction) => {
+      await this.assertStudioManager(transaction, actor);
+      const result = await transaction.query(
+        `UPDATE projects
+            SET name = COALESCE($3, name), status = COALESCE($4, status), updated_at = NOW()
+          WHERE id = $1 AND studio_id = $2
+          RETURNING id, studio_id AS "studioId", client_id AS "clientId", name, status,
+                    created_at AS "createdAt", updated_at AS "updatedAt"`,
+        [projectId, actor.studioId, name ?? null, input.status ?? null],
+      );
+      if (!result.rows[0]) throw new NotFoundError('PROJECT_NOT_FOUND', 'Project not found.');
+      return result.rows[0];
+    });
+  }
+
+  async linkGallery(actor: PhotographerContext, projectId: string, galleryId: string) {
+    return inTransaction(this.database, async (transaction) => {
+      await this.assertStudioManager(transaction, actor);
+      const projectResult = await transaction.query(
+        'SELECT id, client_id AS "clientId", status FROM projects WHERE id = $1 AND studio_id = $2 FOR UPDATE',
+        [projectId, actor.studioId],
+      );
+      const project = projectResult.rows[0];
+      if (!project) throw new NotFoundError('PROJECT_NOT_FOUND', 'Project not found.');
+      if (project.status === 'archived') throw new ConflictError('PROJECT_ARCHIVED', 'Archived projects cannot receive galleries.');
+
+      const galleryResult = await transaction.query(
+        `SELECT g.id, g.client_id AS "clientId"
+           FROM galleries g
+           JOIN studio_members sm ON sm.studio_id = g.studio_id AND sm.user_id = $2
+           JOIN gallery_members gm ON gm.gallery_id = g.id AND gm.user_id = $2
+          WHERE g.id = $1 AND g.studio_id = $3 AND g.archived_at IS NULL
+          FOR UPDATE OF g`,
+        [galleryId, actor.userId, actor.studioId],
+      );
+      const gallery = galleryResult.rows[0];
+      if (!gallery) throw new NotFoundError('GALLERY_NOT_FOUND', 'Gallery not found.');
+      if (gallery.clientId !== project.clientId) {
+        throw new ConflictError('PROJECT_GALLERY_CLIENT_MISMATCH', 'A project can only contain galleries belonging to its client.');
+      }
+      const result = await transaction.query(
+        'UPDATE galleries SET project_id = $3, updated_at = NOW() WHERE id = $1 AND studio_id = $2 RETURNING id',
+        [galleryId, actor.studioId, projectId],
+      );
+      if (!result.rows[0]) throw new NotFoundError('GALLERY_NOT_FOUND', 'Gallery not found.');
+      return { projectId, galleryId };
+    });
+  }
+
+  async unlinkGallery(actor: PhotographerContext, projectId: string, galleryId: string) {
+    return inTransaction(this.database, async (transaction) => {
+      await this.assertStudioManager(transaction, actor);
+      const result = await transaction.query(
+        `UPDATE galleries g SET project_id = NULL, updated_at = NOW()
+          WHERE g.id = $1 AND g.studio_id = $2 AND g.project_id = $3
+            AND EXISTS (SELECT 1 FROM studio_members sm WHERE sm.studio_id = g.studio_id AND sm.user_id = $4)
+            AND EXISTS (SELECT 1 FROM gallery_members gm WHERE gm.gallery_id = g.id AND gm.user_id = $4)
+          RETURNING g.id`,
+        [galleryId, actor.studioId, projectId, actor.userId],
+      );
+      if (!result.rows[0]) throw new NotFoundError('PROJECT_GALLERY_NOT_FOUND', 'Linked gallery not found in this project.');
+      return { projectId, galleryId, unlinked: true };
+    });
+  }
+
+  private async assertStudioMember(queryable: { query: Database['query'] }, actor: PhotographerContext) {
+    const result = await queryable.query(
+      'SELECT role FROM studio_members WHERE studio_id = $1 AND user_id = $2',
+      [actor.studioId, actor.userId],
+    );
+    if (!result.rows[0]) throw new ForbiddenError('Studio membership is required.');
+    return result.rows[0] as { role: string };
+  }
+
+  private async assertStudioManager(queryable: { query: Database['query'] }, actor: PhotographerContext) {
+    const membership = await queryable.query(
+      'SELECT role FROM studio_members WHERE studio_id = $1 AND user_id = $2 FOR SHARE',
+      [actor.studioId, actor.userId],
+    );
+    if (!membership.rows[0]) throw new ForbiddenError('Studio membership is required.');
+    if (!['owner', 'admin'].includes(membership.rows[0].role)) {
+      throw new ForbiddenError('Project management is restricted to studio owners and admins.');
+    }
+  }
+
+  private validateName(value: string) {
+    const name = value.trim();
+    if (!name || name.length > 200) throw new ValidationError('INVALID_PROJECT_DATA', 'Project name must be between 1 and 200 characters.');
+    return name;
+  }
+
+  private validatePagination(page: number, limit: number) {
+    if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+      throw new ValidationError('INVALID_PAGINATION', 'page must be >= 1 and limit must be between 1 and 100.');
+    }
+  }
+}
