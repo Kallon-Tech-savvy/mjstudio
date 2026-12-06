@@ -69,7 +69,19 @@ export class PhotographerAuthService {
       if (!created.rows[0]) throw new UnauthorizedError('Invalid email or password.');
     });
     const state = await this.resolveSession(sessionToken);
-    return { sessionToken, expiresAt, state };
+    // Keep the prior service contract for unambiguous single-studio callers.
+    // Multi-studio logins intentionally have no resolved context until selection.
+    const context: PhotographerContext | null = state.activeStudio
+      ? {
+          userId: state.userId,
+          email: state.email,
+          displayName: state.displayName,
+          studioId: state.activeStudio.studioId,
+          membershipId: state.activeStudio.membershipId,
+          role: state.activeStudio.role,
+        }
+      : null;
+    return { sessionToken, expiresAt, context, state };
   }
 
   async resolveSession(sessionToken: string): Promise<PhotographerSessionState> {
