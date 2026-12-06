@@ -43,6 +43,7 @@ export type StudioSummary = {
 export type GalleryRecord = {
   galleryId: string;
   clientId: string;
+  projectId?: string | null;
   name: string;
   status?: string;
   publishState?: string;
@@ -56,6 +57,29 @@ export type GalleryRecord = {
   downloadsEnabled?: boolean;
   createdAt?: string;
   [key: string]: unknown;
+};
+
+export type ProjectStatus = "active" | "completed" | "archived";
+
+export type ProjectGallery = {
+  galleryId: string;
+  name: string;
+  workflowStatus?: string;
+  publicationStatus?: string;
+  createdAt?: string;
+};
+
+export type ProjectRecord = {
+  projectId: string;
+  studioId: string;
+  clientId: string;
+  clientName?: string;
+  name: string;
+  status: ProjectStatus;
+  galleryCount?: number;
+  createdAt?: string;
+  updatedAt?: string;
+  galleries?: ProjectGallery[];
 };
 
 export type ClientRecord = {
@@ -240,6 +264,7 @@ function normalizeGallery(item: Record<string, unknown>): GalleryRecord {
     ...item,
     galleryId: String(item.galleryId ?? item.id ?? ""),
     clientId: String(item.clientId ?? ""),
+    projectId: typeof item.projectId === "string" ? item.projectId : null,
     status: String(
       item.status ?? item.publicationStatus ?? item.workflowStatus ?? "draft",
     ),
@@ -336,6 +361,106 @@ export async function updateClient(
       `/clients/${encodeURIComponent(clientId)}`,
       { method: "PATCH", body: JSON.stringify(input) },
     ),
+  );
+}
+
+function normalizeProject(item: Record<string, unknown>): ProjectRecord {
+  const galleries = Array.isArray(item.galleries)
+    ? item.galleries.map((gallery) => {
+        const record = gallery as Record<string, unknown>;
+        return {
+          galleryId: String(record.galleryId ?? record.id ?? ""),
+          name: String(record.name ?? "Untitled gallery"),
+          workflowStatus:
+            typeof record.workflowStatus === "string"
+              ? record.workflowStatus
+              : undefined,
+          publicationStatus:
+            typeof record.publicationStatus === "string"
+              ? record.publicationStatus
+              : undefined,
+          createdAt:
+            typeof record.createdAt === "string" ? record.createdAt : undefined,
+        };
+      })
+    : undefined;
+  return {
+    ...item,
+    projectId: String(item.projectId ?? item.id ?? ""),
+    studioId: String(item.studioId ?? ""),
+    clientId: String(item.clientId ?? ""),
+    name: String(item.name ?? ""),
+    status:
+      item.status === "completed" || item.status === "archived"
+        ? item.status
+        : "active",
+    galleryCount:
+      typeof item.galleryCount === "number"
+        ? item.galleryCount
+        : galleries?.length,
+    galleries,
+  } as ProjectRecord;
+}
+
+export async function listProjects(
+  page = 1,
+  limit = 100,
+): Promise<{ items: ProjectRecord[]; total: number }> {
+  return apiCollectionRequest(
+    `/projects?page=${page}&limit=${limit}`,
+    normalizeProject,
+  );
+}
+
+export async function createProject(input: {
+  clientId: string;
+  name: string;
+}): Promise<ProjectRecord> {
+  return normalizeProject(
+    await apiRequest<Record<string, unknown>>("/projects", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  );
+}
+
+export async function getProject(projectId: string): Promise<ProjectRecord> {
+  return normalizeProject(
+    await apiRequest<Record<string, unknown>>(
+      `/projects/${encodeURIComponent(projectId)}`,
+    ),
+  );
+}
+
+export async function updateProject(
+  projectId: string,
+  input: { name?: string; status?: ProjectStatus },
+): Promise<ProjectRecord> {
+  return normalizeProject(
+    await apiRequest<Record<string, unknown>>(
+      `/projects/${encodeURIComponent(projectId)}`,
+      { method: "PATCH", body: JSON.stringify(input) },
+    ),
+  );
+}
+
+export async function linkProjectGallery(
+  projectId: string,
+  galleryId: string,
+): Promise<void> {
+  await apiRequest(
+    `/projects/${encodeURIComponent(projectId)}/galleries/${encodeURIComponent(galleryId)}`,
+    { method: "PUT" },
+  );
+}
+
+export async function unlinkProjectGallery(
+  projectId: string,
+  galleryId: string,
+): Promise<void> {
+  await apiRequest(
+    `/projects/${encodeURIComponent(projectId)}/galleries/${encodeURIComponent(galleryId)}`,
+    { method: "DELETE" },
   );
 }
 

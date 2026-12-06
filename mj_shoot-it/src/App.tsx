@@ -451,6 +451,9 @@ function PhotographerDashboardPage() {
           <Link to="/photographer/galleries" className="secondary-button">
             Manage galleries
           </Link>
+          <Link to="/photographer/projects" className="secondary-button">
+            Manage projects
+          </Link>
           <Link to="/photographer/clients" className="secondary-button">
             Client directory
           </Link>
