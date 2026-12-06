@@ -2,7 +2,7 @@ import { accountEmailSchema, accountTokenSchema, newPasswordSchema, signupDetail
 import { parseInput } from '../http/validation.js';
 import { Router } from 'express';
 import { z } from 'zod';
-import { ValidationError } from '../errors.js';
+import { UnauthorizedError, ValidationError } from '../errors.js'
 import { PHOTOGRAPHER_COOKIE, requirePhotographerAuth, type AuthenticatedRequest } from '../middleware/authentication.js';
 import type { ApplicationServices } from '../services/container.js';
 import { env } from '../config/env.js';
@@ -107,7 +107,7 @@ export function authRouter(services: ApplicationServices) {
   router.get('/studios', async (req, res, next) => {
     try {
       const token = req.cookies?.[PHOTOGRAPHER_COOKIE];
-      if (!token) throw new ValidationError('AUTHENTICATION_REQUIRED', 'Authentication required.');
+      if (!token) throw new UnauthorizedError();
       const state = await services.auth.resolveSession(token);
       res.json(successEnvelope({ studios: state.studios, activeStudioId: state.activeStudioId }));
     } catch (error) { next(error); }
@@ -117,7 +117,7 @@ export function authRouter(services: ApplicationServices) {
     try {
       const { studioId } = parseInput(z.object({ studioId: z.string().uuid() }).strict(), req.body, 'INVALID_STUDIO_SELECTION');
       const token = req.cookies?.[PHOTOGRAPHER_COOKIE];
-      if (!token) throw new ValidationError('AUTHENTICATION_REQUIRED', 'Authentication required.');
+      if (!token) throw new UnauthorizedError();
       const user = await services.auth.selectStudio(token, studioId);
       res.json(successEnvelope({ user: { userId: user.userId, email: user.email, displayName: user.displayName, studioId: user.studioId, role: user.role } }));
     } catch (error) { next(error); }
