@@ -84,7 +84,7 @@ export class CatalogService {
     const offset = (page - 1) * limit;
     const [items, count] = await Promise.all([
       this.database.query(
-        `SELECT g.id, g.client_id AS "clientId", g.name, g.workflow_status AS "workflowStatus",
+        `SELECT g.id, g.client_id AS "clientId", g.project_id AS "projectId", g.name, g.workflow_status AS "workflowStatus",
                 g.publication_status AS "publicationStatus", g.expires_at AS "expiresAt",
                 g.published_at AS "publishedAt", g.created_at AS "createdAt",
                 c.name AS "clientName",
