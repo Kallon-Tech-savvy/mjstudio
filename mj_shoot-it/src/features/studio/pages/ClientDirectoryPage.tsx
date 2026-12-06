@@ -256,9 +256,12 @@ export default function ClientDirectoryPage() {
                       <span>Phone number</span>
                       <input
                         type="tel"
+                        placeholder="+232 76 123 456"
+                        autoComplete="tel"
                         value={phone}
                         onChange={(event) => setPhone(event.target.value)}
                       />
+                    <span className="mt-1 block text-xs text-muted-foreground">Include the country code, such as +232.</span>
                     </label>
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
