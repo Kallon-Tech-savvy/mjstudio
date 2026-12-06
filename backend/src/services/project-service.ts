@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { PoolClient } from 'pg';
 import type { PhotographerContext } from '../auth/context.js';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../errors.js';
 import { inTransaction, type Database } from './service-common.js';
@@ -136,7 +137,7 @@ export class ProjectService {
       if (project.status === 'archived') throw new ConflictError('PROJECT_ARCHIVED', 'Archived projects cannot receive galleries.');
 
       const galleryResult = await transaction.query(
-        `SELECT g.id, g.client_id AS "clientId"
+        `SELECT g.id, g.client_id AS "clientId", g.project_id AS "projectId"
            FROM galleries g
            JOIN studio_members sm ON sm.studio_id = g.studio_id AND sm.user_id = $2
            JOIN gallery_members gm ON gm.gallery_id = g.id AND gm.user_id = $2
@@ -146,6 +147,9 @@ export class ProjectService {
       );
       const gallery = galleryResult.rows[0];
       if (!gallery) throw new NotFoundError('GALLERY_NOT_FOUND', 'Gallery not found.');
+      if (gallery.projectId && gallery.projectId !== projectId) {
+        throw new ConflictError('GALLERY_ALREADY_ASSIGNED', 'This gallery already belongs to another project. Unlink it before moving it.');
+      }
       if (gallery.clientId !== project.clientId) {
         throw new ConflictError('PROJECT_GALLERY_CLIENT_MISMATCH', 'A project can only contain galleries belonging to its client.');
       }
@@ -174,7 +178,7 @@ export class ProjectService {
     });
   }
 
-  private async assertStudioMember(queryable: { query: Database['query'] }, actor: PhotographerContext) {
+  private async assertStudioMember(queryable: Pick<Database, 'query'>, actor: PhotographerContext) {
     const result = await queryable.query(
       'SELECT role FROM studio_members WHERE studio_id = $1 AND user_id = $2',
       [actor.studioId, actor.userId],
@@ -183,7 +187,7 @@ export class ProjectService {
     return result.rows[0] as { role: string };
   }
 
-  private async assertStudioManager(queryable: { query: Database['query'] }, actor: PhotographerContext) {
+  private async assertStudioManager(queryable: Pick<PoolClient, 'query'>, actor: PhotographerContext) {
     const membership = await queryable.query(
       'SELECT role FROM studio_members WHERE studio_id = $1 AND user_id = $2 FOR SHARE',
       [actor.studioId, actor.userId],
