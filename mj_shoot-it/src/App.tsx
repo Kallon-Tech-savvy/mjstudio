@@ -19,6 +19,7 @@ import {
   type PhotographerUser,
   photographerLogin,
   photographerLogout,
+  selectPhotographerStudio,
 } from "@/lib/api";
 
 const howItWorks = [
@@ -153,13 +154,18 @@ function PhotographerLoginPage() {
 
     try {
       loginRequest.current = new AbortController();
-      await photographerLogin(
+      const session = await photographerLogin(
         { email, password, rememberMe },
         loginRequest.current.signal,
       );
       if (!active.current || window.location.pathname !== "/photographer/login")
         return;
-      navigate("/photographer/dashboard", { replace: true });
+      navigate(
+        session.selectionRequired
+          ? "/photographer/select-studio"
+          : "/photographer/dashboard",
+        { replace: true },
+      );
     } catch (caughtError) {
       if (!active.current) return;
       setError(
@@ -255,6 +261,116 @@ function PhotographerLoginPage() {
   );
 }
 
+function PhotographerStudioSelectionPage() {
+  const navigate = useNavigate();
+  const [studios, setStudios] = useState<
+    Array<{ studioId: string; name: string; role: string }>
+  >([]);
+  const [activeStudioId, setActiveStudioId] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSelecting, setIsSelecting] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    void getPhotographerMe()
+      .then((session) => {
+        if (!active) return;
+        if (!session.authenticated) {
+          navigate("/photographer/login", { replace: true });
+          return;
+        }
+        setActiveStudioId(session.user?.studioId ?? null);
+        setStudios(session.studios);
+        if (session.studios.length === 0) {
+          setError(
+            "This account is not currently a member of a studio. Ask a studio owner to check your membership.",
+          );
+        }
+      })
+      .catch((caughtError) => {
+        if (active)
+          setError(
+            caughtError instanceof Error
+              ? caughtError.message
+              : "Unable to load your studios.",
+          );
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [navigate]);
+
+  const chooseStudio = async (studioId: string) => {
+    if (isSelecting) return;
+    setIsSelecting(true);
+    setError("");
+    try {
+      await selectPhotographerStudio(studioId);
+      navigate("/photographer/dashboard", { replace: true });
+    } catch (caughtError) {
+      setError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Unable to select this studio.",
+      );
+    } finally {
+      setIsSelecting(false);
+    }
+  };
+
+  return (
+    <AuthLayout
+      title="Choose your workspace."
+      pageTitle="Select a studio"
+      description="Your account can belong to more than one studio. Choose where you want to work in this session."
+    >
+      {isLoading ? <p>Loading your studios…</p> : null}
+      {error ? (
+        <div className="error-box" role="alert">
+          {error}
+        </div>
+      ) : null}
+      {studios.length > 0 ? (
+        <fieldset className="stack">
+          <legend>Available studios</legend>
+          {studios.map((studio) => (
+            <button
+              key={studio.studioId}
+              type="button"
+              className="secondary-button"
+              disabled={isSelecting}
+              onClick={() => void chooseStudio(studio.studioId)}
+            >
+              <span>
+                {studio.name}
+                {studio.studioId === activeStudioId ? " · Current" : ""}
+              </span>
+              <small>{studio.role}</small>
+            </button>
+          ))}
+        </fieldset>
+      ) : null}
+      <div className="inline-actions">
+        <button
+          type="button"
+          className="button-ghost"
+          onClick={() =>
+            void photographerLogout().then(() =>
+              navigate("/photographer/login", { replace: true }),
+            )
+          }
+        >
+          Sign out
+        </button>
+      </div>
+    </AuthLayout>
+  );
+}
+
 function PhotographerDashboardPage() {
   const navigate = useNavigate();
   const [user, setUser] = useState<PhotographerUser | null>(null);
@@ -268,8 +384,12 @@ function PhotographerDashboardPage() {
     const load = async () => {
       try {
         const meResponse = await getPhotographerMe();
-        if (!meResponse?.user) {
+        if (!meResponse.authenticated) {
           navigate("/photographer/login", { replace: true });
+          return;
+        }
+        if (meResponse.selectionRequired || !meResponse.user?.studioId) {
+          navigate("/photographer/select-studio", { replace: true });
           return;
         }
 
@@ -333,6 +453,9 @@ function PhotographerDashboardPage() {
           </Link>
           <Link to="/photographer/clients" className="secondary-button">
             Client directory
+          </Link>
+          <Link to="/photographer/select-studio" className="secondary-button">
+            Switch studio
           </Link>
           <button type="button" className="button-ghost" onClick={handleLogout}>
             Log out
@@ -478,6 +601,7 @@ export default function App() {
     <AppRouter
       home={<HomePage />}
       photographerLogin={<PhotographerLoginPage />}
+      photographerStudioSelection={<PhotographerStudioSelectionPage />}
       photographerDashboard={<PhotographerDashboardPage />}
       photographerGalleries={<PhotographerGalleriesPage />}
       photographerGalleryDetail={<PhotographerGalleryDetailPage />}

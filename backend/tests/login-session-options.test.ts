@@ -9,7 +9,22 @@ import { galleryFiltersSchema, photoFiltersSchema, clientPhotoFiltersSchema } fr
 function services() {
   const state = unavailableServices();
   state.rateLimits.assertAllowed = vi.fn(async () => undefined);
-  state.auth.login = vi.fn(async (_email, _password, rememberMe = false) => ({ sessionToken: 'synthetic-session-only', expiresAt: new Date(Date.now() + (rememberMe ? 30 * 24 : 8) * 3600_000), context: buildPhotographerContext() }));
+  state.auth.login = vi.fn(async (_email, _password, rememberMe = false) => {
+    const context = buildPhotographerContext();
+    const activeStudio = { studioId: context.studioId, name: 'Test Studio', membershipId: context.membershipId, role: context.role };
+    return {
+      sessionToken: 'synthetic-session-only',
+      expiresAt: new Date(Date.now() + (rememberMe ? 30 * 24 : 8) * 3600_000),
+      state: {
+        userId: context.userId,
+        email: context.email,
+        displayName: context.displayName,
+        activeStudioId: context.studioId,
+        activeStudio,
+        studios: [activeStudio],
+      },
+    };
+  });
   return state;
 }
 

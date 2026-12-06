@@ -12,6 +12,7 @@ import ClientDirectoryPage from "@/features/studio/pages/ClientDirectoryPage";
 type AppRouterProps = {
   home: ReactNode;
   photographerLogin: ReactNode;
+  photographerStudioSelection: ReactNode;
   photographerDashboard: ReactNode;
   photographerGalleries: ReactNode;
   photographerGalleryDetail: ReactNode;
@@ -25,6 +26,7 @@ type AppRouterProps = {
 export default function AppRouter({
   home,
   photographerLogin,
+  photographerStudioSelection,
   photographerDashboard,
   photographerGalleries,
   photographerGalleryDetail,
@@ -42,6 +44,10 @@ export default function AppRouter({
         <Route path="/support" element={<SupportPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/photographer/login" element={photographerLogin} />
+        <Route
+          path="/photographer/select-studio"
+          element={photographerStudioSelection}
+        />
         <Route
           path="/signup"
           element={<Navigate to="/photographer/create-account" replace />}
