@@ -283,7 +283,6 @@ export async function photographerLogin(
   });
 }
 
-
 export async function selectPhotographerStudio(
   studioId: string,
 ): Promise<{ user: PhotographerUser }> {
