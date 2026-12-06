@@ -16,6 +16,8 @@ import {
   linkProjectGallery,
   listGalleries,
   listProjects,
+  type ProjectActivity,
+  type ProjectGallery,
   type ProjectRecord,
   type ProjectStatus,
   unlinkProjectGallery,
@@ -473,6 +475,26 @@ export default function PhotographerProjectsPage() {
               </p>
             ) : null}
           </section>
+          {project.activity && project.activity.length > 0 ? (
+            <section
+              className="panel p-4 sm:p-6"
+              aria-labelledby="project-activity-title"
+            >
+              <h2 id="project-activity-title" className="text-xl font-semibold">
+                Recent activity
+              </h2>
+              <ol className="mt-3 space-y-2 text-sm">
+                {project.activity.map((event) => (
+                  <li key={event.id} className="flex flex-wrap gap-x-2">
+                    <span>{describeActivity(event, project.galleries)}</span>
+                    <time className="opacity-60" dateTime={event.createdAt}>
+                      {new Date(event.createdAt).toLocaleString()}
+                    </time>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
           <Link to="/photographer/projects" className="tiny-link">
             ← Back to projects
           </Link>
@@ -579,4 +601,34 @@ export default function PhotographerProjectsPage() {
       )}
     </main>
   );
+}
+
+const statusWords: Record<string, string> = {
+  active: "active",
+  completed: "completed",
+  archived: "archived",
+};
+
+function describeActivity(
+  event: ProjectActivity,
+  galleries?: ProjectGallery[],
+) {
+  const who = event.actorName ?? "Someone";
+  const gallery =
+    galleries?.find((item) => item.galleryId === event.galleryId)?.name ??
+    "a gallery";
+  switch (event.eventType) {
+    case "project_created":
+      return `${who} created the project.`;
+    case "project_renamed":
+      return `${who} renamed it from “${event.details.from}” to “${event.details.to}”.`;
+    case "project_status_changed":
+      return `${who} changed the status from ${statusWords[event.details.from ?? ""] ?? event.details.from} to ${statusWords[event.details.to ?? ""] ?? event.details.to}.`;
+    case "gallery_linked":
+      return `${who} linked ${gallery}.`;
+    case "gallery_unlinked":
+      return `${who} unlinked ${gallery}.`;
+    default:
+      return `${who} updated the project.`;
+  }
 }

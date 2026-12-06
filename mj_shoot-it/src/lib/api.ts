@@ -69,6 +69,22 @@ export type ProjectGallery = {
   createdAt?: string;
 };
 
+export type ProjectActivityType =
+  | "project_created"
+  | "project_renamed"
+  | "project_status_changed"
+  | "gallery_linked"
+  | "gallery_unlinked";
+
+export type ProjectActivity = {
+  id: string;
+  eventType: ProjectActivityType;
+  galleryId?: string;
+  details: { from?: string; to?: string; name?: string };
+  createdAt: string;
+  actorName?: string;
+};
+
 export type ProjectRecord = {
   projectId: string;
   studioId: string;
@@ -80,6 +96,7 @@ export type ProjectRecord = {
   createdAt?: string;
   updatedAt?: string;
   galleries?: ProjectGallery[];
+  activity?: ProjectActivity[];
 };
 
 export type ClientRecord = {
@@ -384,6 +401,26 @@ function normalizeProject(item: Record<string, unknown>): ProjectRecord {
         };
       })
     : undefined;
+  const activity = Array.isArray(item.activity)
+    ? item.activity.map((event) => {
+        const record = event as Record<string, unknown>;
+        const details = (record.details ?? {}) as Record<string, unknown>;
+        return {
+          id: String(record.id ?? ""),
+          eventType: String(record.eventType ?? "") as ProjectActivityType,
+          galleryId:
+            typeof record.galleryId === "string" ? record.galleryId : undefined,
+          details: {
+            from: typeof details.from === "string" ? details.from : undefined,
+            to: typeof details.to === "string" ? details.to : undefined,
+            name: typeof details.name === "string" ? details.name : undefined,
+          },
+          createdAt: String(record.createdAt ?? ""),
+          actorName:
+            typeof record.actorName === "string" ? record.actorName : undefined,
+        };
+      })
+    : undefined;
   return {
     ...item,
     projectId: String(item.projectId ?? item.id ?? ""),
@@ -399,6 +436,7 @@ function normalizeProject(item: Record<string, unknown>): ProjectRecord {
         ? item.galleryCount
         : galleries?.length,
     galleries,
+    activity,
   } as ProjectRecord;
 }
 
