@@ -76,8 +76,14 @@ export default function AppRouter({
         <Route path="/photographer/dashboard" element={photographerDashboard} />
         <Route path="/photographer/galleries" element={photographerGalleries} />
         <Route path="/photographer/clients" element={<ClientDirectoryPage />} />
-        <Route path="/photographer/projects" element={<PhotographerProjectsPage />} />
-        <Route path="/photographer/projects/:projectId" element={<PhotographerProjectsPage />} />
+        <Route
+          path="/photographer/projects"
+          element={<PhotographerProjectsPage />}
+        />
+        <Route
+          path="/photographer/projects/:projectId"
+          element={<PhotographerProjectsPage />}
+        />
         <Route
           path="/photographer/galleries/:galleryId"
           element={photographerGalleryDetail}
