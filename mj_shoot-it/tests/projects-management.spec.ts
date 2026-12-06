@@ -147,12 +147,12 @@ test("studio managers can create a project, link a client gallery and explicitly
     page.getByRole("heading", { name: "Projects", exact: true }),
   ).toBeVisible();
   await page.getByLabel("Project name").fill("Wedding collection");
-  await page.getByLabel("Client", { exact: true }).selectOption("client-1");
+  await page.getByLabel(/Client/).selectOption("client-1");
   await page.getByRole("button", { name: "Create project" }).click();
 
   await expect(page).toHaveURL(/\/photographer\/projects\/project-1$/);
   await expect(
-    page.getByRole("heading", { name: "Wedding collection" }),
+    page.getByRole("heading", { name: "Wedding collection", exact: true }).first(),
   ).toBeVisible();
   await expect(page.getByText("Client: Sample client")).toBeVisible();
 
