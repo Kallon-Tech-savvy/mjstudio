@@ -1,6 +1,6 @@
 # Project Relationship Model
 
-**Status:** Relationship migration implemented; application workflows remain to be built  
+**Status:** Database model and authenticated project API implemented; frontend project workflows remain  
 **Branch:** `feat/project-relationship-model`  
 **Baseline:** `ec7aada839c93671e1da326b933be271d272da0c`
 
@@ -24,7 +24,7 @@ The project model must extend these invariants, not replace them.
 4. A project may group multiple galleries when the photographer's workflow requires separate proofing or delivery galleries for one assignment.
 5. A gallery remains independently scoped to its existing client. Linking a gallery to a project must not grant project participants access to that gallery.
 6. Internal studio membership and external client/gallery access remain separate authorization authorities.
-7. Project participation is explicit and least-privilege. Studio membership alone must not silently grant access to every project; client status must not grant access to unrelated projects.
+7. Project visibility is least-privilege: studio owners/admins can manage studio projects; other studio members can see a project only when they are explicitly assigned to at least one gallery in it. Client status does not grant access to unrelated projects.
 8. No public discovery or social-platform identity is part of this model.
 
 ## Candidate relational shape
@@ -38,7 +38,9 @@ A project may use a composite unique key such as `(id, studio_id, client_id)`; t
 
 ## Authorization boundaries
 
-- Project read/write: explicit project permission evaluated server-side on every request.
+- Project create, update and gallery linking/unlinking: studio owner/admin only, verified against the current database membership on each request.
+- Project read: studio owners/admins can read studio projects; other studio members can read only projects containing a gallery to which they have gallery membership.
+- Gallery details returned by a project read are filtered to galleries for which the requesting member has gallery membership. Project access does not expand gallery access.
 - Gallery read/write: existing gallery policies remain authoritative.
 - Client gallery access: existing `gallery_access` and `client_sessions` remain authoritative.
 - Project participation does not imply gallery download, selection, feedback, or invitation rights.
@@ -55,7 +57,7 @@ A project may use a composite unique key such as `(id, studio_id, client_id)`; t
 - Add indexes for project lookup and participant authorization.
 - Rollback must not delete project records or change existing gallery/client ownership.
 
-## Required tests before implementation is complete
+## Verification coverage
 
 1. One client can own multiple projects in the same studio without duplicate client rows.
 2. A project cannot reference a client from another studio.
@@ -64,7 +66,10 @@ A project may use a composite unique key such as `(id, studio_id, client_id)`; t
 5. Existing galleries with no project remain usable.
 6. Project participation does not grant gallery access or downloads by itself.
 7. Existing client gallery access, selection, proofing and delivery tests remain green.
-8. Concurrent project creation/linking does not bypass uniqueness or scope constraints.
+8. Non-manager studio members cannot create or modify projects.
+9. Members without linked gallery membership cannot discover a project.
+10. Galleries cannot be silently reassigned between projects; explicit unlink is required.
+11. Archived projects cannot receive galleries.
 
 ## Decisions and implementation boundary
 
