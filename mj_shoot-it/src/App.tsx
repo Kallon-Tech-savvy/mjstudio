@@ -264,6 +264,7 @@ function PhotographerLoginPage() {
 function PhotographerStudioSelectionPage() {
   const navigate = useNavigate();
   const [studios, setStudios] = useState<Array<{ studioId: string; name: string; role: string }>>([]);
+  const [activeStudioId, setActiveStudioId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSelecting, setIsSelecting] = useState(false);
   const [error, setError] = useState("");
@@ -276,10 +277,7 @@ function PhotographerStudioSelectionPage() {
         navigate("/photographer/login", { replace: true });
         return;
       }
-      if (session.user?.studioId) {
-        navigate("/photographer/dashboard", { replace: true });
-        return;
-      }
+      setActiveStudioId(session.user?.studioId ?? null);
       setStudios(session.studios);
       if (session.studios.length === 0) {
         setError("This account is not currently a member of a studio. Ask a studio owner to check your membership.");
@@ -324,7 +322,7 @@ function PhotographerStudioSelectionPage() {
               disabled={isSelecting}
               onClick={() => void chooseStudio(studio.studioId)}
             >
-              <span>{studio.name}</span>
+              <span>{studio.name}{studio.studioId === activeStudioId ? " · Current" : ""}</span>
               <small>{studio.role}</small>
             </button>
           ))}
@@ -421,6 +419,9 @@ function PhotographerDashboardPage() {
           </Link>
           <Link to="/photographer/clients" className="secondary-button">
             Client directory
+          </Link>
+          <Link to="/photographer/select-studio" className="secondary-button">
+            Switch studio
           </Link>
           <button type="button" className="button-ghost" onClick={handleLogout}>
             Log out
