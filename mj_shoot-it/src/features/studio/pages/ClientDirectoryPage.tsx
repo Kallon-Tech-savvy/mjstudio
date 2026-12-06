@@ -30,6 +30,7 @@ export default function ClientDirectoryPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [phoneDirty, setPhoneDirty] = useState(false);
   const [channel, setChannel] = useState<ContactChannel>("none");
   const [consent, setConsent] = useState<ConsentStatus>("unknown");
   const [consentSource, setConsentSource] = useState("");
@@ -87,6 +88,7 @@ export default function ClientDirectoryPage() {
     setName(selected.name);
     setEmail(selected.email ?? "");
     setPhone(selected.phone ?? "");
+    setPhoneDirty(false);
     setChannel(selected.preferredContactChannel ?? "none");
     setConsent(selected.contactConsentStatus ?? "unknown");
     setConsentSource(selected.contactConsentSource ?? "");
@@ -108,7 +110,7 @@ export default function ClientDirectoryPage() {
       const updated = await updateClient(selected.clientId, {
         name: name.trim(),
         email: email.trim() || null,
-        phone: phone.trim() || null,
+        ...(phoneDirty ? { phone: phone.trim() || null } : {}),
         preferredContactChannel: channel,
         contactConsentStatus: consent,
         contactConsentSource: consentSource.trim() || null,
@@ -259,7 +261,10 @@ export default function ClientDirectoryPage() {
                         placeholder="+232 76 123 456"
                         autoComplete="tel"
                         value={phone}
-                        onChange={(event) => setPhone(event.target.value)}
+                        onChange={(event) => {
+                          setPhone(event.target.value);
+                          setPhoneDirty(true);
+                        }}
                       />
                     <span className="mt-1 block text-xs text-muted-foreground">Include the country code, such as +232.</span>
                     </label>
