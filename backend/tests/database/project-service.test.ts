@@ -194,4 +194,50 @@ describe('ProjectService', () => {
       expect(count.rows[0].count).toBe(0);
     });
   });
+
+  describe('delivery state', () => {
+    async function release(galleryId: string, clientId: string) {
+      await pool.query(
+        "INSERT INTO gallery_deliveries (id, gallery_id, client_id, status, ready_at, released_at) VALUES ($1, $2, $3, 'ready', NOW(), NOW())",
+        [randomUUID(), galleryId, clientId],
+      );
+    }
+
+    it('is not started with no galleries and in progress until every gallery is released', async () => {
+      const f = await fixture();
+      const project = await projects.create(f.actor, { clientId: f.clientId, name: 'Wedding' });
+      await expect(projects.get(f.actor, project.id)).resolves.toMatchObject({
+        delivery: { state: 'not_started', releasedCount: 0, galleryCount: 0 },
+      });
+
+      const first = await galleries.create(f.actor, { clientId: f.clientId, name: 'Proofing' });
+      const second = await galleries.create(f.actor, { clientId: f.clientId, name: 'Final' });
+      await projects.linkGallery(f.actor, project.id, first.id);
+      await projects.linkGallery(f.actor, project.id, second.id);
+      await expect(projects.get(f.actor, project.id)).resolves.toMatchObject({
+        delivery: { state: 'in_progress', releasedCount: 0, galleryCount: 2 },
+      });
+
+      await release(first.id, f.clientId);
+      await expect(projects.get(f.actor, project.id)).resolves.toMatchObject({
+        delivery: { state: 'in_progress', releasedCount: 1, galleryCount: 2 },
+      });
+
+      await release(second.id, f.clientId);
+      await expect(projects.get(f.actor, project.id)).resolves.toMatchObject({
+        delivery: { state: 'delivered', releasedCount: 2, galleryCount: 2 },
+      });
+    });
+
+    it('ignores deliveries that are prepared but not released, and grants no gallery access', async () => {
+      const f = await fixture();
+      const gallery = await galleries.create(f.actor, { clientId: f.clientId, name: 'Final' });
+      const project = await projects.create(f.actor, { clientId: f.clientId, name: 'Wedding' });
+      await projects.linkGallery(f.actor, project.id, gallery.id);
+      await pool.query("INSERT INTO gallery_deliveries (id, gallery_id, client_id, status) VALUES ($1, $2, $3, 'preparing')", [randomUUID(), gallery.id, f.clientId]);
+      await expect(projects.get(f.actor, project.id)).resolves.toMatchObject({ delivery: { state: 'in_progress', releasedCount: 0 } });
+      const grants = await pool.query('SELECT COUNT(*)::int AS count FROM gallery_access WHERE gallery_id = $1', [gallery.id]);
+      expect(grants.rows[0].count).toBe(0);
+    });
+  });
 });

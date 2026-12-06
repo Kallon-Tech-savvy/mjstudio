@@ -27,6 +27,19 @@ type ProjectEventType =
 
 const ACTIVITY_LIMIT = 20;
 
+export type ProjectDeliveryState = 'not_started' | 'in_progress' | 'delivered';
+
+/**
+ * A project is delivered only when every gallery the viewer can see has released its final
+ * photographs. It is derived, never stored, and grants no access to any gallery.
+ */
+export function summarizeDelivery(galleries: Array<{ isReleased: boolean }>) {
+  const total = galleries.length;
+  const released = galleries.filter((gallery) => gallery.isReleased).length;
+  const state: ProjectDeliveryState = total === 0 ? 'not_started' : released === total ? 'delivered' : 'in_progress';
+  return { state, releasedCount: released, galleryCount: total };
+}
+
 export class ProjectService {
   constructor(private readonly database: Database, private readonly createId: () => string = randomUUID) {}
 
@@ -105,9 +118,11 @@ export class ProjectService {
     if (!project.rows[0]) throw new NotFoundError('PROJECT_NOT_FOUND', 'Project not found.');
     const galleries = await this.database.query(
       `SELECT g.id, g.name, g.workflow_status AS "workflowStatus",
-              g.publication_status AS "publicationStatus", g.created_at AS "createdAt"
+              g.publication_status AS "publicationStatus", g.created_at AS "createdAt",
+              (gd.released_at IS NOT NULL) AS "isReleased"
          FROM galleries g
          JOIN gallery_members gm ON gm.gallery_id = g.id AND gm.user_id = $1
+         LEFT JOIN gallery_deliveries gd ON gd.gallery_id = g.id
         WHERE g.project_id = $2 AND g.studio_id = $3
         ORDER BY g.created_at DESC, g.id`,
       [actor.userId, projectId, actor.studioId],
@@ -122,7 +137,12 @@ export class ProjectService {
         LIMIT $3`,
       [projectId, actor.studioId, ACTIVITY_LIMIT],
     );
-    return { ...project.rows[0], galleries: galleries.rows, activity: activity.rows };
+    return {
+      ...project.rows[0],
+      galleries: galleries.rows,
+      delivery: summarizeDelivery(galleries.rows),
+      activity: activity.rows,
+    };
   }
 
   async update(actor: PhotographerContext, projectId: string, input: UpdateProjectInput) {
