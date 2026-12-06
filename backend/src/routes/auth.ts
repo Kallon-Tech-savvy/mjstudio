@@ -3,7 +3,7 @@ import { parseInput } from '../http/validation.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { ValidationError } from '../errors.js';
-import { optionalPhotographerAuth, PHOTOGRAPHER_COOKIE, requirePhotographerAuth, type AuthenticatedRequest } from '../middleware/authentication.js';
+import { PHOTOGRAPHER_COOKIE, requirePhotographerAuth, type AuthenticatedRequest } from '../middleware/authentication.js';
 import type { ApplicationServices } from '../services/container.js';
 import { env } from '../config/env.js';
 import { successEnvelope } from '../utils/response.js';
@@ -69,8 +69,14 @@ export function authRouter(services: ApplicationServices) {
       res.cookie(PHOTOGRAPHER_COOKIE, result.sessionToken, {
         httpOnly: true, secure: true, sameSite: 'lax', path: '/', ...(payload.rememberMe ? { expires: result.expiresAt } : {}),
       });
-      const { userId, email, displayName, studioId, role } = result.context;
-      res.status(200).json(successEnvelope({ user: { userId, email, displayName, studioId, role }, authenticated: true }));
+      const { state } = result;
+      const active = state.activeStudio;
+      res.status(200).json(successEnvelope({
+        user: { userId: state.userId, email: state.email, displayName: state.displayName, studioId: active?.studioId ?? null, role: active?.role ?? null },
+        authenticated: true,
+        studios: state.studios,
+        selectionRequired: !active,
+      }));
     } catch (error) { next(error); }
   });
 
@@ -83,9 +89,38 @@ export function authRouter(services: ApplicationServices) {
     } catch (error) { next(error); }
   });
 
-  router.get('/me', optionalPhotographerAuth(services), (req: AuthenticatedRequest, res) => {
-    const user = req.user;
-    res.json(successEnvelope({ user: user ? { userId: user.userId, email: user.email, displayName: user.displayName, studioId: user.studioId, role: user.role } : null }));
+  router.get('/me', async (req, res, next) => {
+    try {
+      const token = req.cookies?.[PHOTOGRAPHER_COOKIE];
+      if (!token) { res.json(successEnvelope({ user: null, authenticated: false, studios: [], selectionRequired: false })); return; }
+      const state = await services.auth.resolveSession(token);
+      const active = state.activeStudio;
+      res.json(successEnvelope({
+        user: { userId: state.userId, email: state.email, displayName: state.displayName, studioId: active?.studioId ?? null, role: active?.role ?? null },
+        authenticated: true,
+        studios: state.studios,
+        selectionRequired: !active,
+      }));
+    } catch (error) { next(error); }
+  });
+
+  router.get('/studios', async (req, res, next) => {
+    try {
+      const token = req.cookies?.[PHOTOGRAPHER_COOKIE];
+      if (!token) throw new ValidationError('AUTHENTICATION_REQUIRED', 'Authentication required.');
+      const state = await services.auth.resolveSession(token);
+      res.json(successEnvelope({ studios: state.studios, activeStudioId: state.activeStudioId }));
+    } catch (error) { next(error); }
+  });
+
+  router.post('/studio/select', async (req, res, next) => {
+    try {
+      const { studioId } = parseInput(z.object({ studioId: z.string().uuid() }).strict(), req.body, 'INVALID_STUDIO_SELECTION');
+      const token = req.cookies?.[PHOTOGRAPHER_COOKIE];
+      if (!token) throw new ValidationError('AUTHENTICATION_REQUIRED', 'Authentication required.');
+      const user = await services.auth.selectStudio(token, studioId);
+      res.json(successEnvelope({ user: { userId: user.userId, email: user.email, displayName: user.displayName, studioId: user.studioId, role: user.role } }));
+    } catch (error) { next(error); }
   });
 
   router.get('/protected-check', requirePhotographerAuth(services), (req: AuthenticatedRequest, res) => {
