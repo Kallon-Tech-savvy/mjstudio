@@ -10,6 +10,7 @@ import {
 } from "react-router-dom";
 import { ActionButton } from "@/components/ActionButton";
 import { CollectionControls } from "@/components/CollectionControls";
+import { LoadingScreen } from "@/components/LoadingScreen";
 import { ModalDialog } from "@/components/ModalDialog";
 import { Icon } from "@/design-system/Icon";
 import {
@@ -1112,6 +1113,13 @@ function PhotographerGalleryWorkspace() {
   };
 
   if (!galleryId) return <Navigate to="/photographer/galleries" replace />;
+
+  if (!gallery && !error)
+    return (
+      <main className="page-shell">
+        <LoadingScreen label="Loading your gallery…" />
+      </main>
+    );
 
   if (!gallery)
     return (
