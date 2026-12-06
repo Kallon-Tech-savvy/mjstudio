@@ -3,6 +3,7 @@ import type { PhotographerContext, ClientContext } from '../auth/context.js';
 import { ForbiddenError, NotFoundError, ValidationError } from '../errors.js';
 import type { Database } from './service-common.js';
 import { PhotoRepresentationService } from './photo-representation-service.js';
+import { normalizeE164Phone } from '../utils/phone-number.js';
 import type { PhotoStorage } from './photo-service.js';
 
 export const MAX_PAGE_SIZE = 100;
@@ -42,14 +43,15 @@ export class CatalogService {
     if (!['owner', 'admin'].includes(actor.role)) throw new ForbiddenError('Client creation is not permitted for this studio role.');
     const name = input.name.trim();
     if (!name || name.length > 200) throw new ValidationError('INVALID_CLIENT_DATA', 'Client name must be between 1 and 200 characters.');
+    const phone = normalizeE164Phone(input.phone);
     const channel = input.preferredContactChannel ?? 'none';
     const consent = input.contactConsentStatus ?? 'unknown';
-    if (consent === 'opted_in' && (channel === 'none' || (channel === 'email' && !input.email) || (channel === 'whatsapp' && !input.phone))) throw new ValidationError('INVALID_CONTACT_CONSENT', 'An opted-in contact needs a preferred channel and matching contact detail.');
+    if (consent === 'opted_in' && (channel === 'none' || (channel === 'email' && !input.email) || (channel === 'whatsapp' && !phone))) throw new ValidationError('INVALID_CONTACT_CONSENT', 'An opted-in contact needs a preferred channel and matching contact detail.');
     const result = await this.database.query(
       `INSERT INTO clients (id, studio_id, name, email, phone, preferred_contact_channel, contact_consent_status, contact_consent_recorded_at, contact_consent_source)
        VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, CASE WHEN $6 = 'unknown' THEN NULL ELSE NOW() END, $7)
        RETURNING id, name, email, phone, preferred_contact_channel AS "preferredContactChannel", contact_consent_status AS "contactConsentStatus", contact_consent_recorded_at AS "contactConsentRecordedAt", contact_consent_source AS "contactConsentSource", created_at AS "createdAt"`,
-      [actor.studioId, name, input.email?.trim() || null, input.phone?.trim() || null, channel, consent, input.contactConsentSource?.trim() || null]);
+      [actor.studioId, name, input.email?.trim() || null, phone, channel, consent, input.contactConsentSource?.trim() || null]);
     return result.rows[0];
   }
 
@@ -61,7 +63,7 @@ export class CatalogService {
     const channel = input.preferredContactChannel ?? existing.preferredContactChannel ?? 'none';
     const consent = input.contactConsentStatus ?? existing.contactConsentStatus ?? 'unknown';
     const email = input.email !== undefined ? input.email : existing.email;
-    const phone = input.phone !== undefined ? input.phone : existing.phone;
+    const phone = input.phone !== undefined ? normalizeE164Phone(input.phone) : existing.phone;
     if (consent === 'opted_in' && (channel === 'none' || (channel === 'email' && !email) || (channel === 'whatsapp' && !phone))) throw new ValidationError('INVALID_CONTACT_CONSENT', 'An opted-in contact needs a preferred channel and matching contact detail.');
     const result = await this.database.query(
       `UPDATE clients SET name = COALESCE($3, name), email = CASE WHEN $4 THEN $5 ELSE email END,
@@ -71,7 +73,7 @@ export class CatalogService {
            contact_consent_recorded_at = CASE WHEN $10 THEN CASE WHEN $11 = 'unknown' THEN NULL ELSE NOW() END ELSE contact_consent_recorded_at END,
            contact_consent_source = CASE WHEN $12 THEN $13 ELSE contact_consent_source END, updated_at = NOW()
         WHERE id = $1 AND studio_id = $2 RETURNING id, name, email, phone, preferred_contact_channel AS "preferredContactChannel", contact_consent_status AS "contactConsentStatus", contact_consent_recorded_at AS "contactConsentRecordedAt", contact_consent_source AS "contactConsentSource", updated_at AS "updatedAt"`,
-      [clientId, actor.studioId, input.name?.trim() ?? null, input.email !== undefined, input.email?.trim() || null, input.phone !== undefined, input.phone?.trim() || null, input.preferredContactChannel !== undefined, input.preferredContactChannel, input.contactConsentStatus !== undefined, input.contactConsentStatus, input.contactConsentSource !== undefined, input.contactConsentSource?.trim() || null]);
+      [clientId, actor.studioId, input.name?.trim() ?? null, input.email !== undefined, input.email?.trim() || null, input.phone !== undefined, phone, input.preferredContactChannel !== undefined, input.preferredContactChannel, input.contactConsentStatus !== undefined, input.contactConsentStatus, input.contactConsentSource !== undefined, input.contactConsentSource?.trim() || null]);
     if (!result.rows[0]) throw new NotFoundError('CLIENT_NOT_FOUND', 'Client not found.');
     return result.rows[0];
   }

@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { PhotographerContext } from '../auth/context.js';
 import { ensureGalleryPermission, type GalleryPermission } from '../application/policies/gallery.policy.js';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../errors.js';
+import { normalizeE164Phone } from '../utils/phone-number.js';
 import { assertGalleryCanArchive, assertGalleryCanPublish, inTransaction, resolveGalleryMembership, validateGalleryName, type Database } from './service-common.js';
 
 export type NewClientInput = { name: string; email?: string; phone?: string; preferredContactChannel?: 'none' | 'whatsapp' | 'email'; contactConsentStatus?: 'unknown' | 'opted_in' | 'opted_out'; contactConsentSource?: string };
@@ -17,6 +18,7 @@ export class GalleryService {
     if ((input.clientId === undefined) === (input.newClient === undefined)) throw new ValidationError('INVALID_GALLERY_DATA', 'Provide either an existing client or new client details.');
     const name = validateGalleryName(input.name);
     const newClientName = input.newClient?.name.trim();
+    const newClientPhone = normalizeE164Phone(input.newClient?.phone);
     if (input.newClient && (!newClientName || newClientName.length > 200)) throw new ValidationError('INVALID_CLIENT_DATA', 'Client name must be between 1 and 200 characters.');
     return inTransaction(this.database, async (transaction) => {
       const membership = await transaction.query<{ role: string }>('SELECT role FROM studio_members WHERE studio_id = $1 AND user_id = $2 FOR SHARE', [actor.studioId, actor.userId]);
@@ -24,7 +26,7 @@ export class GalleryService {
       if (!['owner', 'admin'].includes(membership.rows[0].role)) throw new ForbiddenError('Gallery creation is not permitted for this studio role.');
       const fingerprint = createHash('sha256').update(JSON.stringify({
         name, clientId: input.clientId ?? null,
-        newClient: input.newClient ? { name: newClientName, email: input.newClient.email?.trim() || null, phone: input.newClient.phone?.trim() || null, preferredContactChannel: input.newClient.preferredContactChannel ?? 'none', contactConsentStatus: input.newClient.contactConsentStatus ?? 'unknown', contactConsentSource: input.newClient.contactConsentSource?.trim() || null } : null,
+        newClient: input.newClient ? { name: newClientName, email: input.newClient.email?.trim() || null, phone: newClientPhone, preferredContactChannel: input.newClient.preferredContactChannel ?? 'none', contactConsentStatus: input.newClient.contactConsentStatus ?? 'unknown', contactConsentSource: input.newClient.contactConsentSource?.trim() || null } : null,
         expiresAt: input.expiresAt?.toISOString() ?? null,
       })).digest('hex');
       if (input.requestId) {
@@ -42,11 +44,11 @@ export class GalleryService {
       if (input.newClient) {
         const channel = input.newClient.preferredContactChannel ?? 'none';
         const consent = input.newClient.contactConsentStatus ?? 'unknown';
-        if (consent === 'opted_in' && (channel === 'none' || (channel === 'email' && !input.newClient.email) || (channel === 'whatsapp' && !input.newClient.phone))) throw new ValidationError('INVALID_CONTACT_CONSENT', 'An opted-in contact needs a preferred channel and matching contact detail.');
+        if (consent === 'opted_in' && (channel === 'none' || (channel === 'email' && !input.newClient.email) || (channel === 'whatsapp' && !newClientPhone))) throw new ValidationError('INVALID_CONTACT_CONSENT', 'An opted-in contact needs a preferred channel and matching contact detail.');
         clientId = this.createId();
         await transaction.query(
           `INSERT INTO clients (id, studio_id, name, email, phone, preferred_contact_channel, contact_consent_status, contact_consent_recorded_at, contact_consent_source) VALUES ($1, $2, $3, $4, $5, $6, $7, CASE WHEN $7 = 'unknown' THEN NULL ELSE NOW() END, $8)`,
-          [clientId, actor.studioId, newClientName, input.newClient.email?.trim() || null, input.newClient.phone?.trim() || null, channel, consent, input.newClient.contactConsentSource?.trim() || null],
+          [clientId, actor.studioId, newClientName, input.newClient.email?.trim() || null, newClientPhone, channel, consent, input.newClient.contactConsentSource?.trim() || null],
         );
       } else {
         const client = await transaction.query('SELECT id FROM clients WHERE id = $1 AND studio_id = $2 FOR SHARE', [input.clientId, actor.studioId]);
