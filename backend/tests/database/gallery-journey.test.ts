@@ -502,7 +502,8 @@ describe('PostgreSQL gallery journey', () => {
       await blocker.query('ROLLBACK');
       blocker.release();
       await reset;
-      await download;
+      // This race intentionally rejects the download after reset commits.
+      await download?.catch(() => undefined);
     }
   });
 
