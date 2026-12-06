@@ -1,6 +1,6 @@
 # Project Relationship Model
 
-**Status:** Proposed; implementation must follow workflow validation  
+**Status:** Relationship migration implemented; application workflows remain to be built  
 **Branch:** `feat/project-relationship-model`  
 **Baseline:** `ec7aada839c93671e1da326b933be271d272da0c`
 
@@ -29,9 +29,10 @@ The project model must extend these invariants, not replace them.
 
 ## Candidate relational shape
 
-- `projects`: id, studio_id, client_id (nullable only if internal projects are confirmed), name, status, timestamps.
-- `galleries.project_id`: nullable initially for backward compatibility. A composite relationship must ensure the gallery and project share the same studio and client.
-- `project_participants`: defer until participant types and required permissions are confirmed. Do not use a polymorphic subject column without database-enforced identity constraints.
+- `projects`: implemented in migration `018_project_relationship_model.sql` with id, studio_id, client_id, name, status and timestamps. A project always belongs to one existing client in one studio.
+- `galleries.project_id`: nullable and backward-compatible. A composite foreign key enforces that linked gallery, project, studio and client all match.
+- One client may have multiple projects; one project may contain multiple galleries.
+- `project_participants`: deferred until participant types and permissions are confirmed. Do not use a polymorphic subject column without database-enforced identity constraints.
 
 A project may use a composite unique key such as `(id, studio_id, client_id)`; the gallery-to-project foreign key should include the matching studio and client columns. This prevents a gallery being attached to a project belonging to another studio or client even if application validation is bypassed.
 
@@ -65,11 +66,12 @@ A project may use a composite unique key such as `(id, studio_id, client_id)`; t
 7. Existing client gallery access, selection, proofing and delivery tests remain green.
 8. Concurrent project creation/linking does not bypass uniqueness or scope constraints.
 
-## Workflow questions to settle before the migration
+## Decisions and implementation boundary
 
-- Can one real assignment contain multiple galleries, or is a project simply another name for a gallery?
-- Can a project exist before a client is known, or without a client?
-- Which people need project-level access: studio staff, the client, named external collaborators, or some combination?
-- Which actions are genuinely project-scoped rather than already gallery-scoped?
+- A real assignment may contain multiple galleries, such as proofing and final delivery collections.
+- A project requires an existing client. Internal/unassigned projects are not included in this first model.
+- Project-level participants are not implemented. Gallery access remains the only external client access authority; studio membership remains the internal staff authority.
+- The first implementation establishes database relationships only. Project CRUD, listing, linking workflows and project-level authorization are separate application tasks.
+- Migration `018` is additive. Existing galleries remain unassigned; deleting a project clears only its gallery links and does not delete galleries.
 
-Do not implement `project_participants` until these questions have concrete workflow answers. The database relationship between projects, clients and galleries can be built independently of participant invitations.
+Do not implement `project_participants` until concrete participant types and permissions are established.
