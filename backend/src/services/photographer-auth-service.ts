@@ -121,6 +121,10 @@ export class PhotographerAuthService {
       `UPDATE photographer_sessions
           SET active_studio_id = $2
         WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > NOW()
+          AND EXISTS (
+            SELECT 1 FROM studio_members
+             WHERE user_id = photographer_sessions.user_id AND studio_id = $2
+          )
         RETURNING id`, [hash(sessionToken), studioId]);
     if (!result.rows[0]) throw new UnauthorizedError('Authentication required.');
     return {
