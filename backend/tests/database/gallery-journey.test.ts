@@ -441,17 +441,31 @@ describe('PostgreSQL gallery journey', () => {
     expect(stored.publishedAt).toBeNull();
   });
 
-  it('revokes old sessions while retaining submitted choices when an access link is replaced', async () => {
+  it('revokes old sessions, preserves historical choices and starts replacement access fresh', async () => {
     const { actor, galleryId, photoId, client, session } = await publishedFixture();
     await selections.setSelection(client, photoId, true);
     await selections.submitSelection(client);
+    const previousGrantId = client.galleryAccessId;
     const replacement = await access.reset(actor, galleryId, 'view');
     await expect(sessions.resolve(session.sessionToken)).rejects.toMatchObject({ code: 'AUTHENTICATION_REQUIRED' });
     const fresh = await sessions.create(replacement.secretToken, replacement.pin, randomUUID());
     const current = await sessions.resolve(fresh.sessionToken);
     const selection = await selections.getSelection(current);
-    expect(selection.status).toBe('submitted');
-    expect(selection.items.map((item) => item.photoId)).toContain(photoId);
+    expect(selection.status).toBe('draft');
+    expect(selection.items).toEqual([]);
+    const historical = await pool.query(
+      `SELECT gs.status, gsi.photo_id, gsi.selected
+         FROM gallery_selections gs
+         JOIN gallery_selection_items gsi ON gsi.gallery_selection_id = gs.id
+        WHERE gs.gallery_access_id = $1`,
+      [previousGrantId],
+    );
+    expect(historical.rows).toEqual([{ status: 'submitted', photo_id: photoId, selected: true }]);
+    const legacy = await pool.query(
+      'SELECT selection FROM photo_selections WHERE gallery_access_id = $1 AND photo_id = $2',
+      [previousGrantId, photoId],
+    );
+    expect(legacy.rows[0].selection).toBe('favourite');
     await expect(new DownloadService(pool, {} as PhotoStorage).create(current, photoId)).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
 
