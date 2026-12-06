@@ -335,7 +335,7 @@ export default function PhotographerProjectsPage() {
                     <Link to={`/photographer/projects/${encodeURIComponent(item.projectId)}`} className="flex flex-wrap items-center justify-between gap-3 rounded-lg px-2 py-2 hover:bg-white/5">
                       <span>
                         <strong className="block">{item.name}</strong>
-                        <span className="text-sm opacity-60">{item.clientName ?? "Client"} · {item.galleryCount ?? 0} {(item.galleryCount ?? 0) === 1 ? "gallery" : "galleries"}</span>
+                        <span className="text-sm opacity-60">{item.clientName ?? "Client"} · {canManage ? `${item.galleryCount ?? 0} ${(item.galleryCount ?? 0) === 1 ? "gallery" : "galleries"}` : "Project workspace"}</span>
                       </span>
                       <span className="tag">{statusLabels[item.status]}</span>
                     </Link>
