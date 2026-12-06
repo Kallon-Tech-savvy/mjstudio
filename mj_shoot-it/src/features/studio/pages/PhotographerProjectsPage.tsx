@@ -303,12 +303,11 @@ export default function PhotographerProjectsPage() {
           >
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <p className="eyebrow">Project overview</p>
                 <h2
                   id="project-overview-title"
                   className="text-xl font-semibold"
                 >
-                  {project.name}
+                  Project overview
                 </h2>
                 <p className="mt-1 text-sm opacity-70">
                   Client: {project.clientName ?? "Client record"}
