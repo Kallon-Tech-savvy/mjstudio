@@ -71,8 +71,7 @@ export default function PhotographerProjectsPage() {
         return;
       }
 
-      const manager =
-        me.user.role === "owner" || me.user.role === "admin";
+      const manager = me.user.role === "owner" || me.user.role === "admin";
       setCanManage(manager);
 
       if (projectId) {
@@ -90,9 +89,7 @@ export default function PhotographerProjectsPage() {
       } else {
         const [projectResponse, roster] = await Promise.all([
           listProjects(1, 100),
-          manager
-            ? loadStudioClients()
-            : Promise.resolve([]),
+          manager ? loadStudioClients() : Promise.resolve([]),
         ]);
         if (version !== requestVersion.current) return;
         setProjects(projectResponse.items);
@@ -108,9 +105,7 @@ export default function PhotographerProjectsPage() {
         return;
       }
       setError(
-        caught instanceof Error
-          ? caught.message
-          : "Unable to load projects.",
+        caught instanceof Error ? caught.message : "Unable to load projects.",
       );
     } finally {
       if (version === requestVersion.current) {
@@ -155,9 +150,7 @@ export default function PhotographerProjectsPage() {
       );
     } catch (caught) {
       setError(
-        caught instanceof Error
-          ? caught.message
-          : "Unable to create project.",
+        caught instanceof Error ? caught.message : "Unable to create project.",
       );
     } finally {
       setSaving(false);
