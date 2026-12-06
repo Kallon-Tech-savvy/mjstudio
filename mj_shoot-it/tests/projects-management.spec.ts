@@ -11,7 +11,7 @@ const project = {
 };
 
 async function projectFixture(page: Page, role: "owner" | "photographer" = "owner") {
-  let linked = false;
+  let linked = role === "photographer";
   let status = "active";
   const actions = { linked: 0, unlinked: 0, statusUpdates: 0 };
 
@@ -54,6 +54,13 @@ async function projectFixture(page: Page, role: "owner" | "photographer" = "owne
             galleryId: "gallery-2",
             clientId: "client-2",
             name: "Another client gallery",
+            status: "published",
+          },
+          {
+            galleryId: "gallery-3",
+            clientId: "client-1",
+            projectId: "another-project",
+            name: "Already assigned gallery",
             status: "published",
           },
         ],
@@ -134,6 +141,8 @@ test("studio managers can create a project, link a client gallery and explicitly
   await expect(page.getByText("Client: Sample client")).toBeVisible();
 
   const gallerySelect = page.getByLabel("Add a gallery for this client");
+  await expect(gallerySelect.locator("option")).toHaveCount(2);
+  await expect(gallerySelect.locator("option")).not.toContainText("Already assigned gallery");
   await gallerySelect.selectOption("gallery-1");
   await page.getByRole("button", { name: "Add gallery" }).click();
   await expect(page.getByRole("link", { name: "Ceremony photographs" })).toBeVisible();
