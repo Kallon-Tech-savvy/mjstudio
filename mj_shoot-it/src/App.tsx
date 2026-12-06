@@ -335,7 +335,8 @@ function PhotographerStudioSelectionPage() {
         </div>
       ) : null}
       {studios.length > 0 ? (
-        <div className="stack" role="group" aria-label="Available studios">
+        <fieldset className="stack">
+          <legend>Available studios</legend>
           {studios.map((studio) => (
             <button
               key={studio.studioId}
@@ -351,7 +352,7 @@ function PhotographerStudioSelectionPage() {
               <small>{studio.role}</small>
             </button>
           ))}
-        </div>
+        </fieldset>
       ) : null}
       <div className="inline-actions">
         <button
