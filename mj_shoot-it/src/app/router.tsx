@@ -8,6 +8,7 @@ import {
 import { PrivacyPage, SupportPage } from "@/components/PublicInformationPages";
 import ReviewModePage from "@/features/review/ReviewModePage";
 import ClientDirectoryPage from "@/features/studio/pages/ClientDirectoryPage";
+import PhotographerProjectsPage from "@/features/studio/pages/PhotographerProjectsPage";
 
 type AppRouterProps = {
   home: ReactNode;
@@ -75,6 +76,8 @@ export default function AppRouter({
         <Route path="/photographer/dashboard" element={photographerDashboard} />
         <Route path="/photographer/galleries" element={photographerGalleries} />
         <Route path="/photographer/clients" element={<ClientDirectoryPage />} />
+        <Route path="/photographer/projects" element={<PhotographerProjectsPage />} />
+        <Route path="/photographer/projects/:projectId" element={<PhotographerProjectsPage />} />
         <Route
           path="/photographer/galleries/:galleryId"
           element={photographerGalleryDetail}
