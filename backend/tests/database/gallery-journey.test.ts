@@ -74,6 +74,19 @@ async function waitForBlockedRequest(blockerPid: number, settled: () => boolean)
   return false;
 }
 
+async function waitForBlockedQuery(queryPattern: string) {
+  const deadline = Date.now() + 5_000;
+  while (Date.now() < deadline) {
+    const result = await pool.query(
+      'SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE cardinality(pg_blocking_pids(pid)) > 0 AND query ILIKE $1) AS blocked',
+      [queryPattern],
+    );
+    if (result.rows[0].blocked) return true;
+    await delay(10);
+  }
+  return false;
+}
+
 beforeAll(async () => {
   const result = await pool.query('SELECT COUNT(*)::int AS count FROM schema_migrations');
   expect(result.rows[0].count).toBeGreaterThanOrEqual(7);
@@ -207,6 +220,87 @@ describe('PostgreSQL gallery journey', () => {
       await expiring.query('ROLLBACK');
       expiring.release();
       await verification;
+    }
+  });
+
+  it.each(['gallery', 'photo'] as const)('serializes %s feedback with an overlapping invitation reset', async (kind) => {
+    const f = await publishedFixture();
+    const feedback = new FeedbackService(pool);
+    const blocker = await pool.connect();
+    let reset: Promise<unknown> | undefined;
+    let submission: Promise<unknown> | undefined;
+    try {
+      await blocker.query('BEGIN');
+      const { rows: [{ pid }] } = await blocker.query('SELECT pg_backend_pid() AS pid');
+      await blocker.query('SELECT id FROM galleries WHERE id = $1 FOR UPDATE', [f.galleryId]);
+
+      let resetSettled = false;
+      reset = access.reset(f.actor, f.galleryId, 'view_download').then(
+        (value) => { resetSettled = true; return value; },
+        (error: unknown) => { resetSettled = true; return error; },
+      );
+      expect(await waitForBlockedRequest(pid, () => resetSettled), 'reset must queue behind the held gallery lock').toBe(true);
+
+      let submissionSettled = false;
+      submission = (kind === 'gallery'
+        ? feedback.createGalleryFeedback(f.client, 'A gallery-level note')
+        : feedback.createPhotoFeedback(f.client, f.photoId, 'Please adjust this portrait.', 'retouch')
+      ).then(
+        (value) => { submissionSettled = true; return value; },
+        (error: unknown) => { submissionSettled = true; return error; },
+      );
+      expect(
+        await waitForBlockedQuery('SELECT id FROM galleries WHERE id = $1 FOR SHARE'),
+        'feedback must queue behind the already-waiting reset',
+      ).toBe(true);
+
+      await blocker.query('COMMIT');
+      expect(await reset).toMatchObject({ id: expect.any(String) });
+      expect(await submission).toMatchObject({ code: 'FORBIDDEN', statusCode: 403, message: 'INVALID_GALLERY_ACCESS' });
+
+      const table = kind === 'gallery' ? 'gallery_feedback' : 'photo_feedback';
+      const stored = await pool.query(`SELECT COUNT(*)::int AS count FROM ${table} WHERE gallery_access_id = $1`, [f.client.galleryAccessId]);
+      expect(stored.rows[0].count).toBe(0);
+    } finally {
+      await blocker.query('ROLLBACK');
+      blocker.release();
+      await reset;
+      await submission;
+    }
+  });
+
+  it.each(['gallery', 'photo'] as const)('commits %s feedback before a waiting invitation reset', async (kind) => {
+    const f = await publishedFixture();
+    const feedback = new FeedbackService(pool);
+    const blocker = await pool.connect();
+    let reset: Promise<unknown> | undefined;
+    try {
+      await blocker.query('BEGIN');
+      const { rows: [{ pid }] } = await blocker.query('SELECT pg_backend_pid() AS pid');
+      await blocker.query('SELECT id FROM galleries WHERE id = $1 FOR SHARE', [f.galleryId]);
+
+      let resetSettled = false;
+      reset = access.reset(f.actor, f.galleryId, 'view_download').then(
+        (value) => { resetSettled = true; return value; },
+        (error: unknown) => { resetSettled = true; return error; },
+      );
+      expect(await waitForBlockedRequest(pid, () => resetSettled), 'reset must wait for the feedback-side gallery lock').toBe(true);
+
+      const submitted = kind === 'gallery'
+        ? await feedback.createGalleryFeedback(f.client, 'A gallery-level note')
+        : await feedback.createPhotoFeedback(f.client, f.photoId, 'Please adjust this portrait.', 'retouch');
+      expect(submitted.id).toEqual(expect.any(String));
+
+      await blocker.query('COMMIT');
+      expect(await reset).toMatchObject({ id: expect.any(String) });
+
+      const table = kind === 'gallery' ? 'gallery_feedback' : 'photo_feedback';
+      const stored = await pool.query(`SELECT COUNT(*)::int AS count FROM ${table} WHERE gallery_access_id = $1`, [f.client.galleryAccessId]);
+      expect(stored.rows[0].count).toBe(1);
+    } finally {
+      await blocker.query('ROLLBACK');
+      blocker.release();
+      await reset;
     }
   });
 
@@ -441,17 +535,31 @@ describe('PostgreSQL gallery journey', () => {
     expect(stored.publishedAt).toBeNull();
   });
 
-  it('revokes old sessions while retaining submitted choices when an access link is replaced', async () => {
+  it('revokes old sessions, preserves historical choices and starts replacement access fresh', async () => {
     const { actor, galleryId, photoId, client, session } = await publishedFixture();
     await selections.setSelection(client, photoId, true);
     await selections.submitSelection(client);
+    const previousGrantId = client.galleryAccessId;
     const replacement = await access.reset(actor, galleryId, 'view');
     await expect(sessions.resolve(session.sessionToken)).rejects.toMatchObject({ code: 'AUTHENTICATION_REQUIRED' });
     const fresh = await sessions.create(replacement.secretToken, replacement.pin, randomUUID());
     const current = await sessions.resolve(fresh.sessionToken);
     const selection = await selections.getSelection(current);
-    expect(selection.status).toBe('submitted');
-    expect(selection.items.map((item) => item.photoId)).toContain(photoId);
+    expect(selection.status).toBe('draft');
+    expect(selection.items).toEqual([]);
+    const historical = await pool.query(
+      `SELECT gs.status, gsi.photo_id, gsi.selected
+         FROM gallery_selections gs
+         JOIN gallery_selection_items gsi ON gsi.gallery_selection_id = gs.id
+        WHERE gs.gallery_access_id = $1`,
+      [previousGrantId],
+    );
+    expect(historical.rows).toEqual([{ status: 'submitted', photo_id: photoId, selected: true }]);
+    const legacy = await pool.query(
+      'SELECT selection FROM photo_selections WHERE gallery_access_id = $1 AND photo_id = $2',
+      [previousGrantId, photoId],
+    );
+    expect(legacy.rows[0].selection).toBe('favourite');
     await expect(new DownloadService(pool, {} as PhotoStorage).create(current, photoId)).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
 

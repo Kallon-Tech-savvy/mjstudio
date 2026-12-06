@@ -10,110 +10,64 @@ const actor: PhotographerContext = {
   sessionToken: 'session-token',
 };
 
-describe('GalleryAccessService reset persistence', () => {
-  it('moves client selections and feedback to the replacement grant transactionally', async () => {
-    const statements: Array<{ sql: string; values?: unknown[] }> = [];
-    const transaction = {
-      query: vi.fn(async (sql: string, values?: unknown[]) => {
-        statements.push({ sql, values });
-        if (sql.includes('SELECT id, client_id FROM galleries')) return { rows: [{ id: 'gallery-1', client_id: 'client-1' }] };
-        if (sql.includes('SELECT id, expires_at FROM gallery_access')) {
-          return { rows: [{ id: 'previous-grant', expires_at: null }] };
-        }
-        return { rows: [] };
-      }),
-      release: vi.fn(),
-    };
-    const database = {
-      query: vi.fn(async (sql: string) => {
-        if (sql.includes('FROM galleries g')) {
-          return {
-            rows: [{
-              id: 'gallery-1',
-              studio_id: 'studio-1',
-              role: 'owner',
-              workflow_status: 'reviewing',
-              publication_status: 'published',
-              archived_at: null,
-            }],
-          };
-        }
-        return { rows: [] };
-      }),
-      connect: vi.fn(async () => transaction),
-    };
-    const service = new GalleryAccessService(database as never, {
-      deliver: vi.fn(),
-      resend: vi.fn(),
-    }, () => 'replacement-grant');
+const membership = {
+  id: 'gallery-1',
+  studio_id: 'studio-1',
+  role: 'owner',
+  workflow_status: 'reviewing',
+  publication_status: 'published',
+  archived_at: null,
+};
+
+const createDatabase = (current: Array<{ id: string; expires_at: Date | null }> = []) => {
+  const statements: Array<{ sql: string; values?: unknown[] }> = [];
+  const transaction = {
+    query: vi.fn(async (sql: string, values?: unknown[]) => {
+      statements.push({ sql, values });
+      if (sql.includes('SELECT id, client_id FROM galleries')) return { rows: [{ id: 'gallery-1', client_id: 'client-1' }] };
+      if (sql.includes('SELECT id, expires_at FROM gallery_access')) return { rows: current };
+      return { rows: [] };
+    }),
+    release: vi.fn(),
+  };
+  const database = {
+    query: vi.fn(async (sql: string) => sql.includes('FROM galleries g') ? { rows: [membership] } : { rows: [] }),
+    connect: vi.fn(async () => transaction),
+  };
+  return { database, transaction, statements };
+};
+
+describe('GalleryAccessService invitation response provenance', () => {
+  it('creates a fresh grant on reset without reassigning any historical responses', async () => {
+    const { database, transaction, statements } = createDatabase([{ id: 'previous-grant', expires_at: null }]);
+    const service = new GalleryAccessService(database as never, { deliver: vi.fn(), resend: vi.fn() }, () => 'replacement-grant');
 
     await service.reset(actor, 'gallery-1', 'view_download');
 
-    const insertIndex = statements.findIndex(({ sql }) => sql.includes('INSERT INTO gallery_access'));
-    expect(insertIndex).toBeGreaterThan(-1);
+    expect(statements.some(({ sql }) => sql.includes('INSERT INTO gallery_access'))).toBe(true);
     for (const table of ['gallery_selections', 'photo_selections', 'gallery_feedback', 'photo_feedback']) {
-      const transferIndex = statements.findIndex(({ sql }) =>
-        sql.includes(`UPDATE ${table} SET gallery_access_id = $2`),
-      );
-      expect(transferIndex).toBeGreaterThan(insertIndex);
-      expect(statements[transferIndex].values).toEqual(['previous-grant', 'replacement-grant']);
+      expect(statements.some(({ sql }) => sql.includes(`UPDATE ${table} SET gallery_access_id`))).toBe(false);
     }
-
+    expect(statements.some(({ sql }) => sql.includes('ORDER BY created_at DESC LIMIT 1'))).toBe(false);
     expect(statements[0].sql).toBe('BEGIN');
     expect(statements.at(-1)?.sql).toBe('COMMIT');
     expect(transaction.release).toHaveBeenCalledOnce();
   });
 
   it.each([
-    { state: 'revoked', grantId: 'revoked-grant', current: [] as Array<{ id: string; expires_at: Date | null }> },
-    { state: 'expired', grantId: 'expired-grant', current: [{ id: 'expired-grant', expires_at: new Date(0) }] },
-  ])('preserves client work when issuing a new grant after the previous grant was $state', async ({ grantId, current }) => {
-    const statements: Array<{ sql: string; values?: unknown[] }> = [];
-    const transaction = {
-      query: vi.fn(async (sql: string, values?: unknown[]) => {
-        statements.push({ sql, values });
-        if (sql.includes('SELECT id, client_id FROM galleries')) return { rows: [{ id: 'gallery-1', client_id: 'client-1' }] };
-        if (sql.includes('SELECT id, expires_at FROM gallery_access')) return { rows: current };
-        if (sql.includes('SELECT id FROM gallery_access')) return { rows: [{ id: grantId }] };
-        return { rows: [] };
-      }),
-      release: vi.fn(),
-    };
-    const database = {
-      query: vi.fn(async (sql: string) => {
-        if (sql.includes('FROM galleries g')) {
-          return {
-            rows: [{
-              id: 'gallery-1',
-              studio_id: 'studio-1',
-              role: 'owner',
-              workflow_status: 'reviewing',
-              publication_status: 'published',
-              archived_at: null,
-            }],
-          };
-        }
-        return { rows: [] };
-      }),
-      connect: vi.fn(async () => transaction),
-    };
-    const service = new GalleryAccessService(database as never, {
-      deliver: vi.fn(),
-      resend: vi.fn(),
-    }, () => 'replacement-grant');
+    { state: 'revoked', current: [] as Array<{ id: string; expires_at: Date | null }> },
+    { state: 'expired', current: [{ id: 'expired-grant', expires_at: new Date(0) }] },
+  ])('issues a fresh invitation after the previous grant was $state without carrying over responses', async ({ current }) => {
+    const { database, statements } = createDatabase(current);
+    const service = new GalleryAccessService(database as never, { deliver: vi.fn(), resend: vi.fn() }, () => 'replacement-grant');
 
     await service.create(actor, 'gallery-1', { permission: 'view_download' });
 
-    const insertIndex = statements.findIndex(({ sql }) => sql.includes('INSERT INTO gallery_access'));
-    expect(insertIndex).toBeGreaterThan(-1);
+    expect(statements.some(({ sql }) => sql.includes('INSERT INTO gallery_access'))).toBe(true);
+    expect(statements.some(({ sql }) => sql.includes('SELECT id FROM gallery_access'))).toBe(false);
     for (const table of ['gallery_selections', 'photo_selections', 'gallery_feedback', 'photo_feedback']) {
-      const transferIndex = statements.findIndex(({ sql }) =>
-        sql.includes(`UPDATE ${table} SET gallery_access_id = $2`),
-      );
-      expect(transferIndex).toBeGreaterThan(insertIndex);
-      expect(statements[transferIndex].values).toEqual([grantId, 'replacement-grant']);
+      expect(statements.some(({ sql }) => sql.includes(`UPDATE ${table} SET gallery_access_id`))).toBe(false);
     }
-
     expect(statements.at(-1)?.sql).toBe('COMMIT');
   });
 
@@ -121,18 +75,7 @@ describe('GalleryAccessService reset persistence', () => {
     let feedbackQuery = '';
     const database = {
       query: vi.fn(async (sql: string) => {
-        if (sql.includes('FROM galleries g')) {
-          return {
-            rows: [{
-              id: 'gallery-1',
-              studio_id: 'studio-1',
-              role: 'owner',
-              workflow_status: 'reviewing',
-              publication_status: 'published',
-              archived_at: null,
-            }],
-          };
-        }
+        if (sql.includes('FROM galleries g')) return { rows: [membership] };
         feedbackQuery = sql;
         return { rows: [{ id: 'feedback-1', message: 'Please keep this moment.' }] };
       }),

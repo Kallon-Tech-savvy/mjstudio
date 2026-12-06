@@ -227,11 +227,13 @@ export class FeedbackService {
 
   async createGalleryFeedback(client: ClientContext, message: string) {
     const normalized = this.validateMessage(message);
-    await this.assertCurrentClientScope(client);
-    const result = await this.database.query(
-      'INSERT INTO gallery_feedback (id, gallery_access_id, message) VALUES ($1, $2, $3) RETURNING id, message, created_at AS "createdAt"',
-      [this.createId(), client.galleryAccessId, normalized]);
-    return result.rows[0];
+    return inTransaction(this.database, async (transaction) => {
+      await this.assertCurrentClientScope(transaction, client);
+      const result = await transaction.query(
+        'INSERT INTO gallery_feedback (id, gallery_access_id, message) VALUES ($1, $2, $3) RETURNING id, message, created_at AS "createdAt"',
+        [this.createId(), client.galleryAccessId, normalized]);
+      return result.rows[0];
+    });
   }
 
   async listForStudio(actor: PhotographerContext, galleryId: string) {
@@ -261,14 +263,16 @@ export class FeedbackService {
   async createPhotoFeedback(client: ClientContext, photoId: string, message: string, requestType: 'note' | 'review' | 'retouch' = 'note') {
     if (!['note', 'review', 'retouch'].includes(requestType)) throw new ValidationError('INVALID_FEEDBACK', 'Choose a supported request type.');
     const normalized = this.validateMessage(message);
-    await this.assertCurrentClientScope(client);
-    const photo = await this.database.query(
-      "SELECT id FROM photos WHERE id = $1 AND gallery_id = $2 AND deleted_at IS NULL AND status = 'active'", [photoId, client.galleryId]);
-    if (!photo.rows[0]) throw new NotFoundError('PHOTO_NOT_IN_GALLERY', 'Photo not found in this gallery.');
-    const result = await this.database.query(
-      'INSERT INTO photo_feedback (id, gallery_access_id, photo_id, message, request_type) VALUES ($1, $2, $3, $4, $5) RETURNING id, photo_id AS "photoId", message, request_type AS "requestType", created_at AS "createdAt"',
-      [this.createId(), client.galleryAccessId, photoId, normalized, requestType]);
-    return result.rows[0];
+    return inTransaction(this.database, async (transaction) => {
+      await this.assertCurrentClientScope(transaction, client);
+      const photo = await transaction.query(
+        "SELECT id FROM photos WHERE id = $1 AND gallery_id = $2 AND deleted_at IS NULL AND status = 'active'", [photoId, client.galleryId]);
+      if (!photo.rows[0]) throw new NotFoundError('PHOTO_NOT_IN_GALLERY', 'Photo not found in this gallery.');
+      const result = await transaction.query(
+        'INSERT INTO photo_feedback (id, gallery_access_id, photo_id, message, request_type) VALUES ($1, $2, $3, $4, $5) RETURNING id, photo_id AS "photoId", message, request_type AS "requestType", created_at AS "createdAt"',
+        [this.createId(), client.galleryAccessId, photoId, normalized, requestType]);
+      return result.rows[0];
+    });
   }
 
   private validateMessage(message: string) {
@@ -277,14 +281,22 @@ export class FeedbackService {
     return normalized;
   }
 
-  private async assertCurrentClientScope(client: ClientContext) {
+  private async assertCurrentClientScope(queryable: { query: Database['query'] }, client: ClientContext) {
     canReadClientGallery(client, client.galleryId);
-    const grant = await this.database.query(
+    // Lock order must match invitation reset: gallery first, then grant.
+    // The shared locks are held through the feedback insert and commit.
+    const gallery = await queryable.query(
+      'SELECT id FROM galleries WHERE id = $1 FOR SHARE',
+      [client.galleryId],
+    );
+    if (!gallery.rows[0]) throw new ForbiddenError('INVALID_GALLERY_ACCESS');
+    const grant = await queryable.query(
       `SELECT 1 FROM client_sessions cs JOIN gallery_access ga ON ga.id = cs.gallery_access_id JOIN galleries g ON g.id = ga.gallery_id
         WHERE cs.id = $1 AND ga.id = $2 AND ga.gallery_id = $3 AND cs.revoked_at IS NULL AND ga.revoked_at IS NULL
           AND g.archived_at IS NULL AND g.publication_status = 'published'
           AND (g.expires_at IS NULL OR g.expires_at > NOW()) AND (cs.expires_at IS NULL OR cs.expires_at > NOW())
-          AND (ga.expires_at IS NULL OR ga.expires_at > NOW())`,
+          AND (ga.expires_at IS NULL OR ga.expires_at > NOW())
+        FOR SHARE OF ga, cs`,
       [client.clientSessionId, client.galleryAccessId, client.galleryId]);
     if (!grant.rows[0]) throw new ForbiddenError('INVALID_GALLERY_ACCESS');
   }
