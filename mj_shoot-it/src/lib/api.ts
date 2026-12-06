@@ -13,8 +13,22 @@ export type PhotographerUser = {
   userId: string;
   email: string;
   displayName: string;
+  studioId: string | null;
+  role: string | null;
+};
+
+export type StudioMembership = {
   studioId: string;
+  name: string;
+  membershipId: string;
   role: string;
+};
+
+export type PhotographerSession = {
+  user: PhotographerUser | null;
+  authenticated: boolean;
+  studios: StudioMembership[];
+  selectionRequired: boolean;
 };
 
 export type StudioSummary = {
@@ -250,10 +264,8 @@ function normalizePhoto(
   } as PhotoRecord;
 }
 
-export async function getPhotographerMe(): Promise<{
-  user: PhotographerUser | null;
-} | null> {
-  return apiRequest<{ user: PhotographerUser | null }>("/auth/me");
+export async function getPhotographerMe(): Promise<PhotographerSession> {
+  return apiRequest<PhotographerSession>("/auth/me");
 }
 
 export async function photographerLogin(
@@ -263,8 +275,8 @@ export async function photographerLogin(
     rememberMe?: boolean;
   },
   signal?: AbortSignal,
-): Promise<{ user: PhotographerUser; authenticated: boolean }> {
-  return apiRequest<{ user: PhotographerUser; authenticated: boolean }>(
+): Promise<PhotographerSession> {
+  return apiRequest<PhotographerSession>(
     "/auth/login",
     {
       method: "POST",
@@ -272,6 +284,14 @@ export async function photographerLogin(
       body: JSON.stringify(input),
     },
   );
+}
+
+
+export async function selectPhotographerStudio(studioId: string): Promise<{ user: PhotographerUser }> {
+  return apiRequest<{ user: PhotographerUser }>("/auth/studio/select", {
+    method: "POST",
+    body: JSON.stringify({ studioId }),
+  });
 }
 
 export async function photographerLogout(): Promise<void> {
