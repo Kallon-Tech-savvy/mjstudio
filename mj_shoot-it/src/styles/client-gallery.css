@@ -42,11 +42,11 @@
 
 /* Photo card: image first, one quiet action row. */
 .client-gallery-shell .client-gallery .client-photo-grid > .photo-card {
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   box-shadow: none;
   transition:
     border-color var(--motion-fast, 150ms) ease,
-    box-shadow var(--motion-fast, 150ms) ease;
+    background-color var(--motion-fast, 150ms) ease;
 }
 .client-gallery-shell
   .client-gallery
@@ -64,7 +64,7 @@
   align-items: center;
   gap: var(--space-1);
   padding: 4px 10px 4px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--color-forest);
   color: var(--color-white, #fffefa);
   font-size: 12px;

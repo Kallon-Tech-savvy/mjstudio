@@ -133,7 +133,7 @@ h3,
 .editorial-title {
   font-family: var(--font-display);
   font-weight: 400;
-  letter-spacing: -0.02em;
+  letter-spacing: 0;
 }
 button,
 input,
