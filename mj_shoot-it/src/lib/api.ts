@@ -43,6 +43,7 @@ export type StudioSummary = {
 export type GalleryRecord = {
   galleryId: string;
   clientId: string;
+  projectId?: string | null;
   name: string;
   status?: string;
   publishState?: string;
@@ -263,6 +264,7 @@ function normalizeGallery(item: Record<string, unknown>): GalleryRecord {
     ...item,
     galleryId: String(item.galleryId ?? item.id ?? ""),
     clientId: String(item.clientId ?? ""),
+    projectId: typeof item.projectId === "string" ? item.projectId : null,
     status: String(
       item.status ?? item.publicationStatus ?? item.workflowStatus ?? "draft",
     ),
