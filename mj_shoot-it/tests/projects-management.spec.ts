@@ -100,6 +100,22 @@ async function projectFixture(
               },
             ]
           : [],
+        activity: [
+          {
+            id: "event-2",
+            eventType: "project_status_changed",
+            details: { from: "active", to: "completed" },
+            createdAt: "2026-12-06T10:00:00.000Z",
+            actorName: "Studio Owner",
+          },
+          {
+            id: "event-1",
+            eventType: "project_created",
+            details: { name: "Wedding collection" },
+            createdAt: "2026-12-05T09:00:00.000Z",
+            actorName: "Studio Owner",
+          },
+        ],
       });
 
     if (path === "/api/projects/project-1" && method === "PATCH") {
@@ -157,6 +173,15 @@ test("studio managers can create a project, link a client gallery and explicitly
       .first(),
   ).toBeVisible();
   await expect(page.getByText("Client: Sample client")).toBeVisible();
+  const activity = page.getByRole("region", { name: "Recent activity" });
+  await expect(
+    activity.getByText(
+      "Studio Owner changed the status from active to completed.",
+    ),
+  ).toBeVisible();
+  await expect(
+    activity.getByText("Studio Owner created the project."),
+  ).toBeVisible();
 
   const gallerySelect = page.getByLabel("Add a gallery for this client");
   await expect(gallerySelect.locator("option")).toHaveCount(2);
