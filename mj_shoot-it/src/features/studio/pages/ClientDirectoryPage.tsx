@@ -53,11 +53,15 @@ export default function ClientDirectoryPage() {
     setError("");
     try {
       const me = await getPhotographerMe();
-      if (!me?.user) {
+      if (!me.authenticated || !me.user) {
         navigate("/photographer/login", { replace: true });
         return;
       }
-      setCanEdit(["owner", "admin"].includes(me.user.role));
+      if (me.selectionRequired || !me.user.studioId) {
+        navigate("/photographer/select-studio", { replace: true });
+        return;
+      }
+      setCanEdit(me.user.role === "owner" || me.user.role === "admin");
       const roster = await loadStudioClients();
       setClients(roster);
       setSelectedId((current) => current || roster[0]?.clientId || "");
