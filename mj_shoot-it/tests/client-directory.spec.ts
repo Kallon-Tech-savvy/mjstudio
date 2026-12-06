@@ -19,6 +19,7 @@ async function openDirectory(page: Page, role = "owner") {
       return route.fulfill({
         json: {
           data: {
+            authenticated: true,
             user: {
               userId: "user-1",
               studioId: "studio-1",
@@ -26,6 +27,8 @@ async function openDirectory(page: Page, role = "owner") {
               email: "studio@example.test",
               displayName: "Studio",
             },
+            studios: [{ studioId: "studio-1", name: "Studio", role }],
+            selectionRequired: false,
           },
         },
       });
