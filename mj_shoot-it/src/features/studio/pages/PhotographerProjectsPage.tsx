@@ -124,7 +124,7 @@ export default function PhotographerProjectsPage() {
     setNotice("");
     try {
       const updated = await updateProject(project.projectId, { status: statusDraft });
-      setProject((current) => current ? { ...current, ...updated } : updated);
+      setProject((current) => current ? { ...current, name: updated.name, status: updated.status, updatedAt: updated.updatedAt } : updated);
       setNotice("Project status updated.");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to update project.");
@@ -143,8 +143,8 @@ export default function PhotographerProjectsPage() {
     try {
       await linkProjectGallery(project.projectId, galleryToLink);
       setGalleryToLink("");
-      setNotice("Gallery added to this project.");
       await load();
+      setNotice("Gallery added to this project.");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to link gallery.");
     } finally {
@@ -160,8 +160,8 @@ export default function PhotographerProjectsPage() {
     try {
       await unlinkProjectGallery(project.projectId, galleryId);
       setPendingUnlink("");
-      setNotice("Gallery removed from this project. The gallery itself was not deleted.");
       await load();
+      setNotice("Gallery removed from this project. The gallery itself was not deleted.");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to unlink gallery.");
     } finally {
