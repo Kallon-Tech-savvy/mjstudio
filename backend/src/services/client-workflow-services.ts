@@ -199,29 +199,67 @@ export class DownloadService {
   async create(client: ClientContext, photoId: string) {
     canReadClientGallery(client, client.galleryId);
     canDownloadFromGallery(client, client.galleryId);
-    const result = await this.database.query<{ storage_key: string; photo_id: string; filename: string; downloads_enabled: boolean }>(
-      `SELECT pa.storage_key, p.id AS photo_id, p.filename, g.downloads_enabled FROM photos p JOIN photo_assets pa ON pa.photo_id = p.id
-        JOIN galleries g ON g.id = p.gallery_id
-        JOIN client_sessions cs ON cs.id = $3 JOIN gallery_access ga ON ga.id = cs.gallery_access_id
-       WHERE p.id = $1 AND p.gallery_id = $2 AND p.deleted_at IS NULL AND p.status = 'active'
-         AND pa.type = 'original' AND pa.state = 'current' AND pa.upload_status = 'uploaded' AND pa.processing_status = 'not_required'
-         AND EXISTS (SELECT 1 FROM photo_assets pv WHERE pv.photo_id = p.id AND pv.type = 'preview' AND pv.state = 'current' AND pv.upload_status = 'uploaded' AND pv.processing_status = 'ready')
-         AND EXISTS (SELECT 1 FROM photo_assets pt WHERE pt.photo_id = p.id AND pt.type = 'thumbnail' AND pt.state = 'current' AND pt.upload_status = 'uploaded' AND pt.processing_status = 'ready')
-         AND g.publication_status = 'published' AND g.archived_at IS NULL
-         AND (g.expires_at IS NULL OR g.expires_at > NOW())
-         AND ga.id = $4 AND ga.gallery_id = p.gallery_id AND ga.permission = 'view_download'
-         AND ga.revoked_at IS NULL AND cs.revoked_at IS NULL
-         AND (ga.expires_at IS NULL OR ga.expires_at > NOW()) AND (cs.expires_at IS NULL OR cs.expires_at > NOW())`,
-      [photoId, client.galleryId, client.clientSessionId, client.galleryAccessId]);
-    const photo = result.rows[0];
-    if (!photo) throw new NotFoundError('DOWNLOAD_NOT_READY', 'Photo is not available for download.');
-    if (photo.downloads_enabled === false) throw new ForbiddenError('Your photographer has paused downloads. Your saved choices are unchanged.', 'DOWNLOADS_DISABLED');
-    const capability = await this.storage.createDownloadCapability(photo.storage_key, 120, photo.filename);
-    await this.database.query('INSERT INTO photo_downloads (id, gallery_access_id, client_session_id, photo_id) VALUES ($1, $2, $3, $4)', [this.createId(), client.galleryAccessId, client.clientSessionId, photoId]);
-    return capability;
+
+    return inTransaction(this.database, async (transaction) => {
+      // Match invitation reset's gallery-first lock order. Keep these locks
+      // until the signed capability is created and its audit row is committed.
+      const gallery = await transaction.query(
+        'SELECT id, downloads_enabled FROM galleries WHERE id = $1 FOR SHARE',
+        [client.galleryId],
+      );
+      if (!gallery.rows[0]) throw new NotFoundError('DOWNLOAD_NOT_READY', 'Photo is not available for download.');
+
+      const grant = await transaction.query(
+        `SELECT 1 FROM client_sessions cs
+           JOIN gallery_access ga ON ga.id = cs.gallery_access_id
+           JOIN galleries g ON g.id = ga.gallery_id AND g.client_id = ga.client_id
+          WHERE cs.id = $1 AND ga.id = $2 AND ga.gallery_id = $3
+            AND ga.permission = 'view_download'
+            AND cs.revoked_at IS NULL AND ga.revoked_at IS NULL
+            AND g.publication_status = 'published' AND g.archived_at IS NULL
+            AND (g.expires_at IS NULL OR g.expires_at > NOW())
+            AND (cs.expires_at IS NULL OR cs.expires_at > NOW())
+            AND (ga.expires_at IS NULL OR ga.expires_at > NOW())
+          FOR SHARE OF ga, cs`,
+        [client.clientSessionId, client.galleryAccessId, client.galleryId],
+      );
+      if (!grant.rows[0]) throw new NotFoundError('DOWNLOAD_NOT_READY', 'Photo is not available for download.');
+
+      if (gallery.rows[0].downloads_enabled === false) {
+        throw new ForbiddenError('Your photographer has paused downloads. Your saved choices are unchanged.', 'DOWNLOADS_DISABLED');
+      }
+
+      const result = await transaction.query<{ storage_key: string; photo_id: string; filename: string }>(
+        `SELECT pa.storage_key, p.id AS photo_id, p.filename
+           FROM photos p
+           JOIN photo_assets pa ON pa.photo_id = p.id
+          WHERE p.id = $1 AND p.gallery_id = $2 AND p.deleted_at IS NULL AND p.status = 'active'
+            AND pa.type = 'original' AND pa.state = 'current'
+            AND pa.upload_status = 'uploaded' AND pa.processing_status = 'not_required'
+            AND EXISTS (
+              SELECT 1 FROM photo_assets pv
+               WHERE pv.photo_id = p.id AND pv.type = 'preview' AND pv.state = 'current'
+                 AND pv.upload_status = 'uploaded' AND pv.processing_status = 'ready'
+            )
+            AND EXISTS (
+              SELECT 1 FROM photo_assets pt
+               WHERE pt.photo_id = p.id AND pt.type = 'thumbnail' AND pt.state = 'current'
+                 AND pt.upload_status = 'uploaded' AND pt.processing_status = 'ready'
+            )`,
+        [photoId, client.galleryId],
+      );
+      const photo = result.rows[0];
+      if (!photo) throw new NotFoundError('DOWNLOAD_NOT_READY', 'Photo is not available for download.');
+
+      const capability = await this.storage.createDownloadCapability(photo.storage_key, 120, photo.filename);
+      await transaction.query(
+        'INSERT INTO photo_downloads (id, gallery_access_id, client_session_id, photo_id) VALUES ($1, $2, $3, $4)',
+        [this.createId(), client.galleryAccessId, client.clientSessionId, photoId],
+      );
+      return capability;
+    });
   }
 }
-
 export class FeedbackService {
   constructor(private readonly database: Database, private readonly createId: () => string = randomUUID) {}
 
