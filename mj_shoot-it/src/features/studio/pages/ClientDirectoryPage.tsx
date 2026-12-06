@@ -266,9 +266,9 @@ export default function ClientDirectoryPage() {
                           setPhoneDirty(true);
                         }}
                       />
-                    <span className="mt-1 block text-xs text-muted-foreground">
-                          Include the country code, such as +232.
-                        </span>
+                      <span className="mt-1 block text-xs text-muted-foreground">
+                        Include the country code, such as +232.
+                      </span>
                     </label>
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
