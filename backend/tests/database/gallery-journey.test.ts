@@ -74,6 +74,19 @@ async function waitForBlockedRequest(blockerPid: number, settled: () => boolean)
   return false;
 }
 
+async function waitForBlockedQuery(queryPattern: string) {
+  const deadline = Date.now() + 5_000;
+  while (Date.now() < deadline) {
+    const result = await pool.query(
+      'SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE cardinality(pg_blocking_pids(pid)) > 0 AND query ILIKE $1) AS blocked',
+      [queryPattern],
+    );
+    if (result.rows[0].blocked) return true;
+    await delay(10);
+  }
+  return false;
+}
+
 beforeAll(async () => {
   const result = await pool.query('SELECT COUNT(*)::int AS count FROM schema_migrations');
   expect(result.rows[0].count).toBeGreaterThanOrEqual(7);
@@ -400,6 +413,96 @@ describe('PostgreSQL gallery journey', () => {
       await revoking.query('ROLLBACK');
       revoking.release();
       await request;
+    }
+  });
+
+  it('finishes download capability issuance before an overlapping invitation reset', async () => {
+    const f = await publishedFixture();
+    let markSignerStarted!: () => void;
+    let releaseSigner!: (value: { url: string; expiresAt: Date }) => void;
+    const signerStarted = new Promise<void>((resolve) => { markSignerStarted = resolve; });
+    const signerResult = new Promise<{ url: string; expiresAt: Date }>((resolve) => { releaseSigner = resolve; });
+    const signer: Pick<PhotoStorage, 'createDownloadCapability'> = {
+      createDownloadCapability: async () => {
+        markSignerStarted();
+        return signerResult;
+      },
+    };
+    let reset: Promise<unknown> | undefined;
+    let download: Promise<unknown> | undefined;
+    try {
+      download = new DownloadService(pool, signer as PhotoStorage).create(f.client, f.photoId);
+      await signerStarted;
+
+      let resetSettled = false;
+      reset = access.reset(f.actor, f.galleryId, 'view').then(
+        (value) => { resetSettled = true; return value; },
+        (error: unknown) => { resetSettled = true; return error; },
+      );
+      expect(
+        await waitForBlockedQuery('SELECT id, client_id FROM galleries WHERE id = $1 AND studio_id = $2 FOR UPDATE'),
+        'reset must wait while the download capability is being issued',
+      ).toBe(true);
+
+      releaseSigner({ url: 'https://example.test/fixture-download', expiresAt: new Date(Date.now() + 120_000) });
+      expect(await download).toMatchObject({ url: 'https://example.test/fixture-download' });
+      expect(await reset).toMatchObject({ id: expect.any(String) });
+      const stored = await pool.query(
+        'SELECT COUNT(*)::int AS count FROM photo_downloads WHERE gallery_access_id = $1 AND photo_id = $2',
+        [f.client.galleryAccessId, f.photoId],
+      );
+      expect(stored.rows[0].count).toBe(1);
+    } finally {
+      releaseSigner?.({ url: 'https://example.test/fixture-download', expiresAt: new Date(Date.now() + 120_000) });
+      await reset;
+      await download;
+    }
+  });
+
+  it('rejects download capability issuance when invitation reset wins the gallery lock', async () => {
+    const f = await publishedFixture();
+    const blocker = await pool.connect();
+    let reset: Promise<unknown> | undefined;
+    let download: Promise<unknown> | undefined;
+    let signerCalled = false;
+    const signer: Pick<PhotoStorage, 'createDownloadCapability'> = {
+      createDownloadCapability: async () => {
+        signerCalled = true;
+        return { url: 'https://example.test/fixture-download', expiresAt: new Date(Date.now() + 120_000) };
+      },
+    };
+    try {
+      await blocker.query('BEGIN');
+      const { rows: [{ pid }] } = await blocker.query('SELECT pg_backend_pid() AS pid');
+      await blocker.query('SELECT id FROM galleries WHERE id = $1 FOR UPDATE', [f.galleryId]);
+
+      let resetSettled = false;
+      reset = access.reset(f.actor, f.galleryId, 'view').then(
+        (value) => { resetSettled = true; return value; },
+        (error: unknown) => { resetSettled = true; return error; },
+      );
+      expect(await waitForBlockedRequest(pid, () => resetSettled), 'reset must queue behind the held gallery lock').toBe(true);
+
+      download = new DownloadService(pool, signer as PhotoStorage).create(f.client, f.photoId);
+      expect(
+        await waitForBlockedQuery('SELECT id, downloads_enabled FROM galleries WHERE id = $1 FOR SHARE'),
+        'download must queue behind the already-waiting reset',
+      ).toBe(true);
+
+      await blocker.query('COMMIT');
+      expect(await reset).toMatchObject({ id: expect.any(String) });
+      await expect(download).rejects.toMatchObject({ code: 'DOWNLOAD_NOT_READY' });
+      expect(signerCalled).toBe(false);
+      const stored = await pool.query(
+        'SELECT COUNT(*)::int AS count FROM photo_downloads WHERE gallery_access_id = $1 AND photo_id = $2',
+        [f.client.galleryAccessId, f.photoId],
+      );
+      expect(stored.rows[0].count).toBe(0);
+    } finally {
+      await blocker.query('ROLLBACK');
+      blocker.release();
+      await reset;
+      await download;
     }
   });
 
