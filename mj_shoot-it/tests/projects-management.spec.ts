@@ -152,7 +152,9 @@ test("studio managers can create a project, link a client gallery and explicitly
 
   await expect(page).toHaveURL(/\/photographer\/projects\/project-1$/);
   await expect(
-    page.getByRole("heading", { name: "Wedding collection", exact: true }).first(),
+    page
+      .getByRole("heading", { name: "Wedding collection", exact: true })
+      .first(),
   ).toBeVisible();
   await expect(page.getByText("Client: Sample client")).toBeVisible();
 
