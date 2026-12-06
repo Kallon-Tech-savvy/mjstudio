@@ -205,7 +205,9 @@ test("photographers can view projects but cannot manage project status or galler
       "You can view this project. Only studio owners and admins can change project details or gallery links.",
     ),
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: "Ceremony photographs" })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Ceremony photographs" }),
+  ).toBeVisible();
   await expect(page.getByLabel("Project status")).toHaveCount(0);
   await expect(page.getByLabel("Add a gallery for this client")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Unlink" })).toHaveCount(0);
