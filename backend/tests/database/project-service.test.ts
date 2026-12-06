@@ -73,6 +73,33 @@ describe('ProjectService', () => {
     await expect(projects.get(member, project.id)).rejects.toMatchObject({ code: 'PROJECT_NOT_FOUND', statusCode: 404 });
   });
 
+  it('limits gallery counts and activity to galleries the member can access', async () => {
+    const owner = await fixture();
+    const visibleGallery = await galleries.create(owner.actor, { clientId: owner.clientId, name: 'Visible gallery' });
+    const hiddenGallery = await galleries.create(owner.actor, { clientId: owner.clientId, name: 'Hidden gallery' });
+    const project = await projects.create(owner.actor, { clientId: owner.clientId, name: 'Shared assignment' });
+    await projects.linkGallery(owner.actor, project.id, visibleGallery.id);
+    await projects.linkGallery(owner.actor, project.id, hiddenGallery.id);
+
+    const memberId = randomUUID();
+    const membershipId = randomUUID();
+    cleanup[cleanup.length - 1].userIds.push(memberId);
+    await pool.query("INSERT INTO users (id, email, display_name, auth_provider) VALUES ($1, $2, 'Limited project member', 'integration-test')", [memberId, `limited-${memberId}@example.test`]);
+    await pool.query("INSERT INTO studio_members (id, studio_id, user_id, role) VALUES ($1, $2, $3, 'photographer')", [membershipId, owner.studioId, memberId]);
+    await pool.query("INSERT INTO gallery_members (id, gallery_id, user_id, role) VALUES ($1, $2, $3, 'collaborator')", [randomUUID(), visibleGallery.id, memberId]);
+    const member = buildPhotographerContext({ userId: memberId, studioId: owner.studioId, membershipId, role: 'photographer' });
+
+    const listed = await projects.list(member, 1, 20);
+    expect(listed.items[0]).toMatchObject({ id: project.id, galleryCount: 1 });
+
+    const detail = await projects.get(member, project.id);
+    expect(detail.galleries.map((gallery: { id: string }) => gallery.id)).toEqual([visibleGallery.id]);
+    expect(detail.delivery.galleryCount).toBe(1);
+    expect(detail.activity.filter((event: { galleryId: string | null }) => event.galleryId).map((event: { galleryId: string }) => event.galleryId))
+      .toEqual([visibleGallery.id]);
+    expect(detail.activity.some((event: { galleryId: string | null }) => event.galleryId === hiddenGallery.id)).toBe(false);
+  });
+
   it('links multiple galleries for the same client and keeps gallery access independent', async () => {
     const f = await fixture();
     const first = await galleries.create(f.actor, { clientId: f.clientId, name: 'Proofing' });
