@@ -256,7 +256,7 @@ describe('PostgreSQL gallery journey', () => {
 
       await blocker.query('COMMIT');
       expect(await reset).toMatchObject({ id: expect.any(String) });
-      expect(await submission).toMatchObject({ code: 'INVALID_GALLERY_ACCESS', statusCode: 403 });
+      expect(await submission).toMatchObject({ code: 'FORBIDDEN', statusCode: 403, message: 'INVALID_GALLERY_ACCESS' });
 
       const table = kind === 'gallery' ? 'gallery_feedback' : 'photo_feedback';
       const stored = await pool.query(`SELECT COUNT(*)::int AS count FROM ${table} WHERE gallery_access_id = $1`, [f.client.galleryAccessId]);
