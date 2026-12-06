@@ -17,9 +17,9 @@ import {
   listClients,
   listGalleries,
   type PhotographerUser,
-  selectPhotographerStudio,
   photographerLogin,
   photographerLogout,
+  selectPhotographerStudio,
 } from "@/lib/api";
 
 const howItWorks = [
@@ -263,7 +263,9 @@ function PhotographerLoginPage() {
 
 function PhotographerStudioSelectionPage() {
   const navigate = useNavigate();
-  const [studios, setStudios] = useState<Array<{ studioId: string; name: string; role: string }>>([]);
+  const [studios, setStudios] = useState<
+    Array<{ studioId: string; name: string; role: string }>
+  >([]);
   const [activeStudioId, setActiveStudioId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSelecting, setIsSelecting] = useState(false);
@@ -271,23 +273,35 @@ function PhotographerStudioSelectionPage() {
 
   useEffect(() => {
     let active = true;
-    void getPhotographerMe().then((session) => {
-      if (!active) return;
-      if (!session.authenticated) {
-        navigate("/photographer/login", { replace: true });
-        return;
-      }
-      setActiveStudioId(session.user?.studioId ?? null);
-      setStudios(session.studios);
-      if (session.studios.length === 0) {
-        setError("This account is not currently a member of a studio. Ask a studio owner to check your membership.");
-      }
-    }).catch((caughtError) => {
-      if (active) setError(caughtError instanceof Error ? caughtError.message : "Unable to load your studios.");
-    }).finally(() => {
-      if (active) setIsLoading(false);
-    });
-    return () => { active = false; };
+    void getPhotographerMe()
+      .then((session) => {
+        if (!active) return;
+        if (!session.authenticated) {
+          navigate("/photographer/login", { replace: true });
+          return;
+        }
+        setActiveStudioId(session.user?.studioId ?? null);
+        setStudios(session.studios);
+        if (session.studios.length === 0) {
+          setError(
+            "This account is not currently a member of a studio. Ask a studio owner to check your membership.",
+          );
+        }
+      })
+      .catch((caughtError) => {
+        if (active)
+          setError(
+            caughtError instanceof Error
+              ? caughtError.message
+              : "Unable to load your studios.",
+          );
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [navigate]);
 
   const chooseStudio = async (studioId: string) => {
@@ -298,7 +312,11 @@ function PhotographerStudioSelectionPage() {
       await selectPhotographerStudio(studioId);
       navigate("/photographer/dashboard", { replace: true });
     } catch (caughtError) {
-      setError(caughtError instanceof Error ? caughtError.message : "Unable to select this studio.");
+      setError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Unable to select this studio.",
+      );
     } finally {
       setIsSelecting(false);
     }
@@ -311,9 +329,13 @@ function PhotographerStudioSelectionPage() {
       description="Your account can belong to more than one studio. Choose where you want to work in this session."
     >
       {isLoading ? <p>Loading your studios…</p> : null}
-      {error ? <div className="error-box" role="alert">{error}</div> : null}
+      {error ? (
+        <div className="error-box" role="alert">
+          {error}
+        </div>
+      ) : null}
       {studios.length > 0 ? (
-        <div className="stack" aria-label="Available studios">
+        <div className="stack" role="group" aria-label="Available studios">
           {studios.map((studio) => (
             <button
               key={studio.studioId}
@@ -322,14 +344,25 @@ function PhotographerStudioSelectionPage() {
               disabled={isSelecting}
               onClick={() => void chooseStudio(studio.studioId)}
             >
-              <span>{studio.name}{studio.studioId === activeStudioId ? " · Current" : ""}</span>
+              <span>
+                {studio.name}
+                {studio.studioId === activeStudioId ? " · Current" : ""}
+              </span>
               <small>{studio.role}</small>
             </button>
           ))}
         </div>
       ) : null}
       <div className="inline-actions">
-        <button type="button" className="button-ghost" onClick={() => void photographerLogout().then(() => navigate("/photographer/login", { replace: true }))}>
+        <button
+          type="button"
+          className="button-ghost"
+          onClick={() =>
+            void photographerLogout().then(() =>
+              navigate("/photographer/login", { replace: true }),
+            )
+          }
+        >
           Sign out
         </button>
       </div>
