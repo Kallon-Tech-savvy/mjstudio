@@ -165,12 +165,7 @@ export default function PhotographerProjectsPage() {
   };
 
   const saveStatus = async () => {
-    if (
-      !project ||
-      !canManage ||
-      saving ||
-      statusDraft === project.status
-    ) {
+    if (!project || !canManage || saving || statusDraft === project.status) {
       return;
     }
 
@@ -194,9 +189,7 @@ export default function PhotographerProjectsPage() {
       setNotice("Project status updated.");
     } catch (caught) {
       setError(
-        caught instanceof Error
-          ? caught.message
-          : "Unable to update project.",
+        caught instanceof Error ? caught.message : "Unable to update project.",
       );
       setStatusDraft(project.status);
     } finally {
@@ -220,9 +213,7 @@ export default function PhotographerProjectsPage() {
       }
     } catch (caught) {
       setError(
-        caught instanceof Error
-          ? caught.message
-          : "Unable to link gallery.",
+        caught instanceof Error ? caught.message : "Unable to link gallery.",
       );
     } finally {
       setSaving(false);
@@ -246,9 +237,7 @@ export default function PhotographerProjectsPage() {
       }
     } catch (caught) {
       setError(
-        caught instanceof Error
-          ? caught.message
-          : "Unable to unlink gallery.",
+        caught instanceof Error ? caught.message : "Unable to unlink gallery.",
       );
     } finally {
       setSaving(false);
@@ -378,10 +367,7 @@ export default function PhotographerProjectsPage() {
           >
             <div className="mb-4">
               <p className="eyebrow">Project contents</p>
-              <h2
-                id="linked-galleries-title"
-                className="text-xl font-semibold"
-              >
+              <h2 id="linked-galleries-title" className="text-xl font-semibold">
                 Linked galleries
               </h2>
               <p className="mt-1 text-sm opacity-60">
@@ -399,9 +385,7 @@ export default function PhotographerProjectsPage() {
                     <div>
                       <Link
                         className="font-medium underline-offset-4 hover:underline"
-                        to={
-                          `/photographer/galleries/${encodeURIComponent(gallery.galleryId)}`
-                        }
+                        to={`/photographer/galleries/${encodeURIComponent(gallery.galleryId)}`}
                       >
                         {gallery.name}
                       </Link>
@@ -466,10 +450,7 @@ export default function PhotographerProjectsPage() {
                   >
                     <option value="">Choose a gallery</option>
                     {availableGalleries.map((gallery) => (
-                      <option
-                        key={gallery.galleryId}
-                        value={gallery.galleryId}
-                      >
+                      <option key={gallery.galleryId} value={gallery.galleryId}>
                         {gallery.name}
                       </option>
                     ))}
@@ -571,9 +552,7 @@ export default function PhotographerProjectsPage() {
                 {projects.map((item) => (
                   <li key={item.projectId} className="py-4">
                     <Link
-                      to={
-                        `/photographer/projects/${encodeURIComponent(item.projectId)}`
-                      }
+                      to={`/photographer/projects/${encodeURIComponent(item.projectId)}`}
                       className="flex flex-wrap items-center justify-between gap-3 rounded-lg px-2 py-2 hover:bg-white/5"
                     >
                       <span>
