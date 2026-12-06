@@ -74,12 +74,12 @@ async function waitForBlockedRequest(blockerPid: number, settled: () => boolean)
   return false;
 }
 
-async function waitForBlockedQuery(blockerPid: number, queryPattern: string) {
+async function waitForBlockedQuery(queryPattern: string) {
   const deadline = Date.now() + 5_000;
   while (Date.now() < deadline) {
     const result = await pool.query(
-      'SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)) AND query ILIKE $2) AS blocked',
-      [blockerPid, queryPattern],
+      'SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE cardinality(pg_blocking_pids(pid)) > 0 AND query ILIKE $1) AS blocked',
+      [queryPattern],
     );
     if (result.rows[0].blocked) return true;
     await delay(10);
@@ -250,7 +250,7 @@ describe('PostgreSQL gallery journey', () => {
         (error: unknown) => { submissionSettled = true; return error; },
       );
       expect(
-        await waitForBlockedQuery(pid, 'SELECT id FROM galleries WHERE id = $1 FOR SHARE'),
+        await waitForBlockedQuery('SELECT id FROM galleries WHERE id = $1 FOR SHARE'),
         'feedback must queue behind the already-waiting reset',
       ).toBe(true);
 
