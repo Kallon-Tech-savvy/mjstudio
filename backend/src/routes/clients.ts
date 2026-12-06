@@ -3,13 +3,16 @@ import { z } from 'zod';
 import { requirePhotographerAuth, type AuthenticatedRequest } from '../middleware/authentication.js';
 import type { ApplicationServices } from '../services/container.js';
 import { collectionEnvelope, successEnvelope } from '../utils/response.js';
-import { normalizeE164Phone } from '../utils/phone-number.js';
 import { clientParamSchema, paginationSchema, parseInput, requireJsonBody } from '../http/validation.js';
 
 const contactChannel = z.enum(['none', 'whatsapp', 'email']);
 const consentStatus = z.enum(['unknown', 'opted_in', 'opted_out']);
-const createSchema = z.object({ name: z.string().trim().min(1).max(200), email: z.string().trim().email().optional(), phone: z.string().trim().max(40).transform((value) => normalizeE164Phone(value) ?? undefined).optional(), preferredContactChannel: contactChannel.optional(), contactConsentStatus: consentStatus.optional(), contactConsentSource: z.string().trim().max(120).optional() }).strict();
-const updateSchema = z.object({ name: z.string().trim().min(1).max(200).optional(), email: z.union([z.string().trim().email(), z.null()]).optional(), phone: z.union([z.string().trim().max(40).transform((value) => normalizeE164Phone(value)), z.null()]).optional(), preferredContactChannel: contactChannel.optional(), contactConsentStatus: consentStatus.optional(), contactConsentSource: z.union([z.string().trim().max(120), z.null()]).optional() }).strict().refine((value) => Object.keys(value).length > 0);
+const phoneInput = z.string().trim().max(40)
+  .transform((value) => value.replace(/[\\s().-]/g, ''))
+  .refine((value) => value === '' || /^\\+[1-9]\\d{1,14}$/.test(value), { message: 'Enter a valid international phone number with its country code, for example +232XXXXXXXX.' })
+  .transform((value) => value || undefined);
+const createSchema = z.object({ name: z.string().trim().min(1).max(200), email: z.string().trim().email().optional(), phone: phoneInput.optional(), preferredContactChannel: contactChannel.optional(), contactConsentStatus: consentStatus.optional(), contactConsentSource: z.string().trim().max(120).optional() }).strict();
+const updateSchema = z.object({ name: z.string().trim().min(1).max(200).optional(), email: z.union([z.string().trim().email(), z.null()]).optional(), phone: z.union([phoneInput, z.null()]).optional(), preferredContactChannel: contactChannel.optional(), contactConsentStatus: consentStatus.optional(), contactConsentSource: z.union([z.string().trim().max(120), z.null()]).optional() }).strict().refine((value) => Object.keys(value).length > 0);
 
 export function clientsRouter(services: ApplicationServices) {
   const router = Router();
