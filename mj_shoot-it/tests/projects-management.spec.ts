@@ -160,9 +160,11 @@ test("studio managers can create a project, link a client gallery and explicitly
 
   const gallerySelect = page.getByLabel("Add a gallery for this client");
   await expect(gallerySelect.locator("option")).toHaveCount(2);
-  await expect(gallerySelect.locator("option")).not.toContainText(
-    "Already assigned gallery",
-  );
+  await expect(
+    gallerySelect.locator("option").filter({
+      hasText: "Already assigned gallery",
+    }),
+  ).toHaveCount(0);
   await gallerySelect.selectOption("gallery-1");
   await page.getByRole("button", { name: "Add gallery" }).click();
   await expect(
@@ -200,7 +202,7 @@ test("photographers can view projects but cannot manage project status or galler
   ).toBeVisible();
   await page.getByRole("link", { name: /Wedding collection/ }).click();
   await expect(
-    page.getByRole("heading", { name: "Wedding collection" }),
+    page.getByRole("heading", { name: "Wedding collection", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByText(
