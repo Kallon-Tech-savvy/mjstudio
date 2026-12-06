@@ -269,6 +269,41 @@ describe('PostgreSQL gallery journey', () => {
     }
   });
 
+  it.each(['gallery', 'photo'] as const)('commits %s feedback before a waiting invitation reset', async (kind) => {
+    const f = await publishedFixture();
+    const feedback = new FeedbackService(pool);
+    const blocker = await pool.connect();
+    let reset: Promise<unknown> | undefined;
+    try {
+      await blocker.query('BEGIN');
+      const { rows: [{ pid }] } = await blocker.query('SELECT pg_backend_pid() AS pid');
+      await blocker.query('SELECT id FROM galleries WHERE id = $1 FOR SHARE', [f.galleryId]);
+
+      let resetSettled = false;
+      reset = access.reset(f.actor, f.galleryId, 'view_download').then(
+        (value) => { resetSettled = true; return value; },
+        (error: unknown) => { resetSettled = true; return error; },
+      );
+      expect(await waitForBlockedRequest(pid, () => resetSettled), 'reset must wait for the feedback-side gallery lock').toBe(true);
+
+      const submitted = kind === 'gallery'
+        ? await feedback.createGalleryFeedback(f.client, 'A gallery-level note')
+        : await feedback.createPhotoFeedback(f.client, f.photoId, 'Please adjust this portrait.', 'retouch');
+      expect(submitted.id).toEqual(expect.any(String));
+
+      await blocker.query('COMMIT');
+      expect(await reset).toMatchObject({ id: expect.any(String) });
+
+      const table = kind === 'gallery' ? 'gallery_feedback' : 'photo_feedback';
+      const stored = await pool.query(`SELECT COUNT(*)::int AS count FROM ${table} WHERE gallery_access_id = $1`, [f.client.galleryAccessId]);
+      expect(stored.rows[0].count).toBe(1);
+    } finally {
+      await blocker.query('ROLLBACK');
+      blocker.release();
+      await reset;
+    }
+  });
+
   it('creates one gallery and client for concurrent attempts and a later lost-response retry', async () => {
     const { actor } = await fixture();
     const input = { requestId: randomUUID(), name: 'Retry portraits', newClient: { name: 'Retry client' } };
