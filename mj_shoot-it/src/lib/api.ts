@@ -395,7 +395,9 @@ function normalizeProject(item: Record<string, unknown>): ProjectRecord {
         ? item.status
         : "active",
     galleryCount:
-      typeof item.galleryCount === "number" ? item.galleryCount : galleries?.length,
+      typeof item.galleryCount === "number"
+        ? item.galleryCount
+        : galleries?.length,
     galleries,
   } as ProjectRecord;
 }
