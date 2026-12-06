@@ -15,6 +15,7 @@ import { healthRouter } from './routes/health.js';
 import { studioRouter } from './routes/studio.js';
 import { clientsRouter } from './routes/clients.js';
 import { galleriesRouter } from './routes/galleries.js';
+import { projectsRouter } from './routes/projects.js';
 import { photosRouter } from './routes/photos.js';
 import { recommendationsRouter } from './routes/recommendations.js';
 import { clientRouter } from './routes/client.js';
@@ -105,6 +106,7 @@ export function createApp(
   app.use('/api/studio', studioRouter(services));
   app.use('/api/clients', clientsRouter(services));
   app.use('/api/galleries', galleriesRouter(services));
+  app.use('/api/projects', projectsRouter(services));
   app.use('/api', photosRouter(services));
   app.use('/api', recommendationsRouter(services));
   app.use('/api/client', clientRouter(services));
