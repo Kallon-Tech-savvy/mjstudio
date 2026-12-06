@@ -1,186 +1,168 @@
-# Architecture Audit
+# MJ Studio Architecture Audit
 
-## 1. Current stack
+**Audit type:** Read-only source and CI inspection  
+**Branch baseline:** `main` at `884e9e953be64d5058577aea389a8fa9ccc57e9a`  
+**Audit date:** 2026-12-06  
+**Scope:** Repository implementation, migrations, tests and latest visible GitHub Actions run. No production database, deployed environment, Supabase project or user data was accessed.
 
-### EXISTING
-- TypeScript
-- Node.js
-- Express
-- PostgreSQL client via `pg`
-- Zod validation
-- Vitest for tests
-- dotenv for environment loading
-- Pino for logging
-- custom app bootstrap with middleware and request IDs
+## Executive assessment
 
-### REQUIRED
-- Preserve the TypeScript + Node.js + Express foundation
-- Keep backend responsibilities separate from the frontend app
-- Continue to prefer explicit typed domain boundaries over framework-driven code
+MJ Studio is not an empty backend scaffold. It is an established private-gallery and photo-proofing application with real photographer and client authentication services, PostgreSQL-backed domain services, authorization policies, a Supabase Storage adapter, image processing, durable background jobs, account email workflows and a substantial test suite.
 
-### RECOMMENDED
-- Keep the current backend in a dedicated `backend/` folder while the Next.js app remains in `mj_shoot-it/`
-- Continue using Express routes, services, and middleware in a modular structure
+The existing architecture should be extended. Rebuilding authentication, gallery access, photo storage or the service layer would create unnecessary risk.
 
-## 2. Current application structure
+The current product domain is primarily **studio → client → gallery → photo/delivery**, not yet a general project-centred ecosystem. There is no verified first-class `projects` entity in the migration set inspected.
 
-### EXISTING
-- `backend/src/app.ts`
-- `backend/src/server.ts`
-- `backend/src/routes/auth.ts`
-- `backend/src/routes/studio.ts`
-- `backend/src/middleware/authentication.ts`
-- `backend/src/services/studio-service.ts`
-- `backend/src/db/client.ts`
-- `backend/src/db/migrate.ts`
-- `backend/src/db/seed.ts`
-- `backend/tests/*.test.ts`
+## 1. Actual application stack
 
-### REQUIRED
-- Keep route code thin
-- Keep auth context resolution server-side
-- Keep service logic separated from HTTP framework concerns
-- Keep persistence behind repository and DB abstractions
+### Frontend: `mj_shoot-it/`
 
-### RECOMMENDED
-- Introduce a more explicit `application/`, `domain/`, `infrastructure/`, and `interfaces/` boundary as implementation grows
+- React 19 and TypeScript.
+- Vite 7 build and development tooling.
+- React Router 7.
+- Tailwind CSS 4 via Vite plugin.
+- Radix UI components and Lucide icons.
+- Biome lint/format.
+- Vitest is used in backend; frontend browser workflows use Playwright.
 
-## 3. Existing infrastructure
+The frontend package scripts use `vite`, not Next.js. Older documentation referring to a Next.js frontend is inaccurate.
 
-### EXISTING
-- `.env.example` contains environment keys
-- `src/config/env.ts` loads env values
-- `src/logging/logger.ts` provides structured logging
-- `src/middleware/error-handler.ts` standardizes API errors
-- `src/utils/response.ts` provides API envelopes
+### Backend: `backend/`
 
-### REQUIRED
-- Preserve configuration validation
-- Keep secrets out of source and logs
+- Node.js 22 in CI.
+- TypeScript 5.
+- Express 4.
+- PostgreSQL via `pg`.
+- Zod validation.
+- Pino and Pino HTTP logging.
+- Helmet, CORS and cookie-parser.
+- Supabase Storage JS adapter.
+- Sharp image processing.
+- Resend-backed account email adapter.
+- Vitest and Supertest.
 
-### RECOMMENDED
-- Add a stronger environment schema for DB, storage, session, and rate limiting config as the app expands
+### Deployment shape
 
-## 4. Existing database layer
+- The repository contains a Vercel build-artifact workflow and serverless app initialization support.
+- The backend also has a Node server entry point in `backend/src/server.ts`.
+- Runtime configuration requires `DATABASE_URL`.
+- Database readiness is checked at startup; the application does not silently apply migrations during readiness checks.
+- Production storage is configured through Supabase environment settings. Local filesystem storage is selected for development when Supabase storage is not configured.
+- The latest visible CI run inspected was run 47584645788 on 2026-12-05; all five jobs completed successfully. This is CI evidence, not proof that the live deployment or production provider configuration is healthy.
 
-### EXISTING
-- PostgreSQL client is initialized in `src/db/client.ts`
-- Migration script exists in `src/db/migrate.ts`
-- A minimal seed script exists in `src/db/seed.ts`
+## 2. Current backend structure
 
-### REQUIRED
-- Continue to use a modern Postgres-backed approach
-- Keep migration logic versioned and reviewable
-- Preserve the database as the source of structural truth
+The source is organised around:
 
-### RECOMMENDED
-- Add a full schema migration sequence for the required tables and constraints before deeper business features
+- `src/routes/`: HTTP routes for auth, clients, galleries, photos, recommendations, studio and health.
+- `src/services/`: application/domain operations such as account, gallery, client access, photo, selection, feedback, proofing, delivery, catalog, rate-limit and job services.
+- `src/application/policies/`: gallery, client-gallery, photo and studio policy functions.
+- `src/auth/`: trusted photographer/client context types and basic authorization helpers.
+- `src/middleware/`: authentication, origin validation, error handling and request IDs.
+- `src/infrastructure/`: Supabase/local photo storage, serverless startup, deployment readiness, email and worker runtime.
+- `src/db/`: PostgreSQL client, ordered SQL migration discovery, migration runner and readiness checks.
+- `src/logging/`: structured logs, privacy sanitisation and audit helpers.
 
-## 5. Existing authentication
+This is a service-oriented modular backend. Formal repository interfaces and a fully separate domain package are not established consistently. Do not introduce extra layers merely for architectural fashion; add abstractions where they reduce coupling or make security invariants testable.
 
-### EXISTING
-- A development auth context exists in `src/auth/context.ts`
-- Middleware enforces bearer token presence for protected routes
-- `/api/auth/login`, `/api/auth/me`, and `/api/studio` are active
+## 3. Existing product capabilities verified in source
 
-### REQUIRED
-- Preserve the separation between authentication and authorization
-- Do not trust browser-supplied role or permission values
-- Keep auth resolution server-side
+- Photographer account creation and email verification workflows.
+- Password reset and account-action token handling.
+- Photographer sessions persisted as hashed tokens.
+- Studio membership and gallery-level membership roles.
+- Client gallery access using a secret token and six-digit PIN.
+- Client sessions persisted as hashed tokens.
+- Gallery publication, expiry, archive and access revocation.
+- Photo upload capabilities, object verification and asset metadata.
+- Original, preview and thumbnail asset lifecycle.
+- Background processing, cleanup and reconciliation jobs with leases.
+- Client selections, feedback and recommendations.
+- Proofing review and delivery workflows.
+- Client contact channel and contact-consent fields.
 
-### RECOMMENDED
-- Replace the development-only auth placeholder with a real session or token implementation when moving to concrete production auth
+These are source-level findings. Production behaviour still depends on deployed code, configuration, database state and external providers.
 
-## 6. Existing storage
+## 4. Database and migrations
 
-### EXISTING
-- No real storage adapter exists yet
+The runtime migration runner discovers sorted SQL files in `src/db/migrations/`, records filenames in `schema_migrations`, and uses a transaction-scoped advisory lock while applying each migration.
 
-### REQUIRED
-- Introduce a provider-independent storage abstraction before production use
+The repository contains **15 SQL migration files**:
 
-### RECOMMENDED
-- Keep storage integration behind a `StorageService`-like interface and avoid direct bucket logic in controllers or services
+- 001–008
+- 010–016
 
-## 7. Existing API layer
+Migration 009 is absent. This is not itself a migration defect: discovery is based on files present, and readiness compares the applied ledger with that same discovered set. Do not add a dummy 009 or renumber deployed migrations.
 
-### EXISTING
-- Health route exists
-- Auth routes exist
-- Studio route exists
+The migration set establishes studio/client/gallery/photo records, sessions, access grants, asset metadata, job queues, selection/proofing/delivery records, idempotent gallery creation, account-action tokens, private photo runtime readiness and client contact-consent fields.
 
-### REQUIRED
-- Keep routing thin and validation-driven
-- Apply auth and authorization outside generic route logic
+Important: `src/db/schema.ts` contains a separate SQL marker/schema representation used by `tests/db-schema.test.ts`; the production migration runner reads SQL files from `src/db/migrations/`. Treat the migration files as the migration authority. The duplicate schema representation can drift and should be clarified or replaced by generated/automated consistency checks in a separate task.
 
-### RECOMMENDED
-- Introduce route groups for photographers vs clients as the domain grows
+## 5. Storage and processing
 
-## 8. Existing tests
+The production Supabase adapter:
 
-### EXISTING
-- Basic auth validation tests
-- integration tests for health and auth/studio access
+- Uses server-side credentials.
+- Requires a private bucket.
+- Checks bucket size and MIME configuration.
+- Restricts storage keys to expected studio-scoped paths.
+- Verifies object content using Sharp.
+- Creates previews and thumbnails.
+- Issues signed viewing and download capabilities with a maximum configured lifetime of 600 seconds.
 
-### REQUIRED
-- Keep tests verifying request behavior and auth boundaries
-- Add architecture-level tests for typing and policy boundaries as needed
+The adapter's upload capability path currently returns an expiry of two hours, while the photo service requests 600 seconds. The code comments that the provider fixes this lifetime. Verify this against the actual Supabase API and provider behaviour before changing it.
 
-### RECOMMENDED
-- Continue adding small, focused tests around security-sensitive behavior rather than large UI suites
+The job system has durable database records, deduplication, claim leases, retry handling and worker heartbeats. Live recovery and cleanup behaviour still needs production-like provider testing.
 
-## 9. Architectural problems discovered
+## 6. Authentication and authorization summary
 
-### EXISTING
-- The project has a backend foundation but not yet the full domain layer described in the product architecture
-- Authentication is currently a development placeholder and not production-grade
-- Database schema is not yet implemented at full domain depth
-- Storage abstraction is missing
-- Repository interfaces are not yet formalized
-- Domain types and authorization policies are not fully segregated yet
+Photographer authentication uses a secure, HTTP-only `__Host-mj_session` cookie, database-backed sessions, hashed session tokens and password verification. Client gallery access uses a separate secret/PIN verification flow and gallery-scoped client cookies.
 
-### REQUIRED
-- Fix the architecture gaps before expanding into HTTP-heavy endpoints
+Authorization is not just a frontend concern. Services resolve database membership and apply explicit gallery/photo/client policies. See `authorization-audit.md` for the flow and identified gaps.
 
-### RECOMMENDED
-- Keep this phase focused on contracts and boundaries, not feature implementation
+## 7. CI and test evidence
 
-## 10. Recommended changes
+The inspected CI workflow contains:
+- Repository hygiene and root package audit.
+- Backend tests, dependency audit and build.
+- Frontend lint, typecheck, production build and Playwright workflows.
+- PostgreSQL migration smoke test, including applying migrations twice and running database tests.
+- Vercel artifact build and verification.
 
-### REQUIRED
-- Define explicit domain types for `StudioRole`, `GalleryPermission`, `GalleryWorkflowStatus`, `GalleryPublicationStatus`, `PhotoStatus`, and `Selection`
-- Define trusted contexts for `PhotographerContext` and `ClientContext`
-- Define core entities and application errors
-- Introduce repository contracts and transaction abstraction
-- Introduce storage abstraction and services contracts
-- Add architecture-oriented tests for contract boundaries and typed domain behavior
+Latest inspected run: https://github.com/Kallon-Tech-savvy/mjstudio/actions/runs/47584645788
 
-### RECOMMENDED
-- Shift route definitions to a more structured `interfaces/http` layout later, but do not force it prematurely
+All five jobs and their listed steps reported success. This audit did not independently rerun tests or access the live deployment.
 
-## 11. Files that will be created
+## 8. Material documentation discrepancies
 
-- `backend/src/application/...`
-- `backend/src/domain/...`
-- `backend/src/infrastructure/...`
-- `backend/src/interfaces/...`
-- `backend/src/shared/...`
-- architecture and contract definition files for types/errors/repositories/storage/transactions
-- additional small tests for boundary validation
+The previous version of this document incorrectly described:
+- The frontend as Next.js; the package is React/Vite.
+- Photographer authentication as a development placeholder; a database-backed production service exists.
+- Storage as absent; local and Supabase adapters exist.
+- The backend as having only health/auth/studio routes; client, gallery, photo and recommendation routes exist.
+- The schema as not yet implemented; 15 migrations establish a substantial domain.
 
-## 12. Files that will be modified
+The `DEV_AUTH_CONTEXT` and context-builder defaults in `auth/context.ts` are test/helper fixtures. The production middleware resolves sessions through application services. Do not confuse the presence of test fixtures with production authentication behaviour.
 
-- `backend/src/app.ts` (continue to register routes in a controlled way)
-- `backend/src/routes/auth.ts` and `backend/src/routes/studio.ts` (only as needed to maintain thin route behavior)
-- `backend/src/config/env.ts` (if stricter env rules are needed)
-- `backend/tests/*.test.ts` (for architecture-focused tests)
+## 9. Architecture risks and decisions
 
-## 13. Files that must not be touched
+1. **Studio context selection:** photographer session resolution currently chooses the first studio membership with `ORDER BY sm.created_at LIMIT 1`. If a user belongs to multiple studios, the active studio is implicit. Add explicit studio selection before building a multi-studio ecosystem.
+2. **Project domain:** the current schema associates galleries directly with clients. A first-class project model is not verified. Decide whether a project is a real domain need before adding it.
+3. **Guest identity:** current gallery access is a gallery/client credential model, not a set of named, independently permissioned guest invitations.
+4. **Schema source duplication:** `schema.ts` and ordered migration files can diverge.
+5. **Upload capability expiry:** service-requested TTL and adapter-reported expiry differ.
+6. **Live provider verification:** storage, email, cron worker, reverse-proxy and production deployment settings require live checks not available in this source audit.
+7. **Repository visibility:** GitHub reports this repository as public at audit time. Confirm that this is intentional and review repository history for accidentally committed credentials. Public source visibility is not a substitute for protecting runtime secrets.
 
-- `mj_shoot-it/` frontend app visuals and UI files
-- existing Next.js workspace unless required for backend integration documentation
-- security-critical real auth and session logic should not be relaxed for convenience
+## 10. Recommended sequence
+
+1. Resolve explicit active-studio context semantics.
+2. Verify production readiness, storage configuration and capability expiry.
+3. Define the project/client/gallery relationship from real photographer workflows.
+4. Design named collaborator and guest invitations separately from the existing client gallery credential.
+5. Add the smallest additive schema/API slice with adversarial authorization tests.
+6. Only then introduce referral attribution and other growth capabilities.
 
 ## Final assessment
 
-The repository is not yet at the full domain architecture required by the product, but it does have a valid starting point: a TypeScript backend, explicit app bootstrap, environment config, request/error handling, and a protected auth foundation. The correct next move is to formalize the domain contracts and infrastructure boundaries before expanding into the database schema and business services.
+Keep the current modular backend, authentication, gallery access, storage and job infrastructure. The next safe work is not a rewrite. It is to resolve the studio-context ambiguity, verify live security assumptions and model the missing relationship concepts without weakening the current private-gallery boundary.
