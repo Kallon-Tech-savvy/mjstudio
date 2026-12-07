@@ -50,6 +50,19 @@ export function authRouter(services: ApplicationServices) {
       res.status(201).json(successEnvelope(await services.accounts.create(input)));
     } catch (error) { next(error); }
   });
+  router.post('/invitation/inspect', async (req, res, next) => {
+    try {
+      const { token } = parseInput(z.object({ token: accountTokenSchema }).strict(), req.body, 'INVITATION_INVALID');
+      await services.rateLimits.assertAllowed(`account-action:${req.ip}`, 'account-action');
+      res.json(successEnvelope(await services.invitations.inspect(token)));
+    } catch (error) { next(error); }
+  });
+  router.post('/invitation/accept', async (req, res, next) => {
+    try {
+      await services.rateLimits.assertAllowed(`account-action:${req.ip}`, 'account-action');
+      res.status(201).json(successEnvelope(await services.invitations.accept(req.body)));
+    } catch (error) { next(error); }
+  });
   router.post('/password/reset', async (req, res, next) => {
     try {
       const { token, password } = parseInput(z.object({ token: accountTokenSchema, password: newPasswordSchema }).strict(), req.body, 'INVALID_ACCOUNT_DETAILS');

@@ -1,3 +1,4 @@
+import { StudioInvitationService } from './studio-invitation-service.js';
 import { AccountService, type AccountEmailDelivery } from './account-service.js';
 import { unavailableAccountEmail } from '../infrastructure/account-email.js';
 import { DeliveryService } from './delivery-service.js';
@@ -33,6 +34,7 @@ export type ApplicationServices = {
   rateLimits: RateLimitProvider;
   jobs: JobService;
   projects: ProjectService;
+  invitations: StudioInvitationService;
 };
 
 export interface RateLimitProvider {
@@ -70,6 +72,7 @@ export function createApplicationServices(providers: ServiceProviders): Applicat
     rateLimits: providers.rateLimits,
     jobs: new JobService(providers.database),
     projects: new ProjectService(providers.database),
+    invitations: new StudioInvitationService(providers.database, providers.accountEmail ?? unavailableAccountEmail()),
   };
 }
 
@@ -92,6 +95,7 @@ export function unavailableServices(): ApplicationServices {
     rateLimits: { assertAllowed: unavailable },
     jobs: { enqueue: unavailable, enqueueInTransaction: unavailable, claim: unavailable, heartbeat: unavailable, complete: unavailable, fail: unavailable } as unknown as JobService,
     projects: { create: unavailable, list: unavailable, get: unavailable, update: unavailable, linkGallery: unavailable, unlinkGallery: unavailable } as unknown as ProjectService,
+    invitations: { create: unavailable, list: unavailable, revoke: unavailable, inspect: unavailable, accept: unavailable } as unknown as StudioInvitationService,
   };
 }
 export function developmentAccessDelivery(): AccessCredentialDelivery {

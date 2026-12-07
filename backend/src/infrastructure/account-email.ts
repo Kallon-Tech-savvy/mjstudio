@@ -24,6 +24,12 @@ export class ResendAccountEmail implements AccountEmailDelivery {
     if (message.purpose === 'password_changed') {
       subject = 'Your MJ Studio password was changed';
       text = `Your password was changed and previous photographer sign-ins were ended.\n\nIf you did not do this, request recovery immediately: ${this.origin}/photographer/recover\n\nMJ Studio`;
+    } else if (message.purpose === 'studio_invitation') {
+      const url = new URL('/photographer/join', this.origin);
+      url.hash = new URLSearchParams({ token: message.token }).toString();
+      const studio = message.studioName.replace(/[\r\n]+/g, ' ').slice(0, 200);
+      subject = `You are invited to join ${studio} on MJ Studio`;
+      text = `You have been invited to join ${studio} as ${message.role === 'admin' ? 'an' : 'a'} ${message.role}.\n\nReview the invitation:\n\n${url.toString()}\n\nThis link expires in 7 days and can be used once. Joining a studio does not give you access to any client gallery until the studio shares one with you. If you were not expecting this, ignore this email.\n\nMJ Studio`;
     } else {
       const signup = message.purpose === 'signup';
       const url = new URL(signup ? '/photographer/setup' : '/photographer/reset-password', this.origin);
