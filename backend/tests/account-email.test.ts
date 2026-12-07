@@ -18,6 +18,17 @@ describe('private account email delivery', () => {
     expect(payload.text).not.toContain('?token=');
     expect(payload.text).toContain('30 minutes');
   });
+  it('sends studio invitations as a fragment link that states no gallery access is granted', async () => {
+    const send = vi.fn(async () => new Response(JSON.stringify({ id: 'synthetic-message' }), { status: 200 }));
+    const mail = new ResendAccountEmail('synthetic-key', 'Studio <accounts@example.test>', 'https://studio.example.test', send);
+    await mail.send({ email: 'new@example.test', purpose: 'studio_invitation', token: 'y'.repeat(43), studioName: 'Studio\r\nBcc: x@example.test', role: 'assistant' });
+    const payload = JSON.parse(String((send.mock.calls[0] as unknown as [string, RequestInit])[1].body));
+    expect(payload.subject).not.toMatch(/[\r\n]/);
+    expect(payload.text).toContain('https://studio.example.test/photographer/join#token=');
+    expect(payload.text).not.toContain('?token=');
+    expect(payload.text).toContain('7 days');
+    expect(payload.text).toContain('does not give you access to any client gallery');
+  });
   it('fails honestly when unconfigured and never leaks provider failures', async () => {
     expect(() => configuredAccountEmail({}).assertConfigured()).toThrow('Account email delivery is unavailable');
     const send = vi.fn(async () => new Response('provider-private-details', { status: 401 }));

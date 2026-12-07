@@ -16,7 +16,10 @@ export const signupDetailsSchema = z.object({
   password: newPasswordSchema,
 }).strict();
 export type AccountPurpose = 'signup' | 'password_reset';
-export type AccountEmailMessage = { email: string; purpose: AccountPurpose; token: string } | { email: string; purpose: 'password_changed' };
+export type AccountEmailMessage =
+  | { email: string; purpose: AccountPurpose; token: string }
+  | { email: string; purpose: 'password_changed' }
+  | { email: string; purpose: 'studio_invitation'; token: string; studioName: string; role: string };
 export interface AccountEmailDelivery {
   assertConfigured(): void;
   send(message: AccountEmailMessage): Promise<void>;

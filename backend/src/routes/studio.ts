@@ -20,5 +20,19 @@ export function studioRouter(services: ApplicationServices) {
       res.json({ ...collectionEnvelope(result.items), meta: { count: result.items.length, total: result.total, page: query.page, limit: query.limit } });
     } catch (error) { next(error); }
   });
+  router.get('/invitations', auth, async (req: AuthenticatedRequest, res, next) => {
+    try { res.json(collectionEnvelope(await services.invitations.list(req.user!))); }
+    catch (error) { next(error); }
+  });
+  router.post('/invitations', auth, async (req: AuthenticatedRequest, res, next) => {
+    try { res.status(201).json(successEnvelope(await services.invitations.create(req.user!, req.body))); }
+    catch (error) { next(error); }
+  });
+  router.delete('/invitations/:invitationId', auth, async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const invitationId = z.string().uuid().parse(req.params.invitationId);
+      res.json(successEnvelope(await services.invitations.revoke(req.user!, invitationId)));
+    } catch (error) { next(error); }
+  });
   return router;
 }
