@@ -5,7 +5,7 @@ import { ActionButton } from "./ActionButton";
 import { AuthLayout } from "./AuthLayout";
 import { PasswordField } from "./PasswordField";
 
-function Failure({ message }: { message: string }) {
+export function Failure({ message }: { message: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (message) ref.current?.focus();
@@ -21,7 +21,7 @@ function Failure({ message }: { message: string }) {
     </div>
   ) : null;
 }
-const errorMessage = (error: unknown) =>
+export const errorMessage = (error: unknown) =>
   error instanceof Error
     ? error.message
     : "The request could not be completed. Please try again.";
