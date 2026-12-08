@@ -92,22 +92,12 @@ export class GalleryService {
          JOIN clients c ON c.id = g.client_id
          
 LEFT JOIN LATERAL (
-  SELECT
-    s.status AS selection_status,
-    s.submitted_at AS selection_submitted_at,
-    (
-      SELECT COUNT(*)::int
-      FROM gallery_selection_items si
-      WHERE si.gallery_selection_id = s.id
-        AND si.selected = TRUE
-    ) AS selected_count
-  FROM gallery_access a
-  LEFT JOIN gallery_selections s ON s.gallery_access_id = a.id
-  WHERE a.gallery_id = g.id
-    AND a.revoked_at IS NULL
-    AND (a.expires_at IS NULL OR a.expires_at > NOW())
-  ORDER BY a.created_at DESC
-  LIMIT 1
+  SELECT cs.status AS selection_status,
+         cs.submitted_at AS selection_submitted_at,
+         (SELECT COUNT(*)::int FROM gallery_selection_items si
+           WHERE si.gallery_selection_id = cs.selection_id AND si.selected = TRUE) AS selected_count
+    FROM gallery_current_selections cs
+   WHERE cs.gallery_id = g.id
 ) ga ON TRUE
 
         WHERE g.id = $1 AND g.studio_id = $2`,

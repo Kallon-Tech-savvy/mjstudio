@@ -48,13 +48,11 @@ export class DeliveryService {
       `SELECT
          COUNT(DISTINCT si.photo_id)::int AS total_selected,
          COUNT(DISTINCT CASE WHEN pr.status = 'approved' THEN si.photo_id END)::int AS approved_count
-       FROM gallery_access a
-       JOIN gallery_selections s ON s.gallery_access_id = a.id AND s.status = 'submitted'
-       JOIN gallery_selection_items si ON si.gallery_selection_id = s.id AND si.selected = TRUE
+       FROM gallery_current_selections cs
+       JOIN gallery_selection_items si ON si.gallery_selection_id = cs.selection_id AND si.selected = TRUE
        JOIN photos p ON p.id = si.photo_id AND p.deleted_at IS NULL AND p.status = 'active'
        LEFT JOIN gallery_proofing_reviews pr ON pr.gallery_id = p.gallery_id AND pr.photo_id = p.id
-      WHERE a.gallery_id = $1 AND a.revoked_at IS NULL
-        AND (a.expires_at IS NULL OR a.expires_at > NOW())`,
+      WHERE cs.gallery_id = $1 AND cs.status = 'submitted'`,
       [galleryId],
     );
 
@@ -118,13 +116,11 @@ export class DeliveryService {
       // Verify all selected photos are approved
       const unapprovedRes = await client.query(
         `SELECT p.id, p.filename, COALESCE(pr.status, 'pending') AS status
-           FROM gallery_access a
-           JOIN gallery_selections s ON s.gallery_access_id = a.id AND s.status = 'submitted'
-           JOIN gallery_selection_items si ON si.gallery_selection_id = s.id AND si.selected = TRUE
+           FROM gallery_current_selections cs
+           JOIN gallery_selection_items si ON si.gallery_selection_id = cs.selection_id AND si.selected = TRUE
            JOIN photos p ON p.id = si.photo_id AND p.deleted_at IS NULL AND p.status = 'active'
            LEFT JOIN gallery_proofing_reviews pr ON pr.gallery_id = p.gallery_id AND pr.photo_id = p.id
-          WHERE a.gallery_id = $1 AND a.revoked_at IS NULL
-            AND (a.expires_at IS NULL OR a.expires_at > NOW())
+          WHERE cs.gallery_id = $1 AND cs.status = 'submitted'
             AND (pr.status IS NULL OR pr.status != 'approved')`,
         [galleryId],
       );
@@ -139,16 +135,14 @@ export class DeliveryService {
       // Fetch approved photos
       const approvedPhotosRes = await client.query(
         `SELECT p.id AS photo_id, g.client_id, pa.id AS asset_id
-           FROM gallery_access a
-           JOIN gallery_selections s ON s.gallery_access_id = a.id AND s.status = 'submitted'
-           JOIN gallery_selection_items si ON si.gallery_selection_id = s.id AND si.selected = TRUE
+           FROM gallery_current_selections cs
+           JOIN gallery_selection_items si ON si.gallery_selection_id = cs.selection_id AND si.selected = TRUE
            JOIN photos p ON p.id = si.photo_id AND p.deleted_at IS NULL AND p.status = 'active'
            JOIN galleries g ON g.id = p.gallery_id
            JOIN photo_assets pa ON pa.photo_id = p.id AND pa.type = 'original' AND pa.state = 'current'
              AND pa.upload_status = 'uploaded' AND pa.processing_status = 'not_required'
            JOIN gallery_proofing_reviews pr ON pr.gallery_id = p.gallery_id AND pr.photo_id = p.id AND pr.status = 'approved'
-          WHERE a.gallery_id = $1 AND a.revoked_at IS NULL
-            AND (a.expires_at IS NULL OR a.expires_at > NOW())`,
+          WHERE cs.gallery_id = $1 AND cs.status = 'submitted'`,
         [galleryId],
       );
 

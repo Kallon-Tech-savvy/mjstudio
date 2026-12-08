@@ -96,19 +96,13 @@ export class CatalogService {
            JOIN gallery_members gm ON gm.gallery_id = g.id AND gm.user_id = $1
            JOIN studio_members sm ON sm.studio_id = g.studio_id AND sm.user_id = $1
            LEFT JOIN LATERAL (
-             SELECT s.status AS selection_status,
-                    s.submitted_at AS selection_submitted_at,
-                    COUNT(si.id) FILTER (WHERE si.selected)::int AS selected_count
-               FROM gallery_access a
-               LEFT JOIN gallery_selections s ON s.gallery_access_id = a.id
-               LEFT JOIN gallery_selection_items si ON si.gallery_selection_id = s.id
-              WHERE a.gallery_id = g.id
-                AND a.revoked_at IS NULL
-                AND (a.expires_at IS NULL OR a.expires_at > NOW())
-              GROUP BY s.status, s.submitted_at, a.created_at
-              ORDER BY a.created_at DESC
-              LIMIT 1
-           ) ga ON TRUE
+  SELECT cs.status AS selection_status,
+         cs.submitted_at AS selection_submitted_at,
+         (SELECT COUNT(*)::int FROM gallery_selection_items si
+           WHERE si.gallery_selection_id = cs.selection_id AND si.selected = TRUE) AS selected_count
+    FROM gallery_current_selections cs
+   WHERE cs.gallery_id = g.id
+) ga ON TRUE
           WHERE g.studio_id = $2 AND g.archived_at IS NULL
             AND strpos(lower(g.name || ' ' || c.name), lower($5)) > 0
             AND ($6 = 'all' OR g.publication_status = $6)
@@ -162,15 +156,13 @@ export class CatalogService {
               pa.height AS "previewHeight", pa.mime_type AS "previewMimeType",
               COALESCE(r.status, 'pending') AS "reviewStatus",
               r.note AS "reviewNote", r.reviewed_at AS "reviewedAt"
-         FROM gallery_access a
-         JOIN gallery_selections s ON s.gallery_access_id = a.id AND s.status = 'submitted'
-         JOIN gallery_selection_items si ON si.gallery_selection_id = s.id AND si.selected = TRUE
+         FROM gallery_current_selections cs
+         JOIN gallery_selection_items si ON si.gallery_selection_id = cs.selection_id AND si.selected = TRUE
          JOIN photos p ON p.id = si.photo_id AND p.gallery_id = $1 AND p.deleted_at IS NULL AND p.status = 'active'
          JOIN photo_assets pa ON pa.photo_id = p.id AND pa.type = 'preview' AND pa.state = 'current'
            AND pa.upload_status = 'uploaded' AND pa.processing_status = 'ready'
          LEFT JOIN gallery_proofing_reviews r ON r.gallery_id = p.gallery_id AND r.photo_id = p.id
-        WHERE a.gallery_id = $1 AND a.revoked_at IS NULL
-          AND (a.expires_at IS NULL OR a.expires_at > NOW())
+        WHERE cs.gallery_id = $1 AND cs.status = 'submitted'
         ORDER BY p.position, p.id`,
       [galleryId],
     );
