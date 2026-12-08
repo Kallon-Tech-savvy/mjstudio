@@ -37,11 +37,8 @@ export class ProofingService {
         INSERT INTO gallery_proofing_reviews (id, gallery_id, photo_id, status, note, reviewed_by, reviewed_at)
         SELECT gen_random_uuid(), $1, p.id, $3, $4, $5, NOW()
           FROM photos p
-          JOIN gallery_access a ON a.gallery_id = p.gallery_id
-            AND a.revoked_at IS NULL
-            AND (a.expires_at IS NULL OR a.expires_at > NOW())
-          JOIN gallery_selections s ON s.gallery_access_id = a.id AND s.status = 'submitted'
-          JOIN gallery_selection_items si ON si.gallery_selection_id = s.id
+          JOIN gallery_current_selections cs ON cs.gallery_id = p.gallery_id AND cs.status = 'submitted'
+          JOIN gallery_selection_items si ON si.gallery_selection_id = cs.selection_id
             AND si.photo_id = p.id AND si.selected = TRUE
          WHERE p.id = $2 AND p.gallery_id = $1 AND p.deleted_at IS NULL AND p.status = 'active'
         ON CONFLICT (gallery_id, photo_id)
@@ -69,13 +66,11 @@ export class ProofingService {
       SELECT p.id AS "photoId", p.position, p.filename,
              COALESCE(r.status, 'pending') AS status,
              r.note, r.reviewed_by AS "reviewedBy", r.reviewed_at AS "reviewedAt"
-        FROM gallery_access a
-        JOIN gallery_selections s ON s.gallery_access_id = a.id AND s.status = 'submitted'
-        JOIN gallery_selection_items si ON si.gallery_selection_id = s.id AND si.selected = TRUE
+        FROM gallery_current_selections cs
+        JOIN gallery_selection_items si ON si.gallery_selection_id = cs.selection_id AND si.selected = TRUE
         JOIN photos p ON p.id = si.photo_id
         LEFT JOIN gallery_proofing_reviews r ON r.gallery_id = p.gallery_id AND r.photo_id = p.id
-       WHERE a.gallery_id = $1 AND a.revoked_at IS NULL
-         AND (a.expires_at IS NULL OR a.expires_at > NOW())
+       WHERE cs.gallery_id = $1 AND cs.status = 'submitted'
          AND p.gallery_id = $1 AND p.deleted_at IS NULL AND p.status = 'active'
        ORDER BY p.position, p.id`, [galleryId]);
     return result.rows;
