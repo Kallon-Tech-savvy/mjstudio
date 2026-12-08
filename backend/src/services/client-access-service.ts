@@ -65,6 +65,7 @@ export class GalleryAccessService {
       if (!row) throw new NotFoundError('INVALID_GALLERY_ACCESS', 'Active gallery access not found.');
       await transaction.query('UPDATE gallery_access SET revoked_at = NOW(), updated_at = NOW() WHERE id = $1', [row.id]);
       await transaction.query('UPDATE client_sessions SET revoked_at = NOW(), updated_at = NOW() WHERE gallery_access_id = $1 AND revoked_at IS NULL', [row.id]);
+      await this.recordEvent(transaction, actor, galleryId, 'client_access_revoked', { accessId: row.id });
       return { revoked: true };
     });
   }
@@ -104,6 +105,30 @@ export class GalleryAccessService {
     return { sent: true, accessId: issued.id, pin: issued.pin, permission: issued.permission, expiresAt: issued.expiresAt, sentTo: `${name.slice(0, 1)}***@${domain}` };
   }
 
+  /** Who did what to this gallery's client access and team sharing, newest first. */
+  async history(actor: PhotographerContext, galleryId: string) {
+    const membership = await resolveGalleryMembership(this.database, actor, galleryId);
+    ensureGalleryPermission(actor, membership, membership.galleryRole, 'gallery.access.view');
+    const result = await this.database.query(
+      `SELECT e.id, e.event_type AS "eventType", e.created_at AS "occurredAt",
+              u.display_name AS "actorName", su.display_name AS "subjectName",
+              e.subject_email AS "subjectEmail", e.role, e.details
+         FROM studio_access_events e
+         LEFT JOIN users u ON u.id = e.actor_user_id
+         LEFT JOIN users su ON su.id = e.subject_user_id
+        WHERE e.gallery_id = $1 AND e.studio_id = $2
+        ORDER BY e.created_at DESC, e.id LIMIT 100`, [galleryId, actor.studioId]);
+    return result.rows;
+  }
+
+  private async recordEvent(transaction: Transaction, actor: PhotographerContext, galleryId: string, eventType: string, details: Record<string, unknown>, bySystem = false) {
+    // Hashes, tokens and PINs never go in the log: only ids, permission and dates.
+    await transaction.query(
+      `INSERT INTO studio_access_events (id, studio_id, actor_user_id, event_type, gallery_id, details)
+       VALUES ($1,$2,$3,$4,$5,$6::jsonb)`,
+      [randomUUID(), actor.studioId, bySystem ? null : actor.userId, eventType, galleryId, JSON.stringify(details)]);
+  }
+
   private async issue(actor: PhotographerContext, galleryId: string, permission: 'view' | 'view_download', expiresAt: Date | null, replace: boolean,
     beforeCommit?: (transaction: Transaction, credentials: { secretToken: string; pin: string }) => Promise<void>) {
     if (expiresAt && expiresAt <= new Date()) throw new ValidationError('INVALID_GALLERY_ACCESS', 'Access expiration must be in the future.');
@@ -121,6 +146,8 @@ export class GalleryAccessService {
         await transaction.query('UPDATE gallery_access SET revoked_at = NOW(), updated_at = NOW() WHERE id = $1', [current.rows[0].id]);
         await transaction.query('UPDATE client_sessions SET revoked_at = NOW(), updated_at = NOW() WHERE gallery_access_id = $1 AND revoked_at IS NULL', [current.rows[0].id]);
         hasCurrentGrant = false;
+        // The lapse is recorded by the system, not attributed to whoever noticed it.
+        await this.recordEvent(transaction, actor, galleryId, 'client_access_expired', { accessId: current.rows[0].id, expiredAt: current.rows[0].expires_at }, true);
       }
       if (replace) {
         if (!hasCurrentGrant) throw new NotFoundError('INVALID_GALLERY_ACCESS', 'Active gallery access not found.');
@@ -133,6 +160,9 @@ export class GalleryAccessService {
         'INSERT INTO gallery_access (id, gallery_id, secret_token_hash, pin_hash, permission, expires_at, client_id) VALUES ($1, $2, $3, $4, $5, $6, $7)',
         [grantId, galleryId, hashCredential(secretToken), pinHash, permission, expiresAt, gallery.rows[0].client_id],
       );
+      await this.recordEvent(transaction, actor, galleryId, replace ? 'client_access_replaced' : 'client_access_issued', {
+        accessId: grantId, permission, expiresAt,
+      });
       if (beforeCommit) await beforeCommit(transaction, { secretToken, pin });
     });
     // Credentials are returned only in this authenticated issuance response.

@@ -90,7 +90,8 @@ describe('client gallery invitation email', () => {
     failDelivery = true;
     await expect(access.resend(owner.actor, galleryId)).rejects.toThrow('provider down');
     await expect(sessions.create(first.secretToken, first.pin, randomUUID())).resolves.toMatchObject({ galleryId });
-    expect((await pool.query("SELECT 1 FROM studio_access_events WHERE gallery_id=$1", [galleryId])).rowCount).toBe(0);
+    // Only the original issue is on record: no send and no replacement were committed.
+    expect((await pool.query("SELECT event_type FROM studio_access_events WHERE gallery_id=$1", [galleryId])).rows).toEqual([{ event_type: 'client_access_issued' }]);
     expect((await pool.query('SELECT 1 FROM gallery_access WHERE gallery_id=$1', [galleryId])).rowCount).toBe(1);
   });
 
