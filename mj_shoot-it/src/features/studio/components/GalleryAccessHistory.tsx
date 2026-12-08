@@ -88,9 +88,7 @@ export function GalleryAccessHistory({
       <p className="eyebrow">History</p>
       <h2 id="access-history-heading">Who changed access</h2>
       {error ? (
-        <p className="muted" role="status">
-          {error}
-        </p>
+        <output className="muted">{error}</output>
       ) : events && events.length === 0 ? (
         <p className="muted">Nothing has been recorded for this gallery yet.</p>
       ) : (
