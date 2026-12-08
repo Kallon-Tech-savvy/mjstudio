@@ -11,6 +11,7 @@ export type GalleryPermission =
   | 'gallery.access.create'
   | 'gallery.access.reset'
   | 'gallery.access.revoke'
+  | 'gallery.members.manage'
   | 'photo.view'
   | 'photo.create'
   | 'photo.update'
@@ -36,6 +37,7 @@ export const galleryRolePermissions: Record<GalleryRole, readonly GalleryPermiss
     'gallery.access.create',
     'gallery.access.reset',
     'gallery.access.revoke',
+    'gallery.members.manage',
     'photo.view',
     'photo.create',
     'photo.update',

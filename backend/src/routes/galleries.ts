@@ -103,6 +103,27 @@ export function galleriesRouter(services: ApplicationServices) {
       res.json(successEnvelope(await services.galleries.update(req.user!, galleryId, { ...value, expiresAt: value.expiresAt === undefined ? undefined : value.expiresAt === null ? null : new Date(value.expiresAt) })));
     } catch (error) { next(error); }
   });
+  router.get('/:galleryId/members', auth, async (req: AuthenticatedRequest, res, next) => {
+    try { const { galleryId } = parseInput(galleryParamSchema, req.params); res.json(collectionEnvelope(await services.galleryMembers.list(req.user!, galleryId))); }
+    catch (error) { next(error); }
+  });
+  router.post('/:galleryId/members', auth, async (req: AuthenticatedRequest, res, next) => {
+    try { const { galleryId } = parseInput(galleryParamSchema, req.params); requireJsonBody(req.body); res.status(201).json(successEnvelope(await services.galleryMembers.grant(req.user!, galleryId, req.body))); }
+    catch (error) { next(error); }
+  });
+  router.patch('/:galleryId/members/:userId', auth, async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const { galleryId, userId } = parseInput(galleryParamSchema.extend({ userId: z.string().uuid() }), req.params);
+      requireJsonBody(req.body);
+      res.json(successEnvelope(await services.galleryMembers.changeRole(req.user!, galleryId, userId, req.body)));
+    } catch (error) { next(error); }
+  });
+  router.delete('/:galleryId/members/:userId', auth, async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const { galleryId, userId } = parseInput(galleryParamSchema.extend({ userId: z.string().uuid() }), req.params);
+      res.json(successEnvelope(await services.galleryMembers.remove(req.user!, galleryId, userId)));
+    } catch (error) { next(error); }
+  });
   router.post('/:galleryId/publish', auth, async (req: AuthenticatedRequest, res, next) => {
     try { const { galleryId } = parseInput(galleryParamSchema, req.params); res.json(successEnvelope(await services.galleries.publish(req.user!, galleryId))); }
     catch (error) { next(error); }
