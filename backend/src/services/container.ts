@@ -1,3 +1,4 @@
+import { GalleryMemberService } from './gallery-member-service.js';
 import { StudioInvitationService } from './studio-invitation-service.js';
 import { AccountService, type AccountEmailDelivery } from './account-service.js';
 import { unavailableAccountEmail } from '../infrastructure/account-email.js';
@@ -35,6 +36,7 @@ export type ApplicationServices = {
   jobs: JobService;
   projects: ProjectService;
   invitations: StudioInvitationService;
+  galleryMembers: GalleryMemberService;
 };
 
 export interface RateLimitProvider {
@@ -72,6 +74,7 @@ export function createApplicationServices(providers: ServiceProviders): Applicat
     rateLimits: providers.rateLimits,
     jobs: new JobService(providers.database),
     projects: new ProjectService(providers.database),
+    galleryMembers: new GalleryMemberService(providers.database),
     invitations: new StudioInvitationService(providers.database, providers.accountEmail ?? unavailableAccountEmail()),
   };
 }
@@ -95,6 +98,7 @@ export function unavailableServices(): ApplicationServices {
     rateLimits: { assertAllowed: unavailable },
     jobs: { enqueue: unavailable, enqueueInTransaction: unavailable, claim: unavailable, heartbeat: unavailable, complete: unavailable, fail: unavailable } as unknown as JobService,
     projects: { create: unavailable, list: unavailable, get: unavailable, update: unavailable, linkGallery: unavailable, unlinkGallery: unavailable } as unknown as ProjectService,
+    galleryMembers: { list: unavailable, grant: unavailable, changeRole: unavailable, remove: unavailable } as unknown as GalleryMemberService,
     invitations: { create: unavailable, list: unavailable, revoke: unavailable, inspect: unavailable, accept: unavailable } as unknown as StudioInvitationService,
   };
 }
