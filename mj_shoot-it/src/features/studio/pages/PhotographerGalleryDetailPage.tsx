@@ -52,6 +52,7 @@ import type { PhotoFilters } from "@/lib/collection-filters";
 import { useRetryableLoad } from "@/lib/use-retryable-load";
 import { useSuccessFeedback } from "@/lib/use-success-feedback";
 import { GalleryPublicationPanel } from "../components/GalleryPublicationPanel";
+import { GalleryTeamAccess } from "../components/GalleryTeamAccess";
 import { GalleryWorkflowOverview } from "../components/GalleryWorkflowOverview";
 
 type GalleryDetail = Record<string, unknown> & {
@@ -1596,6 +1597,8 @@ function PhotographerGalleryWorkspace() {
             </button>
           </nav>
         </section>
+
+        <GalleryTeamAccess galleryId={galleryId} />
 
         <section id="client-access" aria-label="Client access">
           <div className="panel-header compact-header">
