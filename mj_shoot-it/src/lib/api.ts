@@ -1018,3 +1018,54 @@ export function accountAction<T = { accepted: boolean }>(
     signal,
   });
 }
+
+export type InvitableRole = "admin" | "photographer" | "assistant";
+export type StudioMemberRecord = {
+  id: string;
+  userId: string;
+  email: string;
+  displayName: string;
+  role: string;
+};
+export type StudioInvitationRecord = {
+  id: string;
+  email: string;
+  role: InvitableRole;
+  status: "pending" | "accepted" | "revoked" | "expired";
+  createdAt: string;
+  expiresAt: string;
+  invitedByName: string | null;
+};
+export type InvitationContext = {
+  email: string;
+  role: InvitableRole;
+  studioName: string;
+  expiresAt: string;
+  state: "new_account" | "existing_account";
+};
+
+export function listStudioMembers(): Promise<StudioMemberRecord[]> {
+  return apiRequest<StudioMemberRecord[]>("/studio/members?limit=100");
+}
+
+export function listStudioInvitations(): Promise<StudioInvitationRecord[]> {
+  return apiRequest<StudioInvitationRecord[]>("/studio/invitations");
+}
+
+export function createStudioInvitation(input: {
+  email: string;
+  role: InvitableRole;
+}): Promise<{ id: string; email: string; role: InvitableRole }> {
+  return apiRequest("/studio/invitations", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function revokeStudioInvitation(
+  id: string,
+): Promise<{ revoked: boolean }> {
+  return apiRequest(`/studio/invitations/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+}
