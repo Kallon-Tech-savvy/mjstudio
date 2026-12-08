@@ -790,6 +790,25 @@ export async function resetGalleryAccess(
   );
 }
 
+export type EmailedClientInvitation = {
+  sent: boolean;
+  accessId: string;
+  pin: string;
+  permission: "view" | "view_download";
+  expiresAt: string | null;
+  sentTo: string;
+};
+
+/** Emails the client a fresh private link; the PIN is returned only here. */
+export async function emailClientInvitation(
+  galleryId: string,
+): Promise<EmailedClientInvitation> {
+  return apiRequest<EmailedClientInvitation>(
+    `/galleries/${encodeURIComponent(galleryId)}/access/resend`,
+    { method: "POST", body: JSON.stringify({}) },
+  );
+}
+
 export async function verifyClientAccess(input: {
   secret: string;
   pin: string;
