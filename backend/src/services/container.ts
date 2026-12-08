@@ -59,7 +59,7 @@ export function createApplicationServices(providers: ServiceProviders): Applicat
     accounts: new AccountService(providers.database, providers.accountEmail ?? unavailableAccountEmail(), providers.rateLimits),
     galleries: new GalleryService(providers.database),
     photos: new PhotoService(providers.database, providers.photoStorage, new JobService(providers.database)),
-    galleryAccess: new GalleryAccessService(providers.database, providers.accessDelivery),
+    galleryAccess: new GalleryAccessService(providers.database, providers.accessDelivery, undefined, providers.accountEmail),
     clientSessions: new ClientSessionService(providers.database, providers.pinAttemptLimiter),
     selections: new SelectionService(providers.database),
     recommendations: new RecommendationService(providers.database),

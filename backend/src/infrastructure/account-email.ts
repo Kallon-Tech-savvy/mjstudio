@@ -24,6 +24,14 @@ export class ResendAccountEmail implements AccountEmailDelivery {
     if (message.purpose === 'password_changed') {
       subject = 'Your MJ Studio password was changed';
       text = `Your password was changed and previous photographer sign-ins were ended.\n\nIf you did not do this, request recovery immediately: ${this.origin}/photographer/recover\n\nMJ Studio`;
+    } else if (message.purpose === 'gallery_invitation') {
+      const url = new URL('/client/access', this.origin);
+      url.searchParams.set('galleryId', message.galleryId);
+      url.hash = new URLSearchParams({ secret: message.token }).toString();
+      const studio = message.studioName.replace(/[\r\n]+/g, ' ').slice(0, 200);
+      const gallery = message.galleryName.replace(/[\r\n]+/g, ' ').slice(0, 200);
+      subject = `${studio} shared a private gallery with you`;
+      text = `${studio} has shared the gallery "${gallery}" with you.\n\nOpen your private gallery:\n\n${url.toString()}\n\nYou will also need a 6-digit PIN. ${studio} will give it to you separately; it is not in this email.\n\nPlease do not forward this email. If you were not expecting it, ignore it.\n\n${studio} via MJ Studio`;
     } else if (message.purpose === 'studio_invitation') {
       const url = new URL('/photographer/join', this.origin);
       url.hash = new URLSearchParams({ token: message.token }).toString();

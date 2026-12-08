@@ -15,4 +15,9 @@ describe('gallery sharing routes', () => {
     expect((await request(app).patch(`/api/galleries/${gallery}/members/${user}`).set('Origin', origin).send({ role: 'collaborator' })).status).toBe(401);
     expect((await request(app).delete(`/api/galleries/${gallery}/members/${user}`).set('Origin', origin)).status).toBe(401);
   });
+
+  it('requires a photographer session to email a client invitation', async () => {
+    const app = createApp(unavailableServices(), { allowedOrigins: [origin] });
+    expect((await request(app).post(`/api/galleries/${gallery}/access/resend`).set('Origin', origin)).status).toBe(401);
+  });
 });
