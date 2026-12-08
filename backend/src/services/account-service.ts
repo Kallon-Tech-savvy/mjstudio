@@ -19,7 +19,8 @@ export type AccountPurpose = 'signup' | 'password_reset';
 export type AccountEmailMessage =
   | { email: string; purpose: AccountPurpose; token: string }
   | { email: string; purpose: 'password_changed' }
-  | { email: string; purpose: 'studio_invitation'; token: string; studioName: string; role: string };
+  | { email: string; purpose: 'studio_invitation'; token: string; studioName: string; role: string }
+  | { email: string; purpose: 'gallery_invitation'; token: string; galleryId: string; studioName: string; galleryName: string };
 export interface AccountEmailDelivery {
   assertConfigured(): void;
   send(message: AccountEmailMessage): Promise<void>;

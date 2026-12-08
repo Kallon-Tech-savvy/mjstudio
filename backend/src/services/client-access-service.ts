@@ -2,9 +2,10 @@ import { createHash, randomBytes, randomInt, randomUUID, scrypt as callbackScryp
 import { promisify } from 'node:util';
 import type { ClientContext, PhotographerContext } from '../auth/context.js';
 import { ensureGalleryPermission } from '../application/policies/gallery.policy.js';
-import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationError } from '../errors.js';
+import { ConflictError, ForbiddenError, NotFoundError, ServiceUnavailableError, UnauthorizedError, ValidationError } from '../errors.js';
 import { canAccessGalleryBySession } from '../application/policies/client-gallery.policy.js';
-import { inTransaction, resolveGalleryMembership, type Database } from './service-common.js';
+import type { AccountEmailDelivery } from './account-service.js';
+import { inTransaction, resolveGalleryMembership, type Database, type Transaction } from './service-common.js';
 
 const scrypt = promisify(callbackScrypt);
 const hashCredential = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -27,7 +28,12 @@ export type AccessCredentialDelivery = {
 export type PinAttemptLimiter = { assertAllowed(key: string): Promise<void> };
 
 export class GalleryAccessService {
-  constructor(private readonly database: Database, private readonly delivery: AccessCredentialDelivery, private readonly createId: () => string = randomUUID) {}
+  constructor(
+    private readonly database: Database,
+    private readonly delivery: AccessCredentialDelivery,
+    private readonly createId: () => string = randomUUID,
+    private readonly mail?: AccountEmailDelivery,
+  ) {}
 
   async create(actor: PhotographerContext, galleryId: string, input: { permission: 'view' | 'view_download'; expiresAt?: Date | null }) {
     const membership = await resolveGalleryMembership(this.database, actor, galleryId);
@@ -63,19 +69,43 @@ export class GalleryAccessService {
     });
   }
 
+  /**
+   * Email the client their private link. Credentials cannot be recovered from
+   * their hashes, so this issues a fresh link and PIN (the old ones stop working
+   * only if the email was handed to the provider). The PIN is returned to the
+   * photographer to share another way; it is never emailed.
+   */
   async resend(actor: PhotographerContext, galleryId: string) {
     const membership = await resolveGalleryMembership(this.database, actor, galleryId);
-    ensureGalleryPermission(actor, membership, membership.galleryRole, 'gallery.access.view');
-    const result = await this.database.query<{ id: string }>(
-      `SELECT id FROM gallery_access WHERE gallery_id = $1 AND revoked_at IS NULL
-        AND (expires_at IS NULL OR expires_at > NOW())`, [galleryId]);
-    const active = result.rows[0];
-    if (!active) throw new NotFoundError('INVALID_GALLERY_ACCESS', 'Active gallery access not found.');
-    await this.delivery.resend({ galleryId, accessId: active.id });
-    return { resent: true, accessId: active.id };
+    ensureGalleryPermission(actor, membership, membership.galleryRole, 'gallery.access.reset');
+    if (!this.mail) throw new ServiceUnavailableError('Client invitation email is not configured.');
+    this.mail.assertConfigured();
+    const details = await this.database.query<{ client_email: string | null; gallery_name: string; studio_name: string }>(
+      `SELECT c.email AS client_email, g.name AS gallery_name, s.name AS studio_name
+         FROM galleries g JOIN clients c ON c.id = g.client_id JOIN studios s ON s.id = g.studio_id
+        WHERE g.id = $1 AND g.studio_id = $2`, [galleryId, actor.studioId]);
+    const row = details.rows[0];
+    if (!row) throw new NotFoundError('GALLERY_NOT_FOUND', 'Gallery not found.');
+    if (!row.client_email) throw new ValidationError('CLIENT_EMAIL_REQUIRED', 'Add an email address to this client before sending an invitation.');
+    const email = row.client_email.trim().toLowerCase();
+    const current = await this.database.query<{ permission: 'view' | 'view_download'; expires_at: Date | null }>(
+      `SELECT permission, expires_at FROM gallery_access
+        WHERE gallery_id = $1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > NOW())`, [galleryId]);
+    const keep = current.rows[0];
+    const mail = this.mail;
+    const issued = await this.issue(actor, galleryId, keep?.permission ?? 'view', keep?.expires_at ?? null, Boolean(keep), async (transaction, credentials) => {
+      // Sent before commit: if the provider refuses, the previous link keeps working.
+      await mail.send({ email, purpose: 'gallery_invitation', token: credentials.secretToken, galleryId, studioName: row.studio_name, galleryName: row.gallery_name });
+      await transaction.query(
+        `INSERT INTO studio_access_events (id, studio_id, actor_user_id, event_type, gallery_id, subject_email)
+         VALUES ($1,$2,$3,'client_invitation_sent',$4,$5)`, [randomUUID(), actor.studioId, actor.userId, galleryId, email]);
+    });
+    const [name = '', domain = ''] = email.split('@');
+    return { sent: true, accessId: issued.id, pin: issued.pin, permission: issued.permission, expiresAt: issued.expiresAt, sentTo: `${name.slice(0, 1)}***@${domain}` };
   }
 
-  private async issue(actor: PhotographerContext, galleryId: string, permission: 'view' | 'view_download', expiresAt: Date | null, replace: boolean) {
+  private async issue(actor: PhotographerContext, galleryId: string, permission: 'view' | 'view_download', expiresAt: Date | null, replace: boolean,
+    beforeCommit?: (transaction: Transaction, credentials: { secretToken: string; pin: string }) => Promise<void>) {
     if (expiresAt && expiresAt <= new Date()) throw new ValidationError('INVALID_GALLERY_ACCESS', 'Access expiration must be in the future.');
     const secretToken = randomBytes(32).toString('base64url');
     const pin = randomInt(0, 1_000_000).toString().padStart(6, '0');
@@ -103,6 +133,7 @@ export class GalleryAccessService {
         'INSERT INTO gallery_access (id, gallery_id, secret_token_hash, pin_hash, permission, expires_at, client_id) VALUES ($1, $2, $3, $4, $5, $6, $7)',
         [grantId, galleryId, hashCredential(secretToken), pinHash, permission, expiresAt, gallery.rows[0].client_id],
       );
+      if (beforeCommit) await beforeCommit(transaction, { secretToken, pin });
     });
     // Credentials are returned only in this authenticated issuance response.
     // Persist only hashes; the frontend must show the plaintext once and never log it.
