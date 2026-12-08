@@ -1069,3 +1069,49 @@ export function revokeStudioInvitation(
     method: "DELETE",
   });
 }
+
+export type ShareableRole = "collaborator" | "uploader";
+export type GalleryMemberRecord = {
+  userId: string;
+  displayName: string;
+  email: string;
+  role: "owner" | ShareableRole;
+  sharedAt: string;
+};
+
+export function listGalleryMembers(
+  galleryId: string,
+): Promise<GalleryMemberRecord[]> {
+  return apiRequest(`/galleries/${encodeURIComponent(galleryId)}/members`);
+}
+
+export function shareGallery(
+  galleryId: string,
+  input: { userId: string; role: ShareableRole },
+): Promise<{ userId: string; role: ShareableRole }> {
+  return apiRequest(`/galleries/${encodeURIComponent(galleryId)}/members`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function changeGalleryMemberRole(
+  galleryId: string,
+  userId: string,
+  role: ShareableRole,
+): Promise<{ userId: string; role: ShareableRole }> {
+  return apiRequest(
+    `/galleries/${encodeURIComponent(galleryId)}/members/${encodeURIComponent(userId)}`,
+    { method: "PATCH", body: JSON.stringify({ role }) },
+  );
+}
+
+export function unshareGallery(
+  galleryId: string,
+  userId: string,
+): Promise<{ removed: boolean }> {
+  return apiRequest(
+    `/galleries/${encodeURIComponent(galleryId)}/members/${encodeURIComponent(userId)}`,
+    { method: "DELETE" },
+  );
+}
