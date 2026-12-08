@@ -456,6 +456,9 @@ function PhotographerDashboardPage() {
           <Link to="/photographer/clients" className="secondary-button">
             Client directory
           </Link>
+          <Link to="/photographer/team" className="secondary-button">
+            Studio team
+          </Link>
           <Link to="/photographer/select-studio" className="secondary-button">
             Switch studio
           </Link>

@@ -5,10 +5,12 @@ import {
   AccountRequestPage,
 } from "@/components/AccountPages";
 
+import { JoinStudioPage } from "@/components/JoinStudioPage";
 import { PrivacyPage, SupportPage } from "@/components/PublicInformationPages";
 import ReviewModePage from "@/features/review/ReviewModePage";
 import ClientDirectoryPage from "@/features/studio/pages/ClientDirectoryPage";
 import PhotographerProjectsPage from "@/features/studio/pages/PhotographerProjectsPage";
+import StudioTeamPage from "@/features/studio/pages/StudioTeamPage";
 
 type AppRouterProps = {
   home: ReactNode;
@@ -69,6 +71,7 @@ export default function AppRouter({
           path="/photographer/setup"
           element={<AccountCompletePage key="setup" />}
         />
+        <Route path="/photographer/join" element={<JoinStudioPage />} />
         <Route
           path="/photographer/reset-password"
           element={<AccountCompletePage key="reset" recovery />}
@@ -76,6 +79,7 @@ export default function AppRouter({
         <Route path="/photographer/dashboard" element={photographerDashboard} />
         <Route path="/photographer/galleries" element={photographerGalleries} />
         <Route path="/photographer/clients" element={<ClientDirectoryPage />} />
+        <Route path="/photographer/team" element={<StudioTeamPage />} />
         <Route
           path="/photographer/projects"
           element={<PhotographerProjectsPage />}
