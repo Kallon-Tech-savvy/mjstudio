@@ -1134,3 +1134,22 @@ export function unshareGallery(
     { method: "DELETE" },
   );
 }
+
+export type AccessHistoryEvent = {
+  id: string;
+  eventType: string;
+  occurredAt: string;
+  actorName: string | null;
+  subjectName: string | null;
+  subjectEmail: string | null;
+  role: string | null;
+  details: Record<string, unknown>;
+};
+
+export function listAccessHistory(
+  galleryId: string,
+): Promise<AccessHistoryEvent[]> {
+  return apiRequest(
+    `/galleries/${encodeURIComponent(galleryId)}/access/history`,
+  );
+}

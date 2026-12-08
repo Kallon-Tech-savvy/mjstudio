@@ -151,6 +151,10 @@ export function galleriesRouter(services: ApplicationServices) {
       res.set('Cache-Control', 'no-store').json(successEnvelope(invitationResponse(await services.galleryAccess.reset(req.user!, galleryId, body.permission, body.expiresAt == null ? body.expiresAt : new Date(body.expiresAt)))));
     } catch (error) { next(error); }
   });
+  router.get('/:galleryId/access/history', auth, async (req: AuthenticatedRequest, res, next) => {
+    try { const { galleryId } = parseInput(galleryParamSchema, req.params); res.set('Cache-Control', 'no-store').json(collectionEnvelope(await services.galleryAccess.history(req.user!, galleryId))); }
+    catch (error) { next(error); }
+  });
   router.post('/:galleryId/access/revoke', auth, async (req: AuthenticatedRequest, res, next) => {
     try { const { galleryId } = parseInput(galleryParamSchema, req.params); res.json(successEnvelope(await services.galleryAccess.revoke(req.user!, galleryId))); }
     catch (error) { next(error); }

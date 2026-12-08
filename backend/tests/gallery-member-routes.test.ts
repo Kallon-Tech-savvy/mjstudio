@@ -19,5 +19,6 @@ describe('gallery sharing routes', () => {
   it('requires a photographer session to email a client invitation', async () => {
     const app = createApp(unavailableServices(), { allowedOrigins: [origin] });
     expect((await request(app).post(`/api/galleries/${gallery}/access/resend`).set('Origin', origin)).status).toBe(401);
+    expect((await request(app).get(`/api/galleries/${gallery}/access/history`)).status).toBe(401);
   });
 });

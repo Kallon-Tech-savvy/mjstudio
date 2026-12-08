@@ -53,6 +53,7 @@ import {
 import type { PhotoFilters } from "@/lib/collection-filters";
 import { useRetryableLoad } from "@/lib/use-retryable-load";
 import { useSuccessFeedback } from "@/lib/use-success-feedback";
+import { GalleryAccessHistory } from "../components/GalleryAccessHistory";
 import { GalleryPublicationPanel } from "../components/GalleryPublicationPanel";
 import { GalleryTeamAccess } from "../components/GalleryTeamAccess";
 import { GalleryWorkflowOverview } from "../components/GalleryWorkflowOverview";
@@ -1890,6 +1891,11 @@ function PhotographerGalleryWorkspace() {
             </div>
           ) : null}
         </section>
+
+        <GalleryAccessHistory
+          galleryId={galleryId}
+          refreshKey={`${accessCredentials?.id ?? ""}|${emailedInvitation?.accessId ?? ""}|${hasActiveAccess}`}
+        />
 
         <div id="gallery-publication" tabIndex={-1}>
           <GalleryPublicationPanel
