@@ -26,6 +26,8 @@ import {
   createGalleryAccess,
   createPhotoUpload,
   deletePhoto,
+  type EmailedClientInvitation,
+  emailClientInvitation,
   type GalleryAccessCredentials,
   getClient,
   getGallery,
@@ -343,6 +345,9 @@ function PhotographerGalleryWorkspace() {
   const [permission, setPermission] = useState<"view" | "view_download">(
     "view_download",
   );
+  const [emailedInvitation, setEmailedInvitation] =
+    useState<EmailedClientInvitation | null>(null);
+  const [isEmailingInvitation, setIsEmailingInvitation] = useState(false);
   const [accessCredentials, setAccessCredentials] =
     useState<GalleryAccessCredentials | null>(null);
   const [hasActiveAccess, setHasActiveAccess] = useState(false);
@@ -1064,6 +1069,7 @@ function PhotographerGalleryWorkspace() {
       const credentials = hasActiveAccess
         ? await resetGalleryAccess(galleryId, input)
         : await createGalleryAccess(galleryId, input);
+      setEmailedInvitation(null);
       setAccessCredentials(credentials);
       setHasActiveAccess(true);
     } catch (caughtError) {
@@ -1097,6 +1103,27 @@ function PhotographerGalleryWorkspace() {
       );
     } finally {
       setIsIssuingAccess(false);
+    }
+  };
+
+  const handleEmailInvitation = async () => {
+    if (!galleryId || isEmailingInvitation || isIssuingAccess) return;
+    setIsEmailingInvitation(true);
+    setError("");
+    setAccessCopyStatus("");
+    try {
+      const sent = await emailClientInvitation(galleryId);
+      // The emailed link replaced the old one; the pasted-credentials panel is stale.
+      setAccessCredentials(null);
+      setEmailedInvitation(sent);
+    } catch (caughtError) {
+      setError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "The invitation could not be emailed.",
+      );
+    } finally {
+      setIsEmailingInvitation(false);
     }
   };
 
@@ -1670,6 +1697,23 @@ function PhotographerGalleryWorkspace() {
                     ? "Replace share link"
                     : "Issue access link"}
               </button>
+              {hasActiveAccess ? (
+                <button
+                  type="button"
+                  className="secondary-button"
+                  disabled={
+                    isEmailingInvitation ||
+                    isIssuingAccess ||
+                    isPublishing ||
+                    isUploadingPhotos
+                  }
+                  onClick={() => void handleEmailInvitation()}
+                >
+                  {isEmailingInvitation
+                    ? "Emailing…"
+                    : "Email invitation to client"}
+                </button>
+              ) : null}
             </div>
           ) : null}
           {hasActiveAccess ? (
@@ -1678,6 +1722,41 @@ function PhotographerGalleryWorkspace() {
               existing client sessions. Saved client feedback and selections
               remain. New credentials are shown only once.
             </p>
+          ) : null}
+          {emailedInvitation ? (
+            <div className="panel access-credentials-panel" aria-live="polite">
+              <p className="eyebrow">Invitation emailed</p>
+              <h2>Link sent to {emailedInvitation.sentTo}</h2>
+              <p className="muted">
+                The link is in the email. The PIN is not. Send it separately,
+                for example by text or WhatsApp. It is shown only now, and the
+                previous link and PIN no longer work.
+              </p>
+              <label className="field access-credential-field">
+                <span>Client PIN</span>
+                <span className="access-credential-control">
+                  <input
+                    readOnly
+                    value={emailedInvitation.pin}
+                    onFocus={(event) => event.currentTarget.select()}
+                  />
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    onClick={() =>
+                      void copyAccessValue(emailedInvitation.pin, "PIN")
+                    }
+                  >
+                    Copy PIN
+                  </button>
+                </span>
+              </label>
+              {accessCopyStatus ? (
+                <output className="muted" aria-live="polite">
+                  {accessCopyStatus}
+                </output>
+              ) : null}
+            </div>
           ) : null}
           {accessCredentials ? (
             <div className="panel access-credentials-panel" aria-live="polite">
