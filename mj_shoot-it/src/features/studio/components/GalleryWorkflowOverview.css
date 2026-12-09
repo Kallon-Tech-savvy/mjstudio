@@ -21,8 +21,8 @@
 
 .gallery-workflow-heading h2 {
   font-size: clamp(1.2rem, 2vw, 1.55rem);
-  font-weight: 500;
-  letter-spacing: -0.035em;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 .gallery-workflow-next {
@@ -105,9 +105,9 @@
 }
 
 .gallery-workflow-step.is-complete .gallery-workflow-marker {
-  border-color: var(--color-earth);
-  background: var(--color-earth);
-  color: var(--color-forest);
+  border-color: var(--color-moss);
+  background: var(--color-moss);
+  color: var(--color-white);
 }
 
 .gallery-workflow-step.is-current a {

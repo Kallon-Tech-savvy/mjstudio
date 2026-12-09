@@ -42,18 +42,23 @@
 
 /* Photo card: image first, one quiet action row. */
 .client-gallery-shell .client-gallery .client-photo-grid > .photo-card {
-  border-radius: var(--radius-lg);
-  box-shadow: none;
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-card);
   transition:
     border-color var(--motion-fast, 150ms) ease,
     box-shadow var(--motion-fast, 150ms) ease;
+}
+.client-gallery-shell .client-gallery .client-photo-grid > .photo-card:hover {
+  box-shadow: var(--shadow);
 }
 .client-gallery-shell
   .client-gallery
   .client-photo-grid
   > .photo-card.is-selected {
-  border-color: var(--color-forest);
-  box-shadow: 0 0 0 1px var(--color-forest);
+  border-color: var(--color-earth);
+  box-shadow:
+    0 0 0 2px var(--color-earth),
+    var(--shadow);
 }
 .client-gallery-shell .client-gallery .client-photo-grid .photo-selected-badge {
   position: absolute;
@@ -63,12 +68,14 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  padding: 4px 10px 4px 8px;
+  padding: 5px 11px 5px 9px;
   border-radius: 999px;
-  background: var(--color-forest);
-  color: var(--color-white, #fffefa);
+  background: var(--color-moss);
+  color: var(--color-white, #ffffff);
   font-size: 12px;
+  font-weight: 600;
   letter-spacing: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
 .client-gallery-shell .client-gallery .client-photo-grid .photo-meta {
   min-height: 0;
@@ -88,9 +95,18 @@
 .client-gallery-shell
   .client-gallery
   .client-photo-grid
+  .photo-select-button.is-selected {
+  color: var(--brand-dark);
+  border-color: var(--color-earth);
+  background: var(--hover-earth-bg);
+}
+.client-gallery-shell
+  .client-gallery
+  .client-photo-grid
   .photo-select-button.is-selected
   .icon {
-  fill: currentColor;
+  fill: var(--color-earth);
+  color: var(--color-earth);
 }
 .client-gallery-shell
   .client-gallery
@@ -133,6 +149,14 @@
   .client-gallery
   .client-photo-grid
   .photo-select-button:not(.is-selected) {
-  border: 1px solid var(--line);
-  background: transparent;
+  border: 1px solid var(--border);
+  background: var(--color-white);
+  color: var(--color-forest);
+}
+.client-gallery-shell
+  .client-gallery
+  .client-photo-grid
+  .photo-select-button:not(.is-selected):hover {
+  border-color: var(--color-forest);
+  background: var(--color-stone);
 }

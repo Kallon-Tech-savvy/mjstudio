@@ -34,7 +34,8 @@
 .client-delivery-status {
   position: relative;
   overflow-wrap: anywhere;
-  background: linear-gradient(120deg, var(--panel-bg), var(--panel-alt));
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
   box-shadow: var(--shadow);
   padding: var(--session-panel-space);
 }
@@ -84,8 +85,9 @@
   min-height: var(--control-min-size);
 }
 .session-enquiry-help {
-  padding: var(--space-3);
-  border-left: 3px solid var(--color-moss);
+  padding: var(--space-3) var(--space-4);
+  border-left: 4px solid var(--color-earth);
+  border-radius: var(--radius-sm);
   background: var(--panel-alt);
 }
 .client-gallery-shell .primary-button,
@@ -352,10 +354,10 @@
   padding: 0;
   overflow: hidden;
   break-inside: avoid;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
   background: var(--panel-bg);
-  box-shadow: 0 2px 8px rgba(36, 60, 50, 0.06);
+  box-shadow: var(--shadow-card);
   vertical-align: top;
 }
 .client-gallery-shell .client-gallery .client-photo-grid > .empty-state {
@@ -435,10 +437,10 @@
   grid-template-rows: auto auto 1fr auto;
   gap: var(--space-4);
   padding: clamp(var(--space-5), 2.4vw, 30px);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
   background: var(--panel-bg);
-  box-shadow: 0 2px 8px rgba(36, 60, 50, 0.06);
+  box-shadow: var(--shadow-card);
   text-decoration: none;
   transition:
     border-color 160ms ease,
@@ -450,7 +452,7 @@
 }
 .studio-library .gallery-library-card:hover,
 .studio-library .gallery-library-card:focus-visible {
-  border-color: var(--color-moss);
+  border-color: var(--color-forest);
   box-shadow: var(--shadow);
 }
 .studio-library .gallery-card-top {
@@ -476,7 +478,7 @@
   border-top: 1px solid var(--line);
 }
 .studio-library .gallery-library-card:focus-visible {
-  outline: 3px solid var(--color-earth);
+  outline: 2px solid var(--color-forest);
   outline-offset: 3px;
 }
 @media (max-width: 640px) {

@@ -15,7 +15,7 @@
   grid-column: 1;
   grid-row: 1;
   background:
-    linear-gradient(#233c3220, #233c3260),
+    linear-gradient(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.45)),
     url("/images/wedding.jpg") center 30% / cover;
 }
 .auth-panel {

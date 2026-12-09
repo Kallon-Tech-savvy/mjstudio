@@ -1,25 +1,23 @@
-/* MJ Studio: warm paper, forest ink and photographic depth. Canonical tokens.
-   MA design system names (--color-*, --radius-*, --motion-*) are the semantic layer;
-   legacy names below (--brand, --ink, --page-bg ...) stay as aliases until migrated. */
+/* MJ Studio: Airbnb-inspired clean white canvas, Rausch coral accent, soft cards, and crisp sans-serif hierarchy. */
 :root {
   color-scheme: light;
-  --color-paper: #f6f3ed;
-  --color-stone: #eae6dc;
-  --color-forest: #243c32;
-  --color-moss: #2f5343;
-  --color-earth: #a15437;
-  --color-ink: #62665d;
+  --color-paper: #ffffff;
+  --color-stone: #f7f7f7;
+  --color-forest: #222222;
+  --color-moss: #e31c5f;
+  --color-earth: #ff385c;
+  --color-ink: #6a6a6a;
   --color-white: #ffffff;
-  --color-border: #ddd8ce;
-  --color-border-strong: #c9c2b5;
-  --color-success: #286747;
-  --color-warning: #94601d;
-  --color-danger: #a33f35;
-  --color-info: #315c75;
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 10px;
-  --radius-xl: 14px;
+  --color-border: #dddddd;
+  --color-border-strong: #b0b0b0;
+  --color-success: #008a05;
+  --color-warning: #b35900;
+  --color-danger: #c13515;
+  --color-info: #222222;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
   --radius-full: 999px;
   --motion-fast: 120ms;
   --motion-standard: 180ms;
@@ -30,28 +28,35 @@
   --icon-md: 20px;
   --icon-lg: 24px;
   --icon-xl: 32px;
-  --panel-bg: #fffefa;
-  --panel-alt: #eeeee5;
+  --panel-bg: #ffffff;
+  --panel-alt: #f7f7f7;
   --surface: #ffffff;
-  --on-dark-muted: #c7cbc1;
-  --line: #dadcd0;
-  --border: #dadcd0;
-  --control-border: #848b79;
+  --on-dark-muted: #dddddd;
+  --line: #ebebeb;
+  --border: #dddddd;
+  --control-border: #b0b0b0;
   --placeholder: var(--color-ink);
-  --brand-dark: #254436;
-  --tomato: #cf6840;
-  --maroon: #743d29;
-  --obsidian-dark: #302e2b;
-  --obsidian-card: #f7f6f3;
-  --success: #35654b;
-  --danger: #963f35;
-  --shadow: 0 3px 4px #263b3004, 0 18px 45px #263b3009;
+  --brand-dark: #d70466;
+  --brand-gradient: linear-gradient(
+    to right,
+    #e61e4d 0%,
+    #e31c5f 50%,
+    #d70466 100%
+  );
+  --tomato: #ff385c;
+  --maroon: #b00349;
+  --obsidian-dark: #222222;
+  --obsidian-card: #f7f7f7;
+  --success: #008a05;
+  --danger: #c13515;
+  --shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
   --font-ui:
-    "Inter Variable", "Avenir Next", Avenir, "Segoe UI", "Helvetica Neue",
-    sans-serif;
+    "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", sans-serif;
   --font-display:
-    "Baskerville", "Iowan Old Style", "Palatino Linotype", "Book Antiqua",
-    Georgia, serif;
+    "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", sans-serif;
   --font-mono: "SFMono-Regular", Consolas, monospace;
   --space-1: 4px;
   --space-2: 8px;
@@ -64,61 +69,66 @@
   --space-12: 48px;
   --space-16: 64px;
   --content-width: 1200px;
-  --state-success-bg: #e6efe7;
-  --state-success-ink: #28543b;
-  --state-neutral-bg: #eeeee5;
-  --state-neutral-ink: #495346;
-  --state-warning-bg: #f7eadc;
-  --state-warning-ink: #75401f;
+  --state-success-bg: #e7f6e7;
+  --state-success-ink: #006b04;
+  --state-neutral-bg: #f7f7f7;
+  --state-neutral-ink: #484848;
+  --state-warning-bg: #fff4e5;
+  --state-warning-ink: #8a4300;
   --control-min-size: 44px;
-  /* Legacy values from styles.css, named by role so W4 can consolidate them. */
-  --focus-halo: #355b4710;
-  --forest-deep: #1d372b;
-  --highlight-inset: #ffffff40;
-  --hover-earth-bg: #f8eee8;
-  --ink-cool: #5f6368;
-  --ink-dark: #171513;
-  --ink-darkest: #0e0d0c;
-  --ink-faint: #8a8c83;
-  --ink-quiet: #595c54;
-  --ink-quiet-2: #5c6057;
+  /* Legacy and semantic aliases. */
+  --page-bg: var(--color-paper);
+  --ink: var(--color-forest);
+  --muted: var(--color-ink);
+  --brand: var(--color-moss);
+  --focus: var(--color-forest);
+  --focus-halo: rgba(34, 34, 34, 0.12);
+  --forest-deep: #b00349;
+  --highlight-inset: rgba(255, 255, 255, 0.35);
+  --hover-earth-bg: #fff0f3;
+  --ink-cool: #6a6a6a;
+  --ink-dark: #222222;
+  --ink-darkest: #000000;
+  --ink-faint: #767676;
+  --ink-quiet: #6a6a6a;
+  --ink-quiet-2: #595959;
   --ink-soft-dark: #333333;
-  --line-warm: #d8d4ca;
-  --neutral-025: #f7f6f3;
-  --neutral-050: #ebe7e2;
-  --neutral-100: #e8e8e5;
-  --neutral-150: #d9d9d9;
-  --neutral-250: #c8c8c4;
-  --neutral-400: #999;
-  --neutral-500: #77716b;
-  --neutral-650: #595653;
-  --on-dark-accent: #c7a98e;
-  --on-dark-faint: #c7c1ba;
-  --on-dark-soft: #bdb8b2;
-  --shadow-tint-1: #243c3205;
-  --shadow-tint-2: #243c3210;
-  --shadow-tint-3: #243c3215;
-  --state-danger-bg: #fbefec;
-  --state-danger-bg-soft: #fce8e6;
-  --state-danger-border: #d6a49b;
-  --state-danger-strong: #c5221f;
-  --state-success-accent: #728a74;
-  --state-success-accent-soft: #b7c3a5;
-  --state-success-bg-calm: #eaf1ec;
-  --state-success-bg-quiet: #eef4ef;
-  --state-success-bg-soft: #e6f4ea;
-  --state-success-border: #bfd0c3;
-  --state-success-ink-deep: #23664c;
-  --state-success-strong: #137333;
-  --state-warning-bg-quiet: #fbf4e3;
-  --state-warning-bg-soft: #f4ead4;
-  --state-warning-bg-warm: #f8eadf;
-  --state-warning-border: #e7d8b8;
-  --surface-cool: #f1f3f4;
+  --line-warm: #ebebeb;
+  --neutral-025: #fafafa;
+  --neutral-050: #f7f7f7;
+  --neutral-100: #f2f2f2;
+  --neutral-150: #e5e5e5;
+  --neutral-250: #cccccc;
+  --neutral-400: #999999;
+  --neutral-500: #717171;
+  --neutral-650: #484848;
+  --on-dark-accent: #ff859a;
+  --on-dark-faint: #d4d4d4;
+  --on-dark-soft: #cccccc;
+  --shadow-tint-1: rgba(0, 0, 0, 0.04);
+  --shadow-tint-2: rgba(0, 0, 0, 0.08);
+  --shadow-tint-3: rgba(0, 0, 0, 0.14);
+  --state-danger-bg: #fff5f5;
+  --state-danger-bg-soft: #fff0f0;
+  --state-danger-border: #f3b8b0;
+  --state-danger-strong: #c13515;
+  --state-success-accent: #008a05;
+  --state-success-accent-soft: #b8e3b9;
+  --state-success-bg-calm: #edf8ed;
+  --state-success-bg-quiet: #f2faf2;
+  --state-success-bg-soft: #e7f6e7;
+  --state-success-border: #b8e3b9;
+  --state-success-ink-deep: #006b04;
+  --state-success-strong: #008a05;
+  --state-warning-bg-quiet: #fff8ed;
+  --state-warning-bg-soft: #fff0d9;
+  --state-warning-bg-warm: #fff4e5;
+  --state-warning-border: #f0d3a8;
+  --surface-cool: #f7f7f7;
 
   --motion-feedback: 160ms;
-  --radius-control: 6px;
-  --radius-panel: 14px;
+  --radius-control: 8px;
+  --radius-panel: 16px;
 }
 body {
   background: var(--page-bg);
@@ -132,8 +142,8 @@ h2,
 h3,
 .editorial-title {
   font-family: var(--font-display);
-  font-weight: 400;
-  letter-spacing: -0.02em;
+  font-weight: 600;
+  letter-spacing: -0.025em;
 }
 button,
 input,
@@ -143,11 +153,11 @@ textarea {
 }
 :focus-visible {
   outline: 2px solid var(--focus);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 ::selection {
-  background: #f0d99f;
-  color: #292724;
+  background: #ffe0e6;
+  color: #222222;
 }
 .icon {
   display: inline-block;

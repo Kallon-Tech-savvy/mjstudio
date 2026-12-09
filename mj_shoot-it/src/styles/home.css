@@ -1,4 +1,4 @@
-/* Public homepage. Client-first: one primary action, one photograph, no decoration. */
+/* Public homepage. Airbnb-inspired clean white surface, Rausch coral accent, rounded cards. */
 .home {
   max-width: var(--content-width);
   margin: 0 auto;
@@ -9,36 +9,43 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 72px;
+  min-height: 80px;
   border-bottom: 1px solid var(--line);
 }
 .home-logo {
   display: inline-flex;
   align-items: baseline;
-  gap: var(--space-2);
-  font: 400 2.25rem / 1 var(--font-display);
-  letter-spacing: -0.03em;
-  color: var(--color-forest);
+  gap: var(--space-1);
+  font: 700 1.625rem / 1 var(--font-display);
+  letter-spacing: -0.04em;
+  color: var(--color-earth);
   text-decoration: none;
 }
 .home-logo span {
-  font: 500 0.75rem / 1 var(--font-ui);
-  letter-spacing: 0.14em;
-  color: var(--color-ink);
+  font: 700 0.75rem / 1 var(--font-ui);
+  letter-spacing: 0.12em;
+  color: var(--color-forest);
+}
+.home-header nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 .home-nav-link {
   display: inline-flex;
   align-items: center;
   min-height: var(--control-min-size);
-  padding: 0 var(--space-3);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-full);
   font-size: 0.9375rem;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--color-forest);
   text-decoration: none;
+  transition: background-color var(--motion-fast) var(--ease-standard);
 }
 .home-nav-link:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  background: var(--color-stone);
+  text-decoration: none;
 }
 
 .home-hero {
@@ -46,14 +53,15 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
   gap: var(--space-12);
   align-items: center;
-  padding-block: 72px 88px;
+  padding-block: 64px 80px;
 }
 .home-hero-copy h1 {
   margin: 0;
   max-width: 14ch;
-  font-size: clamp(2.5rem, 5vw, 3.75rem);
+  font-size: clamp(2.5rem, 4.8vw, 3.65rem);
+  font-weight: 700;
   line-height: 1.08;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.03em;
   color: var(--color-forest);
 }
 .home-lead {
@@ -78,7 +86,8 @@
   aspect-ratio: 5 / 4;
   object-fit: cover;
   object-position: center 30%;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow);
 }
 
 .home-steps {
@@ -88,17 +97,32 @@
 .home-steps h2,
 .home-studio h2 {
   margin: 0;
-  font-size: 2rem;
-  line-height: 1.15;
+  font-size: 1.875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
   color: var(--color-forest);
 }
 .home-steps ol {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-8);
+  gap: var(--space-6);
   margin: var(--space-8) 0 0;
   padding: 0;
   list-style: none;
+}
+.home-steps li {
+  padding: var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--panel-bg);
+  box-shadow: var(--shadow-card);
+  transition:
+    box-shadow var(--motion-standard) var(--ease-standard),
+    transform var(--motion-standard) var(--ease-standard);
+}
+.home-steps li:hover {
+  box-shadow: var(--shadow);
 }
 .home-step-icon {
   display: inline-flex;
@@ -107,7 +131,7 @@
   width: 48px;
   height: 48px;
   border-radius: var(--radius-md);
-  background: var(--color-stone);
+  background: var(--hover-earth-bg);
   color: var(--color-moss);
 }
 .home-steps h3 {
@@ -115,7 +139,7 @@
   font-family: var(--font-ui);
   font-size: 1.125rem;
   font-weight: 600;
-  letter-spacing: 0;
+  letter-spacing: -0.01em;
   color: var(--color-forest);
 }
 .home-steps li p {
@@ -132,7 +156,8 @@
   justify-content: space-between;
   gap: var(--space-6);
   padding: var(--space-8) var(--space-10);
-  border-radius: var(--radius-xl);
+  border: 1px solid var(--line);
+  border-radius: 20px;
   background: var(--color-stone);
 }
 .home-studio h2 {
@@ -156,8 +181,9 @@
   border-top: 1px solid var(--line);
 }
 .home-footer-brand {
-  font: 400 1.25rem / 1 var(--font-display);
-  color: var(--color-forest);
+  font: 700 1.125rem / 1 var(--font-display);
+  letter-spacing: -0.03em;
+  color: var(--color-earth);
   text-decoration: none;
 }
 .home-footer .information-links {
@@ -167,9 +193,14 @@
   display: inline-flex;
   align-items: center;
   min-height: var(--control-min-size);
-  padding: 0 var(--space-2);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-full);
   font-size: 0.875rem;
   color: var(--color-ink);
+}
+.home-footer .information-links a:hover {
+  color: var(--color-forest);
+  background: var(--color-stone);
 }
 
 @media (max-width: 860px) {
@@ -186,7 +217,7 @@
   }
   .home-steps ol {
     grid-template-columns: 1fr;
-    gap: var(--space-6);
+    gap: var(--space-5);
   }
   .home-studio {
     flex-direction: column;
@@ -196,7 +227,11 @@
 }
 @media (max-width: 480px) {
   .home-logo {
-    font-size: 1.875rem;
+    font-size: 1.375rem;
+  }
+  .home-nav-link {
+    padding: 0 var(--space-3);
+    font-size: 0.875rem;
   }
   .home-hero-copy .primary-button {
     width: 100%;

@@ -378,7 +378,7 @@ export default function PhotographerProjectsPage() {
               </p>
             </div>
             {(project.galleries ?? []).length ? (
-              <ul className="divide-y divide-white/10">
+              <ul className="divide-y divide-ma-border">
                 {(project.galleries ?? []).map((gallery) => (
                   <li
                     key={gallery.galleryId}
@@ -440,7 +440,7 @@ export default function PhotographerProjectsPage() {
             )}
             {canManage && project.status !== "archived" ? (
               <form
-                className="mt-5 flex flex-col gap-3 border-t border-white/10 pt-5 sm:flex-row sm:items-end"
+                className="mt-5 flex flex-col gap-3 border-t border-ma-border pt-5 sm:flex-row sm:items-end"
                 onSubmit={addGallery}
               >
                 <label className="field min-w-0 flex-1">
@@ -570,12 +570,12 @@ export default function PhotographerProjectsPage() {
           ) : null}
           {projects.length ? (
             <section aria-label="Project list">
-              <ul className="divide-y divide-white/10">
+              <ul className="divide-y divide-ma-border">
                 {projects.map((item) => (
                   <li key={item.projectId} className="py-4">
                     <Link
                       to={`/photographer/projects/${encodeURIComponent(item.projectId)}`}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-lg px-2 py-2 hover:bg-white/5"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-lg px-2 py-2 hover:bg-ma-stone"
                     >
                       <span>
                         <strong className="block">{item.name}</strong>

@@ -22,7 +22,7 @@ export type ClientChoice =
 
 const EMAIL = /^\S+@\S+\.\S+$/;
 const field =
-  "w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2.5 text-base text-inherit outline-none placeholder:text-white/40 focus:border-white/60";
+  "w-full rounded-lg border border-ma-border bg-ma-panel px-3 py-2.5 text-base text-ma-ink outline-none placeholder:text-ma-muted focus:border-ma-ink";
 
 type Props = {
   clients: ClientRecord[];
@@ -124,7 +124,7 @@ export function ClientPicker({ clients, value, onChange }: Props) {
     return (
       <div>
         <span className="mb-1.5 block text-sm opacity-70">Client</span>
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-white/15 bg-white/5 px-3 py-2.5">
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-ma-border bg-ma-stone px-3 py-2.5">
           <div className="min-w-0">
             <strong className="block truncate">{label}</strong>
             <span className="block truncate text-sm opacity-60">
@@ -156,7 +156,7 @@ export function ClientPicker({ clients, value, onChange }: Props) {
             ? Boolean(phone.trim())
             : false));
     return (
-      <div className="rounded-xl border border-white/15 bg-white/5 p-4">
+      <div className="rounded-xl border border-ma-border bg-ma-stone p-4">
         <p className="mb-3 text-sm opacity-70">
           New client. Only the name is required.
         </p>
@@ -180,7 +180,7 @@ export function ClientPicker({ clients, value, onChange }: Props) {
                 placeholder="Email (optional)"
               />
               {emailBad ? (
-                <p className="mt-1 text-xs text-red-300">
+                <p className="mt-1 text-xs text-[var(--danger)]">
                   That does not look like an email address.
                 </p>
               ) : null}
@@ -236,7 +236,7 @@ export function ClientPicker({ clients, value, onChange }: Props) {
           </p>
           {contactConsentStatus === "opted_in" &&
           preferredContactChannel === "none" ? (
-            <p className="text-xs text-red-300">
+            <p className="text-xs text-[var(--danger)]">
               Choose a contact channel before recording opt-in.
             </p>
           ) : null}
@@ -309,7 +309,7 @@ export function ClientPicker({ clients, value, onChange }: Props) {
           role="listbox"
           aria-label="Matching clients"
           tabIndex={-1}
-          className="absolute z-20 mt-1 w-full overflow-hidden rounded-xl border border-white/15 bg-slate-900 shadow-xl"
+          className="absolute z-20 mt-1 w-full overflow-hidden rounded-xl border border-ma-border bg-ma-panel shadow-xl"
         >
           {matches.map((client, index) => (
             <div
@@ -318,7 +318,7 @@ export function ClientPicker({ clients, value, onChange }: Props) {
               role="option"
               tabIndex={-1}
               aria-selected={index === active}
-              className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left ${index === active ? "bg-white/10" : "hover:bg-white/5"}`}
+              className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left ${index === active ? "bg-ma-stone" : "hover:bg-ma-stone/60"}`}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => pick(client)}
               onKeyDown={(event) => {
@@ -340,7 +340,7 @@ export function ClientPicker({ clients, value, onChange }: Props) {
               role="option"
               tabIndex={-1}
               aria-selected={active === matches.length}
-              className={`w-full px-4 py-3 text-left font-medium text-emerald-300 ${active === matches.length ? "bg-white/10" : "hover:bg-white/5"}`}
+              className={`w-full px-4 py-3 text-left font-medium text-ma-moss ${active === matches.length ? "bg-ma-stone" : "hover:bg-ma-stone/60"}`}
               onMouseDown={(event) => event.preventDefault()}
               onClick={startCreate}
               onKeyDown={(event) => {

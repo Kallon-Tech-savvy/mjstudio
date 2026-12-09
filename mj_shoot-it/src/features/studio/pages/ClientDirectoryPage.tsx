@@ -187,7 +187,7 @@ export default function ClientDirectoryPage() {
               {filtered.length} matching clients
             </p>
             {filtered.length ? (
-              <ul className="divide-y divide-white/10">
+              <ul className="divide-y divide-ma-border">
                 {filtered.map((client) => (
                   <li key={client.clientId}>
                     <button
@@ -200,8 +200,8 @@ export default function ClientDirectoryPage() {
                       aria-pressed={selectedId === client.clientId}
                       className={`w-full rounded-lg px-3 py-3 text-left transition-colors ${
                         selectedId === client.clientId
-                          ? "bg-white/10"
-                          : "hover:bg-white/5"
+                          ? "bg-ma-stone font-medium"
+                          : "hover:bg-ma-stone/60"
                       }`}
                     >
                       <strong className="block truncate">{client.name}</strong>
@@ -311,7 +311,7 @@ export default function ClientDirectoryPage() {
                 </fieldset>
 
                 {optedInNeedsDetail ? (
-                  <p className="text-sm text-red-300" role="alert">
+                  <p className="text-sm text-[var(--danger)]" role="alert">
                     An opted-in contact needs a preferred channel and its
                     matching email or phone number.
                   </p>
