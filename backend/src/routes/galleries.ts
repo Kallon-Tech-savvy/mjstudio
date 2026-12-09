@@ -1,4 +1,5 @@
 import { env } from '../config/env.js';
+import { shareChannels } from '../services/client-access-service.js';
 import { galleryFiltersSchema } from '../services/catalog-filters.js';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -154,6 +155,13 @@ export function galleriesRouter(services: ApplicationServices) {
   router.get('/:galleryId/access/history', auth, async (req: AuthenticatedRequest, res, next) => {
     try { const { galleryId } = parseInput(galleryParamSchema, req.params); res.set('Cache-Control', 'no-store').json(collectionEnvelope(await services.galleryAccess.history(req.user!, galleryId))); }
     catch (error) { next(error); }
+  });
+  router.post('/:galleryId/access/shared', auth, async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const { galleryId } = parseInput(galleryParamSchema, req.params); requireJsonBody(req.body);
+      const body = parseInput(z.object({ channel: z.enum(shareChannels) }).strict(), req.body, 'INVALID_GALLERY_ACCESS');
+      res.set('Cache-Control', 'no-store').json(successEnvelope(await services.galleryAccess.recordShare(req.user!, galleryId, body.channel)));
+    } catch (error) { next(error); }
   });
   router.post('/:galleryId/access/revoke', auth, async (req: AuthenticatedRequest, res, next) => {
     try { const { galleryId } = parseInput(galleryParamSchema, req.params); res.json(successEnvelope(await services.galleryAccess.revoke(req.user!, galleryId))); }

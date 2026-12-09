@@ -27,6 +27,9 @@ export type AccessCredentialDelivery = {
 };
 export type PinAttemptLimiter = { assertAllowed(key: string): Promise<void> };
 
+export const shareChannels = ['copy_link', 'qr_code', 'whatsapp', 'text_message', 'email_draft'] as const;
+export type ShareChannel = (typeof shareChannels)[number];
+
 export class GalleryAccessService {
   constructor(
     private readonly database: Database,
@@ -103,6 +106,24 @@ export class GalleryAccessService {
     });
     const [name = '', domain = ''] = email.split('@');
     return { sent: true, accessId: issued.id, pin: issued.pin, permission: issued.permission, expiresAt: issued.expiresAt, sentTo: `${name.slice(0, 1)}***@${domain}` };
+  }
+
+  /**
+   * Note which channel the owner used to hand over the current client link.
+   * Only the channel and access id are stored, never the link or PIN, and it
+   * says nothing about whether the client received or opened it.
+   */
+  async recordShare(actor: PhotographerContext, galleryId: string, channel: ShareChannel) {
+    const membership = await resolveGalleryMembership(this.database, actor, galleryId);
+    ensureGalleryPermission(actor, membership, membership.galleryRole, 'gallery.access.reset');
+    return inTransaction(this.database, async (transaction) => {
+      const access = await transaction.query(
+        'SELECT id FROM gallery_access WHERE gallery_id = $1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > NOW())', [galleryId]);
+      const row = access.rows[0];
+      if (!row) throw new NotFoundError('INVALID_GALLERY_ACCESS', 'Active gallery access not found.');
+      await this.recordEvent(transaction, actor, galleryId, 'client_link_shared', { channel, accessId: row.id });
+      return { recorded: true };
+    });
   }
 
   /** Who did what to this gallery's client access and team sharing, newest first. */
