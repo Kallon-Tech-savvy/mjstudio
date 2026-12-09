@@ -7,6 +7,7 @@
 @import "./styles/studio.css" layer(components);
 @import "./styles/loading.css" layer(components);
 @import "./styles/client-gallery.css" layer(components);
+@import "./styles/studio-detail.css" layer(components);
 
 @layer components {
 
