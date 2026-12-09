@@ -146,7 +146,7 @@ export default function StudioTeamPage() {
         <div>
           <p className="eyebrow">Studio</p>
           <h1>Studio team</h1>
-          <p>
+          <p className="muted">
             People you invite join the studio only. They see a client gallery
             when the studio gives them that gallery.
           </p>
@@ -219,7 +219,7 @@ export default function StudioTeamPage() {
         <section className="panel" aria-labelledby="invitations-heading">
           <h2 id="invitations-heading">Invitations</h2>
           {invitations.length === 0 ? (
-            <p>No invitations yet.</p>
+            <p className="muted">No invitations yet.</p>
           ) : (
             <ul className="plain-list">
               {invitations.map((invitation) => (

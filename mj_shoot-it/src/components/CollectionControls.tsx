@@ -26,7 +26,7 @@ type Props = { busy?: boolean } & (
 const fieldClass =
   "flex min-w-0 flex-col gap-2 text-sm font-semibold text-ma-forest";
 const controlClass =
-  "min-h-[44px] w-full min-w-0 rounded-ma-md border border-ma-border bg-ma-panel px-3 py-2 text-sm font-normal text-ma-forest outline-none transition-colors placeholder:text-ma-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ma-earth disabled:cursor-not-allowed disabled:opacity-60";
+  "min-h-[44px] w-full min-w-0 rounded-[var(--radius-control)] border border-ma-border bg-ma-panel px-3 py-2 text-sm font-normal text-ma-forest outline-none transition-colors placeholder:text-ma-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ma-earth disabled:cursor-not-allowed disabled:opacity-60";
 
 export function CollectionControls(props: Props) {
   const gallery = props.kind === "galleries";
@@ -78,7 +78,7 @@ export function CollectionControls(props: Props) {
 
   return (
     <details
-      className="collection-controls-panel overflow-hidden rounded-ma-lg border border-ma-border bg-ma-panel"
+      className="collection-controls-panel overflow-hidden rounded-[var(--radius-panel)] border border-ma-border bg-ma-panel"
       open={gallery ? true : undefined}
     >
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-ma-forest outline-none transition-colors hover:bg-ma-stone/40 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ma-earth [&::-webkit-details-marker]:hidden">
@@ -171,14 +171,14 @@ export function CollectionControls(props: Props) {
         <div className="collection-control-actions flex flex-wrap items-end gap-2 sm:col-span-2 xl:col-span-1">
           <button
             type="submit"
-            className="secondary-button inline-flex min-h-11 flex-1 items-center justify-center rounded-ma-md border border-ma-border px-4 py-2 text-sm font-semibold text-ma-forest transition-colors hover:bg-ma-stone/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ma-earth disabled:cursor-not-allowed disabled:opacity-60"
+            className="secondary-button inline-flex min-h-11 flex-1 items-center justify-center rounded-[var(--radius-control)] border border-ma-border px-4 py-2 text-sm font-semibold text-ma-forest transition-colors hover:bg-ma-stone/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ma-earth disabled:cursor-not-allowed disabled:opacity-60"
             disabled={props.busy}
           >
             {props.busy ? "Updating…" : "Apply filters"}
           </button>
           <button
             type="button"
-            className="button-ghost inline-flex min-h-11 items-center justify-center rounded-ma-md px-3 py-2 text-sm font-medium text-ma-muted transition-colors hover:bg-ma-stone/50 hover:text-ma-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ma-earth disabled:cursor-not-allowed disabled:opacity-60"
+            className="button-ghost inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] px-3 py-2 text-sm font-medium text-ma-muted transition-colors hover:bg-ma-stone/50 hover:text-ma-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ma-earth disabled:cursor-not-allowed disabled:opacity-60"
             aria-label="Clear filters"
             disabled={props.busy}
             onClick={() => apply(true)}

@@ -183,7 +183,7 @@ export default function ClientDirectoryPage() {
                 autoComplete="off"
               />
             </label>
-            <p className="my-3 text-sm opacity-60">
+            <p className="my-3 text-sm text-ma-muted">
               {filtered.length} matching clients
             </p>
             {filtered.length ? (
@@ -205,7 +205,7 @@ export default function ClientDirectoryPage() {
                       }`}
                     >
                       <strong className="block truncate">{client.name}</strong>
-                      <span className="block truncate text-sm opacity-60">
+                      <span className="block truncate text-sm text-ma-muted">
                         {client.email || client.phone || "No contact details"}
                       </span>
                     </button>
@@ -213,7 +213,7 @@ export default function ClientDirectoryPage() {
                 ))}
               </ul>
             ) : (
-              <p className="py-8 text-center text-sm opacity-60">
+              <p className="py-8 text-center text-sm text-ma-muted">
                 {clients.length
                   ? "No clients match this search."
                   : "No clients have been added yet."}
@@ -230,7 +230,7 @@ export default function ClientDirectoryPage() {
                 <div>
                   <p className="eyebrow">Client record</p>
                   <h2 className="text-xl font-semibold">{selected.name}</h2>
-                  <p className="mt-1 text-sm opacity-60">
+                  <p className="mt-1 text-sm text-ma-muted">
                     Contact details and consent record
                   </p>
                 </div>
@@ -266,7 +266,7 @@ export default function ClientDirectoryPage() {
                           setPhoneDirty(true);
                         }}
                       />
-                      <span className="mt-1 block text-xs text-muted-foreground">
+                      <span className="mt-1 block text-xs text-ma-muted">
                         Include the country code, such as +232.
                       </span>
                     </label>
@@ -316,12 +316,12 @@ export default function ClientDirectoryPage() {
                     matching email or phone number.
                   </p>
                 ) : null}
-                <p className="text-sm leading-relaxed opacity-60">
+                <p className="text-sm leading-relaxed text-ma-muted">
                   This records the client’s stated preference only. It does not
                   send WhatsApp or email messages.
                 </p>
                 {selected.contactConsentRecordedAt ? (
-                  <p className="text-xs opacity-50">
+                  <p className="text-xs text-ma-muted">
                     Consent status last recorded:{" "}
                     {new Date(
                       selected.contactConsentRecordedAt,
@@ -329,7 +329,7 @@ export default function ClientDirectoryPage() {
                   </p>
                 ) : null}
                 {!canEdit ? (
-                  <p className="text-sm opacity-60">
+                  <p className="text-sm text-ma-muted">
                     You can view client records. Only studio owners and admins
                     can edit them.
                   </p>
@@ -344,7 +344,7 @@ export default function ClientDirectoryPage() {
                 )}
               </form>
             ) : (
-              <div className="py-12 text-center text-sm opacity-60">
+              <div className="py-12 text-center text-sm text-ma-muted">
                 Select a client to view their details.
               </div>
             )}

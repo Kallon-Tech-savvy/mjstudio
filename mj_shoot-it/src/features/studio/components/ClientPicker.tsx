@@ -22,7 +22,7 @@ export type ClientChoice =
 
 const EMAIL = /^\S+@\S+\.\S+$/;
 const field =
-  "w-full rounded-lg border border-ma-border bg-ma-panel px-3 py-2.5 text-base text-ma-ink outline-none placeholder:text-ma-muted focus:border-ma-ink";
+  "w-full rounded-[var(--radius-control)] border border-ma-border bg-ma-panel px-3 py-2.5 text-base text-ma-ink outline-none placeholder:text-ma-muted focus:border-ma-ink";
 
 type Props = {
   clients: ClientRecord[];
@@ -123,18 +123,18 @@ export function ClientPicker({ clients, value, onChange }: Props) {
         : value.email || value.phone;
     return (
       <div>
-        <span className="mb-1.5 block text-sm opacity-70">Client</span>
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-ma-border bg-ma-stone px-3 py-2.5">
+        <span className="mb-1.5 block text-sm font-semibold text-ma-ink">Client</span>
+        <div className="flex items-center justify-between gap-3 rounded-[var(--radius-control)] border border-ma-border bg-ma-stone px-3 py-2.5">
           <div className="min-w-0">
             <strong className="block truncate">{label}</strong>
-            <span className="block truncate text-sm opacity-60">
+            <span className="block truncate text-sm text-ma-muted">
               {value.kind === "new" ? "New client" : "Existing client"}
               {detail ? ` · ${detail}` : ""}
             </span>
           </div>
           <button
             type="button"
-            className="shrink-0 text-sm underline opacity-80 hover:opacity-100"
+            className="shrink-0 text-sm font-semibold text-ma-ink underline underline-offset-4 hover:text-ma-moss"
             onClick={clear}
           >
             Change
@@ -156,8 +156,8 @@ export function ClientPicker({ clients, value, onChange }: Props) {
             ? Boolean(phone.trim())
             : false));
     return (
-      <div className="rounded-xl border border-ma-border bg-ma-stone p-4">
-        <p className="mb-3 text-sm opacity-70">
+      <div className="rounded-[var(--radius-panel)] border border-ma-border bg-ma-stone p-4">
+        <p className="mb-3 text-sm text-ma-muted">
           New client. Only the name is required.
         </p>
         <div className="space-y-3">
@@ -196,7 +196,7 @@ export function ClientPicker({ clients, value, onChange }: Props) {
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-sm">
-              <span className="mb-1 block opacity-70">
+              <span className="mb-1 block font-semibold text-ma-ink">
                 Preferred contact channel
               </span>
               <select
@@ -214,7 +214,7 @@ export function ClientPicker({ clients, value, onChange }: Props) {
               </select>
             </label>
             <label className="block text-sm">
-              <span className="mb-1 block opacity-70">Contact consent</span>
+              <span className="mb-1 block font-semibold text-ma-ink">Contact consent</span>
               <select
                 className={field}
                 value={contactConsentStatus}
@@ -230,7 +230,7 @@ export function ClientPicker({ clients, value, onChange }: Props) {
               </select>
             </label>
           </div>
-          <p className="text-xs leading-relaxed opacity-60">
+          <p className="text-xs leading-relaxed text-ma-muted">
             Record the client’s stated preference only. This does not send
             WhatsApp or email messages.
           </p>
@@ -275,7 +275,7 @@ export function ClientPicker({ clients, value, onChange }: Props) {
   return (
     <div className="relative">
       <label
-        className="mb-1.5 block text-sm opacity-70"
+        className="mb-1.5 block text-sm font-semibold text-ma-ink"
         htmlFor={`${listId}-input`}
       >
         Who is this shoot for?
@@ -309,7 +309,7 @@ export function ClientPicker({ clients, value, onChange }: Props) {
           role="listbox"
           aria-label="Matching clients"
           tabIndex={-1}
-          className="absolute z-20 mt-1 w-full overflow-hidden rounded-xl border border-ma-border bg-ma-panel shadow-xl"
+          className="absolute z-20 mt-1 w-full overflow-hidden rounded-[var(--radius-panel)] border border-ma-border bg-ma-panel shadow-xl"
         >
           {matches.map((client, index) => (
             <div
@@ -329,7 +329,7 @@ export function ClientPicker({ clients, value, onChange }: Props) {
               }}
             >
               <span className="truncate">{client.name}</span>
-              <span className="truncate text-sm opacity-50">
+              <span className="truncate text-sm text-ma-muted">
                 {client.email || client.phone || ""}
               </span>
             </div>
@@ -356,7 +356,7 @@ export function ClientPicker({ clients, value, onChange }: Props) {
         </div>
       ) : null}
       {clients.length === 0 && !trimmed ? (
-        <p className="mt-2 text-sm opacity-60">
+        <p className="mt-2 text-sm text-ma-muted">
           No clients yet. Type a name to add your first one.
         </p>
       ) : null}
