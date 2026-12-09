@@ -53,6 +53,7 @@ import {
 import type { PhotoFilters } from "@/lib/collection-filters";
 import { useRetryableLoad } from "@/lib/use-retryable-load";
 import { useSuccessFeedback } from "@/lib/use-success-feedback";
+import { ClientLinkQr } from "../components/ClientLinkQr";
 import { GalleryAccessHistory } from "../components/GalleryAccessHistory";
 import { GalleryPublicationPanel } from "../components/GalleryPublicationPanel";
 import { GalleryTeamAccess } from "../components/GalleryTeamAccess";
@@ -1791,6 +1792,7 @@ function PhotographerGalleryWorkspace() {
                   </button>
                 </span>
               </label>
+              <ClientLinkQr url={clientAccessUrl} />
               <label className="field access-credential-field">
                 <span>Six-digit PIN — send separately</span>
                 <span className="access-credential-control">
