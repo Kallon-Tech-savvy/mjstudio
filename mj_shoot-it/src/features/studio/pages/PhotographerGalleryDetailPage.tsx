@@ -41,8 +41,10 @@ import {
   type PhotoRecord,
   prepareStudioDelivery,
   publishGallery,
+  recordClientLinkShare,
   releaseStudioDelivery,
   resetGalleryAccess,
+  type ShareChannel,
   type StudioDeliveryDetails,
   type StudioFeedback,
   type StudioSelectedPhoto,
@@ -359,6 +361,7 @@ function PhotographerGalleryWorkspace() {
   const [accessError, setAccessError] = useState("");
   const [isIssuingAccess, setIsIssuingAccess] = useState(false);
   const [accessCopyStatus, setAccessCopyStatus] = useState("");
+  const [shareNotes, setShareNotes] = useState(0);
   const [clientContact, setClientContact] = useState<ClientRecord | null>(null);
   const [clientContactStatus, setClientContactStatus] = useState<
     "loading" | "ready" | "error"
@@ -1129,6 +1132,14 @@ function PhotographerGalleryWorkspace() {
     }
   };
 
+  // Best effort: the log note must never get in the way of sharing.
+  const noteShare = (channel: ShareChannel) => {
+    if (!galleryId) return;
+    void recordClientLinkShare(galleryId, channel)
+      .then(() => setShareNotes((count) => count + 1))
+      .catch(() => undefined);
+  };
+
   const copyAccessValue = async (value: string, label: string) => {
     try {
       if (!navigator.clipboard?.writeText)
@@ -1784,15 +1795,19 @@ function PhotographerGalleryWorkspace() {
                   <button
                     type="button"
                     className="secondary-button"
-                    onClick={() =>
-                      void copyAccessValue(clientAccessUrl, "Link")
-                    }
+                    onClick={() => {
+                      void copyAccessValue(clientAccessUrl, "Link");
+                      noteShare("copy_link");
+                    }}
                   >
                     Copy link
                   </button>
                 </span>
               </label>
-              <ClientLinkQr url={clientAccessUrl} />
+              <ClientLinkQr
+                url={clientAccessUrl}
+                onShown={() => noteShare("qr_code")}
+              />
               <label className="field access-credential-field">
                 <span>Six-digit PIN — send separately</span>
                 <span className="access-credential-control">
@@ -1849,6 +1864,7 @@ function PhotographerGalleryWorkspace() {
                             href={`https://wa.me/${phoneDigits}?text=${encodeURIComponent(shareMessage)}`}
                             target="_blank"
                             rel="noopener noreferrer"
+                            onClick={() => noteShare("whatsapp")}
                           >
                             WhatsApp
                           </a>
@@ -1857,6 +1873,7 @@ function PhotographerGalleryWorkspace() {
                             href={`sms:${phoneDigits}?body=${encodeURIComponent(shareMessage)}`}
                             target="_blank"
                             rel="noopener noreferrer"
+                            onClick={() => noteShare("text_message")}
                           >
                             Text message
                           </a>
@@ -1868,6 +1885,7 @@ function PhotographerGalleryWorkspace() {
                           href={`mailto:${encodeURIComponent(clientEmail)}?subject=${encodeURIComponent(`${String(gallery?.name ?? "Photo")} gallery is ready`)}&body=${encodeURIComponent(shareMessage)}`}
                           target="_blank"
                           rel="noopener noreferrer"
+                          onClick={() => noteShare("email_draft")}
                         >
                           Email
                         </a>
@@ -1896,7 +1914,7 @@ function PhotographerGalleryWorkspace() {
 
         <GalleryAccessHistory
           galleryId={galleryId}
-          refreshKey={`${accessCredentials?.id ?? ""}|${emailedInvitation?.accessId ?? ""}|${hasActiveAccess}`}
+          refreshKey={`${accessCredentials?.id ?? ""}|${emailedInvitation?.accessId ?? ""}|${hasActiveAccess}|${shareNotes}`}
         />
 
         <div id="gallery-publication" tabIndex={-1}>

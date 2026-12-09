@@ -5,7 +5,13 @@ import { useEffect, useState } from "react";
  * contains a secret, so it is never sent to a QR service, stored or logged;
  * the image exists only while this panel is open and the link is on screen.
  */
-export function ClientLinkQr({ url }: { url: string }) {
+export function ClientLinkQr({
+  url,
+  onShown,
+}: {
+  url: string;
+  onShown?: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const [image, setImage] = useState("");
   const [failed, setFailed] = useState(false);
@@ -42,7 +48,11 @@ export function ClientLinkQr({ url }: { url: string }) {
     <details
       className="help-details"
       open={open}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
+      onToggle={(event) => {
+        const isOpen = event.currentTarget.open;
+        setOpen(isOpen);
+        if (isOpen) onShown?.();
+      }}
     >
       <summary>Show QR code for in-person sharing</summary>
       <div className="qr-panel">

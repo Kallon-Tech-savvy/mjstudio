@@ -809,6 +809,24 @@ export async function emailClientInvitation(
   );
 }
 
+export type ShareChannel =
+  | "copy_link"
+  | "qr_code"
+  | "whatsapp"
+  | "text_message"
+  | "email_draft";
+
+/** Notes which channel the owner used for the current client link. */
+export async function recordClientLinkShare(
+  galleryId: string,
+  channel: ShareChannel,
+): Promise<{ recorded: boolean }> {
+  return apiRequest<{ recorded: boolean }>(
+    `/galleries/${encodeURIComponent(galleryId)}/access/shared`,
+    { method: "POST", body: JSON.stringify({ channel }) },
+  );
+}
+
 export async function verifyClientAccess(input: {
   secret: string;
   pin: string;

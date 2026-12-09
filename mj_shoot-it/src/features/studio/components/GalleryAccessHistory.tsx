@@ -9,6 +9,21 @@ const permissionLabel = (value: unknown) =>
   value === "view_download" ? "view and download" : "view only";
 
 /** One plain sentence per recorded event. Never shows credentials. */
+const shareChannelLabel = (channel: unknown) => {
+  switch (channel) {
+    case "whatsapp":
+      return "opened a WhatsApp message with the client link";
+    case "text_message":
+      return "opened a text message with the client link";
+    case "email_draft":
+      return "opened an email draft with the client link";
+    case "qr_code":
+      return "showed the client link as a QR code";
+    default:
+      return "copied the client link";
+  }
+};
+
 export function describeAccessEvent(event: AccessHistoryEvent): string {
   const who = event.actorName ?? "The system";
   const target = event.subjectName ?? event.subjectEmail ?? "someone";
@@ -23,6 +38,8 @@ export function describeAccessEvent(event: AccessHistoryEvent): string {
       return "The client link expired.";
     case "client_invitation_sent":
       return `${who} emailed the client invitation to ${event.subjectEmail ?? "the client"}.`;
+    case "client_link_shared":
+      return `${who} ${shareChannelLabel(event.details.channel)}.`;
     case "gallery_shared":
       return `${who} gave ${target} access as ${event.role === "collaborator" ? "an editor" : "an assistant"}.`;
     case "gallery_role_changed":
