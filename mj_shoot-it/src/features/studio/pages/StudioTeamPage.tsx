@@ -2,12 +2,14 @@ import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ActionButton } from "@/components/ActionButton";
 import { LoadingScreen } from "@/components/LoadingScreen";
+import { StudioShell } from "@/components/StudioShell";
 import {
   createStudioInvitation,
   getPhotographerMe,
   type InvitableRole,
   listStudioInvitations,
   listStudioMembers,
+  type PhotographerUser,
   revokeStudioInvitation,
   type StudioInvitationRecord,
   type StudioMemberRecord,
@@ -34,6 +36,7 @@ const date = (value: string) =>
 
 export default function StudioTeamPage() {
   const navigate = useNavigate();
+  const [user, setUser] = useState<PhotographerUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [role, setRole] = useState<string | null>(null);
   const [members, setMembers] = useState<StudioMemberRecord[]>([]);
@@ -56,6 +59,7 @@ export default function StudioTeamPage() {
         navigate("/photographer/select-studio", { replace: true });
         return;
       }
+      setUser(me.user);
       setRole(me.user.role);
       const manager = me.user.role === "owner" || me.user.role === "admin";
       const [roster, sent] = await Promise.all([
@@ -121,27 +125,19 @@ export default function StudioTeamPage() {
     }
   }
 
-  if (loading) return <LoadingScreen label="Loading your team" />;
+  if (loading) {
+    return (
+      <StudioShell user={user}>
+        <LoadingScreen label="Loading your team" />
+      </StudioShell>
+    );
+  }
 
   return (
-    <main className="page-shell studio-library">
-      <nav className="studio-masthead" aria-label="Studio navigation">
-        <Link to="/photographer/dashboard" className="studio-wordmark">
-          mj<span>studio / workspace</span>
-        </Link>
-        <div className="flex flex-wrap items-center gap-4">
-          <Link to="/photographer/projects" className="tiny-link">
-            Projects
-          </Link>
-          <Link to="/photographer/galleries" className="tiny-link">
-            Galleries
-          </Link>
-          <Link to="/photographer/dashboard" className="tiny-link">
-            ← Dashboard
-          </Link>
-        </div>
-      </nav>
-
+    <StudioShell
+      user={user}
+      mainClassName="page-shell studio-library"
+    >
       <header className="library-heading">
         <div>
           <p className="eyebrow">Studio</p>
@@ -151,6 +147,9 @@ export default function StudioTeamPage() {
             when the studio gives them that gallery.
           </p>
         </div>
+        <Link to="/photographer/settings?tab=permissions" className="secondary-button">
+          View role permissions
+        </Link>
       </header>
 
       {error ? (
@@ -251,6 +250,6 @@ export default function StudioTeamPage() {
           )}
         </section>
       ) : null}
-    </main>
+    </StudioShell>
   );
 }

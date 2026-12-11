@@ -35,9 +35,23 @@ export type StudioSummary = {
   studioId: string;
   name: string;
   ownerId?: string;
+  memberCount?: number;
   clientCount?: number;
   galleryCount?: number;
+  defaultSelectionEnabled?: boolean;
+  defaultDownloadsEnabled?: boolean;
+  defaultLinkExpiryDays?: number | null;
+  defaultContactCountryCode?: string;
+  updatedAt?: string;
   [key: string]: unknown;
+};
+
+export type UpdateStudioSettingsInput = {
+  name?: string;
+  defaultSelectionEnabled?: boolean;
+  defaultDownloadsEnabled?: boolean;
+  defaultLinkExpiryDays?: number | null;
+  defaultContactCountryCode?: string;
 };
 
 export type GalleryRecord = {
@@ -347,6 +361,15 @@ export async function photographerLogout(): Promise<void> {
 
 export async function getStudioSummary(): Promise<StudioSummary> {
   return apiRequest<StudioSummary>("/studio");
+}
+
+export async function updateStudioSettings(
+  input: UpdateStudioSettingsInput,
+): Promise<StudioSummary> {
+  return apiRequest<StudioSummary>("/studio", {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
 }
 
 export async function listClients(

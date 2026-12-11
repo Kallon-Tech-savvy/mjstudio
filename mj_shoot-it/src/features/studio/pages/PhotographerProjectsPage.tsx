@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { StudioShell } from "@/components/StudioShell";
 import {
   ApiError,
   createProject,
@@ -16,6 +17,7 @@ import {
   linkProjectGallery,
   listGalleries,
   listProjects,
+  type PhotographerUser,
   type ProjectActivity,
   type ProjectGallery,
   type ProjectRecord,
@@ -37,6 +39,7 @@ export default function PhotographerProjectsPage() {
   const currentProjectId = useRef(projectId);
   currentProjectId.current = projectId;
 
+  const [user, setUser] = useState<PhotographerUser | null>(null);
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [project, setProject] = useState<ProjectRecord | null>(null);
   const [clients, setClients] = useState<
@@ -72,6 +75,7 @@ export default function PhotographerProjectsPage() {
         navigate("/photographer/select-studio", { replace: true });
         return;
       }
+      setUser(me.user);
 
       const manager = me.user.role === "owner" || me.user.role === "admin";
       setCanManage(manager);
@@ -240,24 +244,10 @@ export default function PhotographerProjectsPage() {
   };
 
   return (
-    <main className="page-shell studio-library">
-      <nav className="studio-masthead" aria-label="Studio navigation">
-        <Link to="/photographer/dashboard" className="studio-wordmark">
-          mj<span>studio / workspace</span>
-        </Link>
-        <div className="flex flex-wrap items-center gap-4">
-          <Link to="/photographer/projects" className="tiny-link">
-            Projects
-          </Link>
-          <Link to="/photographer/galleries" className="tiny-link">
-            Galleries
-          </Link>
-          <Link to="/photographer/dashboard" className="tiny-link">
-            ← Dashboard
-          </Link>
-        </div>
-      </nav>
-
+    <StudioShell
+      user={user}
+      mainClassName="page-shell studio-library"
+    >
       <header className="library-heading">
         <div>
           <p className="eyebrow">The studio / Projects</p>
@@ -607,7 +597,7 @@ export default function PhotographerProjectsPage() {
           )}
         </div>
       )}
-    </main>
+    </StudioShell>
   );
 }
 

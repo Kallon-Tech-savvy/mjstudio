@@ -5,11 +5,13 @@ import {
   useMemo,
   useState,
 } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import { StudioShell } from "@/components/StudioShell";
 import {
   ApiError,
   type ClientRecord,
   getPhotographerMe,
+  type PhotographerUser,
   updateClient,
 } from "@/lib/api";
 import { loadStudioClients } from "@/lib/load-studio-clients";
@@ -19,6 +21,7 @@ type ConsentStatus = "unknown" | "opted_in" | "opted_out";
 
 export default function ClientDirectoryPage() {
   const navigate = useNavigate();
+  const [user, setUser] = useState<PhotographerUser | null>(null);
   const [clients, setClients] = useState<ClientRecord[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [query, setQuery] = useState("");
@@ -62,6 +65,7 @@ export default function ClientDirectoryPage() {
         navigate("/photographer/select-studio", { replace: true });
         return;
       }
+      setUser(me.user);
       setCanEdit(me.user.role === "owner" || me.user.role === "admin");
       const roster = await loadStudioClients();
       setClients(roster);
@@ -133,21 +137,10 @@ export default function ClientDirectoryPage() {
   };
 
   return (
-    <main className="page-shell studio-library">
-      <nav className="studio-masthead" aria-label="Studio navigation">
-        <Link to="/photographer/dashboard" className="studio-wordmark">
-          mj<span>studio / workspace</span>
-        </Link>
-        <div className="flex flex-wrap items-center gap-4">
-          <Link to="/photographer/galleries" className="tiny-link">
-            Galleries
-          </Link>
-          <Link to="/photographer/dashboard" className="tiny-link">
-            ← Dashboard
-          </Link>
-        </div>
-      </nav>
-
+    <StudioShell
+      user={user}
+      mainClassName="page-shell studio-library"
+    >
       <header className="library-heading">
         <div>
           <p className="eyebrow">The studio / Clients</p>
@@ -351,6 +344,6 @@ export default function ClientDirectoryPage() {
           </section>
         </div>
       )}
-    </main>
+    </StudioShell>
   );
 }
