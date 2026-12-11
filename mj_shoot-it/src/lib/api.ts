@@ -367,6 +367,38 @@ export async function getClient(clientId: string): Promise<ClientRecord> {
   );
 }
 
+export type ClientEngagement = {
+  id: string;
+  name: string;
+  publicationStatus: string;
+  workflowStatus: string;
+  createdAt: string;
+  publishedAt: string | null;
+  archivedAt: string | null;
+  selectionSubmittedAt: string | null;
+  deliveredAt: string | null;
+};
+
+export type ClientHistory = {
+  summary: {
+    galleryCount: number;
+    deliveredCount: number;
+    firstGalleryAt: string | null;
+    lastDeliveredAt: string | null;
+    isRepeatClient: boolean;
+  };
+  engagements: ClientEngagement[];
+};
+
+/** What the studio has done with this client (read-only, grants nothing). */
+export async function getClientHistory(
+  clientId: string,
+): Promise<ClientHistory> {
+  return apiRequest<ClientHistory>(
+    `/clients/${encodeURIComponent(clientId)}/history`,
+  );
+}
+
 export type UpdateClientInput = {
   name?: string;
   email?: string | null;
