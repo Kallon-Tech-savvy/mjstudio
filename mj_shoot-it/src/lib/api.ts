@@ -120,6 +120,18 @@ export type ProjectRecord = {
   delivery?: ProjectDelivery;
 };
 
+export const inquirySourceLabels = {
+  client_referral: "Referral from a client",
+  partner_referral: "Referral from a partner",
+  whatsapp: "WhatsApp",
+  instagram: "Instagram",
+  facebook: "Facebook",
+  walk_in: "Walk-in",
+  website: "Website",
+  other: "Other",
+} as const;
+export type InquirySource = keyof typeof inquirySourceLabels;
+
 export type ClientRecord = {
   clientId: string;
   name: string;
@@ -129,6 +141,7 @@ export type ClientRecord = {
   contactConsentStatus?: "unknown" | "opted_in" | "opted_out";
   contactConsentRecordedAt?: string | null;
   contactConsentSource?: string | null;
+  inquirySource?: InquirySource | null;
   studioId?: string;
   [key: string]: unknown;
 };
@@ -409,6 +422,7 @@ export type ClientHistory = {
     firstGalleryAt: string | null;
     lastDeliveredAt: string | null;
     isRepeatClient: boolean;
+    inquirySource: InquirySource | null;
   };
   engagements: ClientEngagement[];
 };
@@ -429,6 +443,7 @@ export type UpdateClientInput = {
   preferredContactChannel?: "none" | "whatsapp" | "email";
   contactConsentStatus?: "unknown" | "opted_in" | "opted_out";
   contactConsentSource?: string | null;
+  inquirySource?: InquirySource | null;
 };
 
 export async function updateClient(
