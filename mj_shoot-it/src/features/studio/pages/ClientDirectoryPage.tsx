@@ -13,6 +13,7 @@ import {
   updateClient,
 } from "@/lib/api";
 import { loadStudioClients } from "@/lib/load-studio-clients";
+import { ClientRelationshipHistory } from "../components/ClientRelationshipHistory";
 
 type ContactChannel = "none" | "whatsapp" | "email";
 type ConsentStatus = "unknown" | "opted_in" | "opted_out";
@@ -226,123 +227,128 @@ export default function ClientDirectoryPage() {
             aria-label="Client details"
           >
             {selected ? (
-              <form className="space-y-5" onSubmit={save}>
-                <div>
-                  <p className="eyebrow">Client record</p>
-                  <h2 className="text-xl font-semibold">{selected.name}</h2>
-                  <p className="mt-1 text-sm opacity-60">
-                    Contact details and consent record
-                  </p>
-                </div>
+              <>
+                <form className="space-y-5" onSubmit={save}>
+                  <div>
+                    <p className="eyebrow">Client record</p>
+                    <h2 className="text-xl font-semibold">{selected.name}</h2>
+                    <p className="mt-1 text-sm opacity-60">
+                      Contact details and consent record
+                    </p>
+                  </div>
 
-                <fieldset disabled={!canEdit || saving} className="space-y-4">
-                  <label className="field block">
-                    <span>Client name</span>
-                    <input
-                      value={name}
-                      onChange={(event) => setName(event.target.value)}
-                      required
-                      maxLength={200}
-                    />
-                  </label>
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <fieldset disabled={!canEdit || saving} className="space-y-4">
                     <label className="field block">
-                      <span>Email address</span>
+                      <span>Client name</span>
                       <input
-                        type="email"
-                        value={email}
-                        onChange={(event) => setEmail(event.target.value)}
+                        value={name}
+                        onChange={(event) => setName(event.target.value)}
+                        required
+                        maxLength={200}
                       />
                     </label>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <label className="field block">
+                        <span>Email address</span>
+                        <input
+                          type="email"
+                          value={email}
+                          onChange={(event) => setEmail(event.target.value)}
+                        />
+                      </label>
+                      <label className="field block">
+                        <span>Phone number</span>
+                        <input
+                          type="tel"
+                          placeholder="+232 76 123 456"
+                          autoComplete="tel"
+                          value={phone}
+                          onChange={(event) => {
+                            setPhone(event.target.value);
+                            setPhoneDirty(true);
+                          }}
+                        />
+                        <span className="mt-1 block text-xs text-muted-foreground">
+                          Include the country code, such as +232.
+                        </span>
+                      </label>
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <label className="field block">
+                        <span>Preferred contact channel</span>
+                        <select
+                          value={channel}
+                          onChange={(event) =>
+                            setChannel(event.target.value as ContactChannel)
+                          }
+                        >
+                          <option value="none">Not set</option>
+                          <option value="whatsapp">WhatsApp</option>
+                          <option value="email">Email</option>
+                        </select>
+                      </label>
+                      <label className="field block">
+                        <span>Contact consent</span>
+                        <select
+                          value={consent}
+                          onChange={(event) =>
+                            setConsent(event.target.value as ConsentStatus)
+                          }
+                        >
+                          <option value="unknown">Not recorded</option>
+                          <option value="opted_in">Opted in</option>
+                          <option value="opted_out">Opted out</option>
+                        </select>
+                      </label>
+                    </div>
                     <label className="field block">
-                      <span>Phone number</span>
+                      <span>Consent source or note (optional)</span>
                       <input
-                        type="tel"
-                        placeholder="+232 76 123 456"
-                        autoComplete="tel"
-                        value={phone}
-                        onChange={(event) => {
-                          setPhone(event.target.value);
-                          setPhoneDirty(true);
-                        }}
+                        value={consentSource}
+                        onChange={(event) =>
+                          setConsentSource(event.target.value)
+                        }
+                        maxLength={120}
+                        placeholder="e.g. Verbal confirmation at booking"
                       />
-                      <span className="mt-1 block text-xs text-muted-foreground">
-                        Include the country code, such as +232.
-                      </span>
                     </label>
-                  </div>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <label className="field block">
-                      <span>Preferred contact channel</span>
-                      <select
-                        value={channel}
-                        onChange={(event) =>
-                          setChannel(event.target.value as ContactChannel)
-                        }
-                      >
-                        <option value="none">Not set</option>
-                        <option value="whatsapp">WhatsApp</option>
-                        <option value="email">Email</option>
-                      </select>
-                    </label>
-                    <label className="field block">
-                      <span>Contact consent</span>
-                      <select
-                        value={consent}
-                        onChange={(event) =>
-                          setConsent(event.target.value as ConsentStatus)
-                        }
-                      >
-                        <option value="unknown">Not recorded</option>
-                        <option value="opted_in">Opted in</option>
-                        <option value="opted_out">Opted out</option>
-                      </select>
-                    </label>
-                  </div>
-                  <label className="field block">
-                    <span>Consent source or note (optional)</span>
-                    <input
-                      value={consentSource}
-                      onChange={(event) => setConsentSource(event.target.value)}
-                      maxLength={120}
-                      placeholder="e.g. Verbal confirmation at booking"
-                    />
-                  </label>
-                </fieldset>
+                  </fieldset>
 
-                {optedInNeedsDetail ? (
-                  <p className="text-sm text-[var(--danger)]" role="alert">
-                    An opted-in contact needs a preferred channel and its
-                    matching email or phone number.
+                  {optedInNeedsDetail ? (
+                    <p className="text-sm text-[var(--danger)]" role="alert">
+                      An opted-in contact needs a preferred channel and its
+                      matching email or phone number.
+                    </p>
+                  ) : null}
+                  <p className="text-sm leading-relaxed opacity-60">
+                    This records the client’s stated preference only. It does
+                    not send WhatsApp or email messages.
                   </p>
-                ) : null}
-                <p className="text-sm leading-relaxed opacity-60">
-                  This records the client’s stated preference only. It does not
-                  send WhatsApp or email messages.
-                </p>
-                {selected.contactConsentRecordedAt ? (
-                  <p className="text-xs opacity-50">
-                    Consent status last recorded:{" "}
-                    {new Date(
-                      selected.contactConsentRecordedAt,
-                    ).toLocaleString()}
-                  </p>
-                ) : null}
-                {!canEdit ? (
-                  <p className="text-sm opacity-60">
-                    You can view client records. Only studio owners and admins
-                    can edit them.
-                  </p>
-                ) : (
-                  <button
-                    className="primary-button"
-                    type="submit"
-                    disabled={saving || !name.trim() || optedInNeedsDetail}
-                  >
-                    {saving ? "Saving…" : "Save client"}
-                  </button>
-                )}
-              </form>
+                  {selected.contactConsentRecordedAt ? (
+                    <p className="text-xs opacity-50">
+                      Consent status last recorded:{" "}
+                      {new Date(
+                        selected.contactConsentRecordedAt,
+                      ).toLocaleString()}
+                    </p>
+                  ) : null}
+                  {!canEdit ? (
+                    <p className="text-sm opacity-60">
+                      You can view client records. Only studio owners and admins
+                      can edit them.
+                    </p>
+                  ) : (
+                    <button
+                      className="primary-button"
+                      type="submit"
+                      disabled={saving || !name.trim() || optedInNeedsDetail}
+                    >
+                      {saving ? "Saving…" : "Save client"}
+                    </button>
+                  )}
+                </form>
+                <ClientRelationshipHistory clientId={selected.clientId} />
+              </>
             ) : (
               <div className="py-12 text-center text-sm opacity-60">
                 Select a client to view their details.

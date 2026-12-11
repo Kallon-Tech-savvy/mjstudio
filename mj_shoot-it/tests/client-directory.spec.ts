@@ -114,3 +114,66 @@ test("opt-in cannot be saved without its matching contact detail", async ({
     "matching email or phone",
   );
 });
+
+test("the client record shows a relationship history without extra access", async ({
+  page,
+}) => {
+  await openDirectory(page);
+  await page.route("**/api/clients/client-aminata/history", (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          summary: {
+            galleryCount: 2,
+            deliveredCount: 1,
+            firstGalleryAt: "2026-10-01T10:00:00Z",
+            lastDeliveredAt: "2026-11-01T10:00:00Z",
+            isRepeatClient: true,
+          },
+          engagements: [
+            {
+              id: "g2",
+              name: "Baby shoot",
+              publicationStatus: "published",
+              workflowStatus: "reviewing",
+              createdAt: "2026-12-01T10:00:00Z",
+              publishedAt: "2026-12-02T10:00:00Z",
+              archivedAt: null,
+              selectionSubmittedAt: "2026-12-03T10:00:00Z",
+              deliveredAt: null,
+            },
+            {
+              id: "g1",
+              name: "Wedding",
+              publicationStatus: "published",
+              workflowStatus: "delivered",
+              createdAt: "2026-10-01T10:00:00Z",
+              publishedAt: "2026-10-02T10:00:00Z",
+              archivedAt: null,
+              selectionSubmittedAt: null,
+              deliveredAt: "2026-11-01T10:00:00Z",
+            },
+          ],
+        },
+      },
+    }),
+  );
+  await page.getByRole("button", { name: /Aminata Koroma/ }).click();
+  const history = page.getByRole("region", { name: "Relationship history" });
+  await expect(history).toContainText("2 galleries, 1 delivered");
+  await expect(history).toContainText("returning client");
+  await expect(history).toContainText("Baby shoot · Selection received");
+  await expect(history).toContainText("Wedding · Delivered");
+  await expect(history).toContainText(
+    "Only galleries you already have access to",
+  );
+});
+
+test("a client record still works when the history cannot be loaded", async ({
+  page,
+}) => {
+  await openDirectory(page); // history route falls through to the 404 mock
+  await page.getByRole("button", { name: /Aminata Koroma/ }).click();
+  await expect(page.getByLabel("Client name")).toHaveValue("Aminata Koroma");
+  await expect(page.getByText("Relationship history")).toHaveCount(0);
+});
