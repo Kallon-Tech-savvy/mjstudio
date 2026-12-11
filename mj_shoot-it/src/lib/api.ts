@@ -814,7 +814,8 @@ export type ShareChannel =
   | "qr_code"
   | "whatsapp"
   | "text_message"
-  | "email_draft";
+  | "email_draft"
+  | "native_share";
 
 /** Notes which channel the owner used for the current client link. */
 export async function recordClientLinkShare(

@@ -1141,6 +1141,21 @@ function PhotographerGalleryWorkspace() {
       .catch(() => undefined);
   };
 
+  const canNativeShare =
+    typeof navigator !== "undefined" && typeof navigator.share === "function";
+  // Shares the link only; the PIN always travels separately.
+  const shareNatively = async () => {
+    try {
+      await navigator.share({
+        title: `${String(gallery?.name ?? "Your")} gallery`,
+        text: shareMessage,
+      });
+      noteShare("native_share");
+    } catch {
+      // Cancelled or unavailable: nothing was shared, so nothing is noted.
+    }
+  };
+
   const copyAccessValue = async (value: string, label: string) => {
     try {
       if (!navigator.clipboard?.writeText)
@@ -1805,6 +1820,15 @@ function PhotographerGalleryWorkspace() {
                   </button>
                 </span>
               </label>
+              {canNativeShare ? (
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => void shareNatively()}
+                >
+                  Share link…
+                </button>
+              ) : null}
               <ClientLinkQr
                 url={clientAccessUrl}
                 onShown={() => noteShare("qr_code")}

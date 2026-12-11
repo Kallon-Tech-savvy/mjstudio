@@ -47,8 +47,10 @@ describe('client link share attribution', () => {
     const { owner, galleryId } = await setup();
     const issued = await access.create(owner.actor, galleryId, { permission: 'view' });
     await access.recordShare(owner.actor, galleryId, 'whatsapp');
+    await access.recordShare(owner.actor, galleryId, 'native_share');
     const rows = (await access.history(owner.actor, galleryId)) as Row[];
-    const shared = rows.find(r => r.eventType === 'client_link_shared');
+    expect(rows.filter(r => r.eventType === 'client_link_shared').map(r => r.details.channel).sort()).toEqual(['native_share', 'whatsapp']);
+    const shared = rows.find(r => r.eventType === 'client_link_shared' && r.details.channel === 'whatsapp');
     expect(shared).toMatchObject({ actorName: 'Olivia Owner', details: { channel: 'whatsapp', accessId: issued.id } });
     const text = JSON.stringify(rows);
     expect(text).not.toContain(issued.secretToken);
