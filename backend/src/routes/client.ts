@@ -98,6 +98,23 @@ export function clientRouter(services: ApplicationServices) {
     catch (error) { next(error); }
   });
 
+  router.get('/galleries/:galleryId/portfolio-consent', auth, async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const { galleryId } = parseInput(galleryParamSchema, req.params);
+      await services.clientSessions.assertGallery(req.client!, galleryId);
+      res.set('Cache-Control', 'no-store').json(collectionEnvelope(await services.portfolioConsent.listForClient(req.client!)));
+    } catch (error) { next(error); }
+  });
+  router.put('/galleries/:galleryId/photos/:photoId/portfolio-consent', auth, async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const { galleryId } = parseInput(galleryParamSchema, req.params);
+      const { photoId } = parseInput(photoParamSchema, req.params);
+      requireJsonBody(req.body);
+      const { approved } = parseInput(z.object({ approved: z.boolean() }).strict(), req.body, 'INVALID_PORTFOLIO_CONSENT');
+      await services.clientSessions.assertGallery(req.client!, galleryId);
+      res.set('Cache-Control', 'no-store').json(successEnvelope(await services.portfolioConsent.setForClient(req.client!, photoId, approved)));
+    } catch (error) { next(error); }
+  });
   router.get('/galleries/:galleryId/delivery', auth, async (req: AuthenticatedRequest, res, next) => {
     try {
       const { galleryId } = parseInput(galleryParamSchema, req.params);

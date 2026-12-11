@@ -827,6 +827,50 @@ export async function recordClientLinkShare(
   );
 }
 
+export type PortfolioConsentItem = {
+  photoId: string;
+  decidedAt: string;
+  filename?: string;
+};
+
+/** Photos this client has approved for the studio's portfolio (default: none). */
+export async function listClientPortfolioConsent(
+  galleryId: string,
+): Promise<PortfolioConsentItem[]> {
+  return apiRequest<PortfolioConsentItem[]>(
+    `/client/galleries/${encodeURIComponent(galleryId)}/portfolio-consent`,
+  );
+}
+
+export async function setClientPortfolioConsent(
+  galleryId: string,
+  photoId: string,
+  approved: boolean,
+): Promise<{ photoId: string; approved: boolean }> {
+  return apiRequest<{ photoId: string; approved: boolean }>(
+    `/client/galleries/${encodeURIComponent(galleryId)}/photos/${encodeURIComponent(photoId)}/portfolio-consent`,
+    { method: "PUT", body: JSON.stringify({ approved }) },
+  );
+}
+
+export async function listStudioPortfolioConsent(
+  galleryId: string,
+): Promise<PortfolioConsentItem[]> {
+  return apiRequest<PortfolioConsentItem[]>(
+    `/galleries/${encodeURIComponent(galleryId)}/portfolio-consent`,
+  );
+}
+
+export async function withdrawStudioPortfolioConsent(
+  galleryId: string,
+  photoId: string,
+): Promise<{ photoId: string; approved: boolean }> {
+  return apiRequest<{ photoId: string; approved: boolean }>(
+    `/galleries/${encodeURIComponent(galleryId)}/portfolio-consent/${encodeURIComponent(photoId)}`,
+    { method: "DELETE" },
+  );
+}
+
 export async function verifyClientAccess(input: {
   secret: string;
   pin: string;

@@ -16,6 +16,7 @@ import { PostgresRateLimitService } from './rate-limit-service.js';
 import { JobService } from './job-service.js';
 import { PhotoRepresentationService } from './photo-representation-service.js';
 import { ProofingService } from './proofing-service.js';
+import { PortfolioConsentService } from './portfolio-consent-service.js';
 import { ProjectService } from './project-service.js';
 
 export type ApplicationServices = {
@@ -30,6 +31,7 @@ export type ApplicationServices = {
   downloads: DownloadService;
   feedback: FeedbackService;
   proofing: ProofingService;
+  portfolioConsent: PortfolioConsentService;
   delivery: DeliveryService;
   catalog: CatalogService;
   rateLimits: RateLimitProvider;
@@ -66,6 +68,7 @@ export function createApplicationServices(providers: ServiceProviders): Applicat
     downloads: new DownloadService(providers.database, providers.photoStorage),
     feedback: new FeedbackService(providers.database),
     proofing: new ProofingService(providers.database),
+    portfolioConsent: new PortfolioConsentService(providers.database),
     delivery: new DeliveryService(providers.database),
     catalog: new CatalogService(
       providers.database,
@@ -93,6 +96,7 @@ export function unavailableServices(): ApplicationServices {
     downloads: { create: unavailable } as unknown as DownloadService,
     feedback: { createGalleryFeedback: unavailable, createPhotoFeedback: unavailable, listForStudio: unavailable } as unknown as FeedbackService,
     proofing: { setReview: unavailable, list: unavailable } as unknown as ProofingService,
+    portfolioConsent: { listForClient: unavailable, setForClient: unavailable, listForStudio: unavailable, withdrawForStudio: unavailable } as unknown as PortfolioConsentService,
     delivery: { getDelivery: unavailable, prepareDelivery: unavailable, releaseDelivery: unavailable } as unknown as DeliveryService,
     catalog: { listClients: unavailable, getClient: unavailable, createClient: unavailable, updateClient: unavailable, listGalleries: unavailable, listPhotos: unavailable, getClientGallery: unavailable, listClientPhotos: unavailable, getStudioSummary: unavailable, listStudioMembers: unavailable } as unknown as CatalogService,
     rateLimits: { assertAllowed: unavailable },

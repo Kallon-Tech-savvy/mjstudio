@@ -39,6 +39,7 @@ import { loadClientPhotosForIds } from "@/lib/load-client-photos";
 import { useDeliveryDownloads } from "@/lib/use-delivery-downloads";
 import { useRetryableLoad } from "@/lib/use-retryable-load";
 import { useSuccessFeedback } from "@/lib/use-success-feedback";
+import { PortfolioConsentControl } from "./PortfolioConsentControl";
 
 function ClientAccessPage() {
   useEffect(() => {
@@ -622,6 +623,7 @@ function ClientPhotoViewer({
             for your photographer.
           </p>
         ) : null}
+        <PortfolioConsentControl galleryId={galleryId} photoId={photoId} />
         {isFeedbackOpen ? (
           <form
             className="viewer-feedback"

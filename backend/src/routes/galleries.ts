@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { requirePhotographerAuth, type AuthenticatedRequest } from '../middleware/authentication.js';
 import type { ApplicationServices } from '../services/container.js';
 import { collectionEnvelope, successEnvelope } from '../utils/response.js';
-import { galleryParamSchema, paginationSchema, parseInput, requireJsonBody } from '../http/validation.js';
+import { galleryParamSchema, paginationSchema, parseInput, photoParamSchema, requireJsonBody } from '../http/validation.js';
 
 const phoneInput = z.string().trim().max(40)
   .transform((value) => value.replace(/[\s().-]/g, ''))
@@ -175,6 +175,17 @@ export function galleriesRouter(services: ApplicationServices) {
     } catch (error) { next(error); }
   });
 
+  router.get('/:galleryId/portfolio-consent', auth, async (req: AuthenticatedRequest, res, next) => {
+    try { const { galleryId } = parseInput(galleryParamSchema, req.params); res.set('Cache-Control', 'no-store').json(collectionEnvelope(await services.portfolioConsent.listForStudio(req.user!, galleryId))); }
+    catch (error) { next(error); }
+  });
+  router.delete('/:galleryId/portfolio-consent/:photoId', auth, async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const { galleryId } = parseInput(galleryParamSchema, req.params);
+      const { photoId } = parseInput(photoParamSchema, req.params);
+      res.set('Cache-Control', 'no-store').json(successEnvelope(await services.portfolioConsent.withdrawForStudio(req.user!, galleryId, photoId)));
+    } catch (error) { next(error); }
+  });
   router.get('/:galleryId/delivery', auth, async (req: AuthenticatedRequest, res, next) => {
     try {
       const { galleryId } = parseInput(galleryParamSchema, req.params);
