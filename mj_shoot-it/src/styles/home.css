@@ -183,7 +183,8 @@
 .home-footer-brand {
   font: 700 1.125rem / 1 var(--font-display);
   letter-spacing: -0.03em;
-  color: var(--color-earth);
+  /* 18px text needs 4.5:1; --color-earth on white is below that. */
+  color: var(--brand-dark);
   text-decoration: none;
 }
 .home-footer .information-links {
