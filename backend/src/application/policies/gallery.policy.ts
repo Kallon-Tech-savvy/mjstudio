@@ -20,7 +20,8 @@ export type GalleryPermission =
   | 'photo.recommend'
   | 'photo.upload'
   | 'activity.view'
-  | 'proofing.review';
+  | 'proofing.review'
+  | 'portfolio.consent.manage';
 
 export type GalleryResource = {
   id: string;
@@ -47,6 +48,7 @@ export const galleryRolePermissions: Record<GalleryRole, readonly GalleryPermiss
     'photo.upload',
     'activity.view',
     'proofing.review',
+    'portfolio.consent.manage',
   ],
   collaborator: [
     'gallery.view',

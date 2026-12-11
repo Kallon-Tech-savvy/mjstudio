@@ -33,6 +33,10 @@ export function clientsRouter(services: ApplicationServices) {
     try { const { clientId } = parseInput(clientParamSchema, req.params); res.json(successEnvelope(await services.catalog.getClient(req.user!, clientId))); }
     catch (error) { next(error); }
   });
+  router.get('/:clientId/history', auth, async (req: AuthenticatedRequest, res, next) => {
+    try { const { clientId } = parseInput(clientParamSchema, req.params); res.set('Cache-Control', 'no-store').json(successEnvelope(await services.catalog.getClientHistory(req.user!, clientId))); }
+    catch (error) { next(error); }
+  });
   router.patch('/:clientId', auth, async (req: AuthenticatedRequest, res, next) => {
     try { const { clientId } = parseInput(clientParamSchema, req.params); requireJsonBody(req.body); const input = parseInput(updateSchema, req.body, 'INVALID_CLIENT_DATA'); res.json(successEnvelope(await services.catalog.updateClient(req.user!, clientId, input))); }
     catch (error) { next(error); }

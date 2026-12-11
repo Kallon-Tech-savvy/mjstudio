@@ -17,6 +17,8 @@ const shareChannelLabel = (channel: unknown) => {
       return "opened a text message with the client link";
     case "email_draft":
       return "opened an email draft with the client link";
+    case "native_share":
+      return "opened the device share sheet with the client link";
     case "qr_code":
       return "showed the client link as a QR code";
     default:

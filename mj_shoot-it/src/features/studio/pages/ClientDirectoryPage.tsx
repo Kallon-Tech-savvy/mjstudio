@@ -15,6 +15,7 @@ import {
   updateClient,
 } from "@/lib/api";
 import { loadStudioClients } from "@/lib/load-studio-clients";
+import { ClientRelationshipHistory } from "../components/ClientRelationshipHistory";
 
 type ContactChannel = "none" | "whatsapp" | "email";
 type ConsentStatus = "unknown" | "opted_in" | "opted_out";
@@ -219,14 +220,15 @@ export default function ClientDirectoryPage() {
             aria-label="Client details"
           >
             {selected ? (
-              <form className="space-y-5" onSubmit={save}>
-                <div>
-                  <p className="eyebrow">Client record</p>
-                  <h2 className="text-xl font-semibold">{selected.name}</h2>
-                  <p className="mt-1 text-sm text-ma-muted">
-                    Contact details and consent record
-                  </p>
-                </div>
+              <>
+                <form className="space-y-5" onSubmit={save}>
+                  <div>
+                    <p className="eyebrow">Client record</p>
+                    <h2 className="text-xl font-semibold">{selected.name}</h2>
+                    <p className="mt-1 text-sm opacity-60">
+                      Contact details and consent record
+                    </p>
+                  </div>
 
                 <fieldset disabled={!canEdit || saving} className="space-y-4">
                   <label className="field block">
@@ -259,7 +261,7 @@ export default function ClientDirectoryPage() {
                           setPhoneDirty(true);
                         }}
                       />
-                      <span className="mt-1 block text-xs text-ma-muted">
+                      <span className="mt-1 block text-xs text-muted-foreground">
                         Include the country code, such as +232.
                       </span>
                     </label>
@@ -309,12 +311,12 @@ export default function ClientDirectoryPage() {
                     matching email or phone number.
                   </p>
                 ) : null}
-                <p className="text-sm leading-relaxed text-ma-muted">
+                <p className="text-sm leading-relaxed opacity-60">
                   This records the client’s stated preference only. It does not
                   send WhatsApp or email messages.
                 </p>
                 {selected.contactConsentRecordedAt ? (
-                  <p className="text-xs text-ma-muted">
+                  <p className="text-xs opacity-50">
                     Consent status last recorded:{" "}
                     {new Date(
                       selected.contactConsentRecordedAt,
@@ -322,7 +324,7 @@ export default function ClientDirectoryPage() {
                   </p>
                 ) : null}
                 {!canEdit ? (
-                  <p className="text-sm text-ma-muted">
+                  <p className="text-sm opacity-60">
                     You can view client records. Only studio owners and admins
                     can edit them.
                   </p>

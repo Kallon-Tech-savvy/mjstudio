@@ -390,6 +390,38 @@ export async function getClient(clientId: string): Promise<ClientRecord> {
   );
 }
 
+export type ClientEngagement = {
+  id: string;
+  name: string;
+  publicationStatus: string;
+  workflowStatus: string;
+  createdAt: string;
+  publishedAt: string | null;
+  archivedAt: string | null;
+  selectionSubmittedAt: string | null;
+  deliveredAt: string | null;
+};
+
+export type ClientHistory = {
+  summary: {
+    galleryCount: number;
+    deliveredCount: number;
+    firstGalleryAt: string | null;
+    lastDeliveredAt: string | null;
+    isRepeatClient: boolean;
+  };
+  engagements: ClientEngagement[];
+};
+
+/** What the studio has done with this client (read-only, grants nothing). */
+export async function getClientHistory(
+  clientId: string,
+): Promise<ClientHistory> {
+  return apiRequest<ClientHistory>(
+    `/clients/${encodeURIComponent(clientId)}/history`,
+  );
+}
+
 export type UpdateClientInput = {
   name?: string;
   email?: string | null;
@@ -837,7 +869,8 @@ export type ShareChannel =
   | "qr_code"
   | "whatsapp"
   | "text_message"
-  | "email_draft";
+  | "email_draft"
+  | "native_share";
 
 /** Notes which channel the owner used for the current client link. */
 export async function recordClientLinkShare(
@@ -847,6 +880,50 @@ export async function recordClientLinkShare(
   return apiRequest<{ recorded: boolean }>(
     `/galleries/${encodeURIComponent(galleryId)}/access/shared`,
     { method: "POST", body: JSON.stringify({ channel }) },
+  );
+}
+
+export type PortfolioConsentItem = {
+  photoId: string;
+  decidedAt: string;
+  filename?: string;
+};
+
+/** Photos this client has approved for the studio's portfolio (default: none). */
+export async function listClientPortfolioConsent(
+  galleryId: string,
+): Promise<PortfolioConsentItem[]> {
+  return apiRequest<PortfolioConsentItem[]>(
+    `/client/galleries/${encodeURIComponent(galleryId)}/portfolio-consent`,
+  );
+}
+
+export async function setClientPortfolioConsent(
+  galleryId: string,
+  photoId: string,
+  approved: boolean,
+): Promise<{ photoId: string; approved: boolean }> {
+  return apiRequest<{ photoId: string; approved: boolean }>(
+    `/client/galleries/${encodeURIComponent(galleryId)}/photos/${encodeURIComponent(photoId)}/portfolio-consent`,
+    { method: "PUT", body: JSON.stringify({ approved }) },
+  );
+}
+
+export async function listStudioPortfolioConsent(
+  galleryId: string,
+): Promise<PortfolioConsentItem[]> {
+  return apiRequest<PortfolioConsentItem[]>(
+    `/galleries/${encodeURIComponent(galleryId)}/portfolio-consent`,
+  );
+}
+
+export async function withdrawStudioPortfolioConsent(
+  galleryId: string,
+  photoId: string,
+): Promise<{ photoId: string; approved: boolean }> {
+  return apiRequest<{ photoId: string; approved: boolean }>(
+    `/galleries/${encodeURIComponent(galleryId)}/portfolio-consent/${encodeURIComponent(photoId)}`,
+    { method: "DELETE" },
   );
 }
 

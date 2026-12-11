@@ -39,6 +39,44 @@ export class CatalogService {
     return result.rows[0];
   }
 
+  /**
+   * What the studio has done with this client, newest first. It is derived from
+   * existing records and grants nothing: only galleries this person can already
+   * see (studio membership AND gallery membership) are included, and the
+   * summary counts only those.
+   */
+  async getClientHistory(actor: PhotographerContext, clientId: string) {
+    await this.getClient(actor, clientId);
+    const result = await this.database.query(
+      `SELECT g.id, g.name, g.publication_status AS "publicationStatus", g.workflow_status AS "workflowStatus",
+              g.created_at AS "createdAt", g.published_at AS "publishedAt", g.archived_at AS "archivedAt",
+              sel.submitted_at AS "selectionSubmittedAt", dl.released_at AS "deliveredAt"
+         FROM galleries g
+         JOIN gallery_members gm ON gm.gallery_id = g.id AND gm.user_id = $1
+         JOIN studio_members sm ON sm.studio_id = g.studio_id AND sm.user_id = $1
+         LEFT JOIN LATERAL (
+           SELECT cs.submitted_at FROM gallery_current_selections cs
+            WHERE cs.gallery_id = g.id AND cs.status = 'submitted'
+         ) sel ON TRUE
+         LEFT JOIN gallery_deliveries dl ON dl.gallery_id = g.id
+        WHERE g.studio_id = $2 AND g.client_id = $3
+        ORDER BY g.created_at DESC, g.id`,
+      [actor.userId, actor.studioId, clientId]);
+    const engagements = result.rows as Array<{ createdAt: Date; deliveredAt: Date | null }>;
+    const delivered = engagements.filter((row) => row.deliveredAt);
+    return {
+      summary: {
+        galleryCount: engagements.length,
+        deliveredCount: delivered.length,
+        firstGalleryAt: engagements.length ? engagements[engagements.length - 1].createdAt : null,
+        lastDeliveredAt: delivered.length ? new Date(Math.max(...delivered.map((row) => new Date(row.deliveredAt as Date).getTime()))) : null,
+        // Returning client: more than one gallery created for them.
+        isRepeatClient: engagements.length > 1,
+      },
+      engagements,
+    };
+  }
+
   async createClient(actor: PhotographerContext, input: { name: string; email?: string; phone?: string; preferredContactChannel?: 'none' | 'whatsapp' | 'email'; contactConsentStatus?: 'unknown' | 'opted_in' | 'opted_out'; contactConsentSource?: string }) {
     if (!['owner', 'admin'].includes(actor.role)) throw new ForbiddenError('Client creation is not permitted for this studio role.');
     const name = input.name.trim();
