@@ -27,7 +27,7 @@ export type AccessCredentialDelivery = {
 };
 export type PinAttemptLimiter = { assertAllowed(key: string): Promise<void> };
 
-export const shareChannels = ['copy_link', 'qr_code', 'whatsapp', 'text_message', 'email_draft'] as const;
+export const shareChannels = ['copy_link', 'qr_code', 'whatsapp', 'text_message', 'email_draft', 'native_share'] as const;
 export type ShareChannel = (typeof shareChannels)[number];
 
 export class GalleryAccessService {

@@ -134,3 +134,32 @@ test("message drafts note their channel and still open with the link only", asyn
     "email_draft",
   ]);
 });
+
+test("the device share sheet shares the link without the PIN and notes the channel only when completed", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const shared: { text: string }[] = [];
+    (window as unknown as { __shared: typeof shared }).__shared = shared;
+    let calls = 0;
+    navigator.share = async (data?: ShareData) => {
+      calls += 1;
+      if (calls === 1) throw new DOMException("cancelled", "AbortError");
+      shared.push({ text: data?.text ?? "" });
+    };
+  });
+  const notes = await issue(page);
+  const share = page.getByRole("button", { name: "Share link…" });
+  await share.click(); // cancelled: nothing shared, nothing noted
+  await page.waitForTimeout(300);
+  expect(notes).toEqual([]);
+  await share.click();
+  await expect.poll(() => notes.length).toBe(1);
+  expect(JSON.parse(notes[0])).toEqual({ channel: "native_share" });
+  const text = await page.evaluate(
+    () =>
+      (window as unknown as { __shared: { text: string }[] }).__shared[0].text,
+  );
+  expect(text).toContain(secret);
+  expect(text).not.toContain(pin);
+});
