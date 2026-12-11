@@ -60,6 +60,7 @@ import { GalleryAccessHistory } from "../components/GalleryAccessHistory";
 import { GalleryPublicationPanel } from "../components/GalleryPublicationPanel";
 import { GalleryTeamAccess } from "../components/GalleryTeamAccess";
 import { GalleryWorkflowOverview } from "../components/GalleryWorkflowOverview";
+import { PortfolioPermissions } from "../components/PortfolioPermissions";
 
 type GalleryDetail = Record<string, unknown> & {
   name?: string;
@@ -1911,6 +1912,8 @@ function PhotographerGalleryWorkspace() {
             </div>
           ) : null}
         </section>
+
+        <PortfolioPermissions galleryId={galleryId} />
 
         <GalleryAccessHistory
           galleryId={galleryId}
