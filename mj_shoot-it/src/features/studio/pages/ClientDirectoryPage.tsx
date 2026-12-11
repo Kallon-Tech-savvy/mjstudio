@@ -10,6 +10,8 @@ import {
   ApiError,
   type ClientRecord,
   getPhotographerMe,
+  type InquirySource,
+  inquirySourceLabels,
   updateClient,
 } from "@/lib/api";
 import { loadStudioClients } from "@/lib/load-studio-clients";
@@ -35,6 +37,8 @@ export default function ClientDirectoryPage() {
   const [channel, setChannel] = useState<ContactChannel>("none");
   const [consent, setConsent] = useState<ConsentStatus>("unknown");
   const [consentSource, setConsentSource] = useState("");
+  const [source, setSource] = useState<InquirySource | "">("");
+  const [sourceDirty, setSourceDirty] = useState(false);
 
   const selected =
     clients.find((client) => client.clientId === selectedId) ?? null;
@@ -93,6 +97,8 @@ export default function ClientDirectoryPage() {
     setChannel(selected.preferredContactChannel ?? "none");
     setConsent(selected.contactConsentStatus ?? "unknown");
     setConsentSource(selected.contactConsentSource ?? "");
+    setSource(selected.inquirySource ?? "");
+    setSourceDirty(false);
   }, [selected]);
 
   const optedInNeedsDetail =
@@ -115,6 +121,7 @@ export default function ClientDirectoryPage() {
         preferredContactChannel: channel,
         contactConsentStatus: consent,
         contactConsentSource: consentSource.trim() || null,
+        ...(sourceDirty ? { inquirySource: source || null } : {}),
       });
       setClients((current) =>
         current.map((client) =>
@@ -311,6 +318,25 @@ export default function ClientDirectoryPage() {
                         maxLength={120}
                         placeholder="e.g. Verbal confirmation at booking"
                       />
+                    </label>
+                    <label className="field block">
+                      <span>How did this client find you? (optional)</span>
+                      <select
+                        value={source}
+                        onChange={(event) => {
+                          setSource(event.target.value as InquirySource | "");
+                          setSourceDirty(true);
+                        }}
+                      >
+                        <option value="">Not recorded</option>
+                        {Object.entries(inquirySourceLabels).map(
+                          ([value, label]) => (
+                            <option key={value} value={value}>
+                              {label}
+                            </option>
+                          ),
+                        )}
+                      </select>
                     </label>
                   </fieldset>
 
