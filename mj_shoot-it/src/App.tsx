@@ -7,9 +7,11 @@ import { AuthLayout } from "@/components/AuthLayout";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { PasswordField } from "@/components/PasswordField";
 import { PublicInformationLinks } from "@/components/PublicInformationLinks";
+import { StudioShell } from "@/components/StudioShell";
 import { ButtonLink } from "@/design-system/Button";
 import { Icon } from "@/design-system/Icon";
 import PhotographerGalleriesPage from "@/features/studio/pages/PhotographerGalleriesPage";
+import { hasStudioManagerAccess } from "@/lib/studio-roles";
 import {
   type ClientRecord,
   type GalleryRecord,
@@ -120,7 +122,7 @@ function HomePage() {
         </Link>
         <PublicInformationLinks />
       </footer>
-    </main>
+    </StudioShell>
   );
 }
 
@@ -433,38 +435,36 @@ function PhotographerDashboardPage() {
 
   if (isLoading) {
     return (
-      <main className="page-shell">
+      <StudioShell>
         <LoadingScreen label="Loading studio dashboard…" />
-      </main>
+      </StudioShell>
     );
   }
 
+  const canManageStudio = hasStudioManagerAccess(user?.role);
+
   return (
-    <main className="page-shell dashboard-shell">
+    <StudioShell
+      user={user}
+      studioName={studio?.name ? String(studio.name) : undefined}
+      mainClassName="page-shell dashboard-shell"
+      onLogout={handleLogout}
+    >
       <header className="dashboard-header panel">
         <div>
           <p className="eyebrow">Studio overview</p>
           <h1>{user?.displayName ?? "Photographer"}</h1>
         </div>
         <div className="header-actions">
-          <Link to="/photographer/galleries" className="secondary-button">
-            Manage galleries
+          <Link to="/photographer/galleries" className="primary-button">
+            {canManageStudio ? "Manage galleries" : "Open galleries"}
           </Link>
           <Link to="/photographer/projects" className="secondary-button">
-            Manage projects
+            Projects
           </Link>
-          <Link to="/photographer/clients" className="secondary-button">
-            Client directory
+          <Link to="/photographer/settings" className="secondary-button">
+            Studio settings
           </Link>
-          <Link to="/photographer/team" className="secondary-button">
-            Studio team
-          </Link>
-          <Link to="/photographer/select-studio" className="secondary-button">
-            Switch studio
-          </Link>
-          <button type="button" className="button-ghost" onClick={handleLogout}>
-            Log out
-          </button>
         </div>
       </header>
 
@@ -555,13 +555,18 @@ function PhotographerDashboardPage() {
           <ul className="list-stack">
             {galleries.length === 0 ? (
               <li className="empty-state">
-                <strong>Your first gallery starts here.</strong>
+                <strong>
+                  {canManageStudio
+                    ? "Your first gallery starts here."
+                    : "No shared galleries yet."}
+                </strong>
                 <span>
-                  Set up a private space for clients to review their
-                  photographs.
+                  {canManageStudio
+                    ? "Set up a private space for clients to review their photographs."
+                    : "Galleries shared with your account by a studio owner or admin will appear here."}
                 </span>
                 <Link to="/photographer/galleries" className="tiny-link">
-                  Create a gallery
+                  {canManageStudio ? "Create a gallery" : "View galleries"}
                 </Link>
               </li>
             ) : (
@@ -587,7 +592,7 @@ function PhotographerDashboardPage() {
           </ul>
         </div>
       </section>
-    </main>
+    </StudioShell>
   );
 }
 

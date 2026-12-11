@@ -332,7 +332,7 @@
 }
 .client-access-shell .field input {
   min-width: 0;
-  padding-inline: var(--space-6);
+  padding-inline: 14px;
 }
 .client-access-shell .panel-header,
 .client-access-shell .field,

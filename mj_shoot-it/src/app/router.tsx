@@ -10,6 +10,7 @@ import { PrivacyPage, SupportPage } from "@/components/PublicInformationPages";
 import ReviewModePage from "@/features/review/ReviewModePage";
 import ClientDirectoryPage from "@/features/studio/pages/ClientDirectoryPage";
 import PhotographerProjectsPage from "@/features/studio/pages/PhotographerProjectsPage";
+import StudioSettingsPage from "@/features/studio/pages/StudioSettingsPage";
 import StudioTeamPage from "@/features/studio/pages/StudioTeamPage";
 
 type AppRouterProps = {
@@ -80,6 +81,7 @@ export default function AppRouter({
         <Route path="/photographer/galleries" element={photographerGalleries} />
         <Route path="/photographer/clients" element={<ClientDirectoryPage />} />
         <Route path="/photographer/team" element={<StudioTeamPage />} />
+        <Route path="/photographer/settings" element={<StudioSettingsPage />} />
         <Route
           path="/photographer/projects"
           element={<PhotographerProjectsPage />}

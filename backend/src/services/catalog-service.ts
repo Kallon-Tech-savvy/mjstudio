@@ -344,10 +344,101 @@ export class CatalogService {
 
   async getStudioSummary(actor: PhotographerContext) {
     const result = await this.database.query(
-      `SELECT s.id, s.name, COUNT(DISTINCT sm_all.user_id)::int AS "memberCount"
-         FROM studios s JOIN studio_members sm ON sm.studio_id = s.id AND sm.user_id = $1
+      `SELECT s.id,
+              s.id AS "studioId",
+              s.name,
+              s.default_selection_enabled AS "defaultSelectionEnabled",
+              s.default_downloads_enabled AS "defaultDownloadsEnabled",
+              s.default_link_expiry_days AS "defaultLinkExpiryDays",
+              s.default_contact_country_code AS "defaultContactCountryCode",
+              s.updated_at AS "updatedAt",
+              COUNT(DISTINCT sm_all.user_id)::int AS "memberCount"
+         FROM studios s
+         JOIN studio_members sm ON sm.studio_id = s.id AND sm.user_id = $1
          JOIN studio_members sm_all ON sm_all.studio_id = s.id
-        WHERE s.id = $2 GROUP BY s.id, s.name`, [actor.userId, actor.studioId]);
+        WHERE s.id = $2
+        GROUP BY s.id, s.name, s.default_selection_enabled, s.default_downloads_enabled,
+                 s.default_link_expiry_days, s.default_contact_country_code, s.updated_at`,
+      [actor.userId, actor.studioId],
+    );
+    if (!result.rows[0]) throw new NotFoundError('STUDIO_NOT_FOUND', 'Studio not found.');
+    return result.rows[0];
+  }
+
+  async updateStudioSettings(
+    actor: PhotographerContext,
+    input: {
+      name?: string;
+      defaultSelectionEnabled?: boolean;
+      defaultDownloadsEnabled?: boolean;
+      defaultLinkExpiryDays?: number | null;
+      defaultContactCountryCode?: string;
+    },
+  ) {
+    if (!['owner', 'admin'].includes(actor.role)) {
+      throw new ForbiddenError('Studio settings can only be updated by studio owners or admins.');
+    }
+    if (Object.values(input).every((value) => value === undefined)) {
+      throw new ValidationError('INVALID_STUDIO_SETTINGS', 'At least one studio setting is required.');
+    }
+    const name = input.name === undefined ? null : input.name.trim();
+    if (name !== null && (name.length < 1 || name.length > 200)) {
+      throw new ValidationError('INVALID_STUDIO_SETTINGS', 'Studio name must be between 1 and 200 characters.');
+    }
+    const countryCode =
+      input.defaultContactCountryCode === undefined ? null : input.defaultContactCountryCode.trim();
+    if (countryCode !== null && !/^\+[1-9]\d{0,3}$/.test(countryCode)) {
+      throw new ValidationError(
+        'INVALID_STUDIO_SETTINGS',
+        'Enter a valid country calling code starting with +, such as +232.',
+      );
+    }
+    if (
+      input.defaultLinkExpiryDays !== undefined &&
+      input.defaultLinkExpiryDays !== null &&
+      (!Number.isInteger(input.defaultLinkExpiryDays) ||
+        input.defaultLinkExpiryDays < 1 ||
+        input.defaultLinkExpiryDays > 365)
+    ) {
+      throw new ValidationError(
+        'INVALID_STUDIO_SETTINGS',
+        'Default link expiry must be between 1 and 365 days, or left blank.',
+      );
+    }
+    const membership = await this.database.query<{ role: string }>(
+      'SELECT role FROM studio_members WHERE studio_id = $1 AND user_id = $2',
+      [actor.studioId, actor.userId],
+    );
+    if (!membership.rows[0] || !['owner', 'admin'].includes(membership.rows[0].role)) {
+      throw new ForbiddenError('Studio settings can only be updated by studio owners or admins.');
+    }
+    const result = await this.database.query(
+      `UPDATE studios
+          SET name = COALESCE($2, name),
+              default_selection_enabled = COALESCE($3, default_selection_enabled),
+              default_downloads_enabled = COALESCE($4, default_downloads_enabled),
+              default_link_expiry_days = CASE WHEN $5 THEN $6 ELSE default_link_expiry_days END,
+              default_contact_country_code = COALESCE($7, default_contact_country_code),
+              updated_at = NOW()
+        WHERE id = $1
+        RETURNING id,
+                  id AS "studioId",
+                  name,
+                  default_selection_enabled AS "defaultSelectionEnabled",
+                  default_downloads_enabled AS "defaultDownloadsEnabled",
+                  default_link_expiry_days AS "defaultLinkExpiryDays",
+                  default_contact_country_code AS "defaultContactCountryCode",
+                  updated_at AS "updatedAt"`,
+      [
+        actor.studioId,
+        name,
+        input.defaultSelectionEnabled ?? null,
+        input.defaultDownloadsEnabled ?? null,
+        input.defaultLinkExpiryDays !== undefined,
+        input.defaultLinkExpiryDays ?? null,
+        countryCode,
+      ],
+    );
     if (!result.rows[0]) throw new NotFoundError('STUDIO_NOT_FOUND', 'Studio not found.');
     return result.rows[0];
   }

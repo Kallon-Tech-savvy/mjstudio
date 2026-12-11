@@ -82,7 +82,7 @@ export function ModalDialog({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-[rgb(24_31_26/0.48)] backdrop-blur-[2px]" />
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/50 backdrop-blur-[2px]" />
         <Dialog.Content
           className={`fixed z-50 ${className}`}
           role="dialog"

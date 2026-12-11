@@ -21,9 +21,24 @@ export class GalleryService {
     const newClientPhone = normalizeE164Phone(input.newClient?.phone);
     if (input.newClient && (!newClientName || newClientName.length > 200)) throw new ValidationError('INVALID_CLIENT_DATA', 'Client name must be between 1 and 200 characters.');
     return inTransaction(this.database, async (transaction) => {
-      const membership = await transaction.query<{ role: string }>('SELECT role FROM studio_members WHERE studio_id = $1 AND user_id = $2 FOR SHARE', [actor.studioId, actor.userId]);
+      const membership = await transaction.query<{
+        role: string;
+        defaultSelectionEnabled?: boolean;
+        defaultDownloadsEnabled?: boolean;
+      }>(
+        `SELECT sm.role,
+                s.default_selection_enabled AS "defaultSelectionEnabled",
+                s.default_downloads_enabled AS "defaultDownloadsEnabled"
+           FROM studio_members sm
+           JOIN studios s ON s.id = sm.studio_id
+          WHERE sm.studio_id = $1 AND sm.user_id = $2
+          FOR SHARE OF sm`,
+        [actor.studioId, actor.userId],
+      );
       if (!membership.rows[0]) throw new ForbiddenError('Studio membership is required.');
       if (!['owner', 'admin'].includes(membership.rows[0].role)) throw new ForbiddenError('Gallery creation is not permitted for this studio role.');
+      const defaultSelection = membership.rows[0].defaultSelectionEnabled;
+      const defaultDownloads = membership.rows[0].defaultDownloadsEnabled;
       const fingerprint = createHash('sha256').update(JSON.stringify({
         name, clientId: input.clientId ?? null,
         newClient: input.newClient ? { name: newClientName, email: input.newClient.email?.trim() || null, phone: newClientPhone, preferredContactChannel: input.newClient.preferredContactChannel ?? 'none', contactConsentStatus: input.newClient.contactConsentStatus ?? 'unknown', contactConsentSource: input.newClient.contactConsentSource?.trim() || null } : null,
@@ -57,11 +72,19 @@ export class GalleryService {
       }
       if (input.expiresAt && input.expiresAt <= new Date()) throw new ValidationError('INVALID_GALLERY_DATA', 'Expiration must be in the future.');
       const galleryId = this.createId();
-      await transaction.query(
-        `INSERT INTO galleries (id, studio_id, client_id, name, expires_at)
-         VALUES ($1, $2, $3, $4, $5)`,
-        [galleryId, actor.studioId, clientId, name, input.expiresAt ?? null],
-      );
+      if (typeof defaultSelection === 'boolean' && typeof defaultDownloads === 'boolean') {
+        await transaction.query(
+          `INSERT INTO galleries (id, studio_id, client_id, name, expires_at, selection_enabled, downloads_enabled)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [galleryId, actor.studioId, clientId, name, input.expiresAt ?? null, defaultSelection, defaultDownloads],
+        );
+      } else {
+        await transaction.query(
+          `INSERT INTO galleries (id, studio_id, client_id, name, expires_at)
+           VALUES ($1, $2, $3, $4, $5)`,
+          [galleryId, actor.studioId, clientId, name, input.expiresAt ?? null],
+        );
+      }
       await transaction.query(
         `INSERT INTO gallery_members (id, gallery_id, user_id, role)
          VALUES ($1, $2, $3, 'owner')`,

@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { StudioShell } from "@/components/StudioShell";
 import {
   ApiError,
   createProject,
@@ -16,6 +17,7 @@ import {
   linkProjectGallery,
   listGalleries,
   listProjects,
+  type PhotographerUser,
   type ProjectActivity,
   type ProjectGallery,
   type ProjectRecord,
@@ -37,6 +39,7 @@ export default function PhotographerProjectsPage() {
   const currentProjectId = useRef(projectId);
   currentProjectId.current = projectId;
 
+  const [user, setUser] = useState<PhotographerUser | null>(null);
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [project, setProject] = useState<ProjectRecord | null>(null);
   const [clients, setClients] = useState<
@@ -72,6 +75,7 @@ export default function PhotographerProjectsPage() {
         navigate("/photographer/select-studio", { replace: true });
         return;
       }
+      setUser(me.user);
 
       const manager = me.user.role === "owner" || me.user.role === "admin";
       setCanManage(manager);
@@ -240,24 +244,10 @@ export default function PhotographerProjectsPage() {
   };
 
   return (
-    <main className="page-shell studio-library">
-      <nav className="studio-masthead" aria-label="Studio navigation">
-        <Link to="/photographer/dashboard" className="studio-wordmark">
-          mj<span>studio / workspace</span>
-        </Link>
-        <div className="flex flex-wrap items-center gap-4">
-          <Link to="/photographer/projects" className="tiny-link">
-            Projects
-          </Link>
-          <Link to="/photographer/galleries" className="tiny-link">
-            Galleries
-          </Link>
-          <Link to="/photographer/dashboard" className="tiny-link">
-            ← Dashboard
-          </Link>
-        </div>
-      </nav>
-
+    <StudioShell
+      user={user}
+      mainClassName="page-shell studio-library"
+    >
       <header className="library-heading">
         <div>
           <p className="eyebrow">The studio / Projects</p>
@@ -311,10 +301,10 @@ export default function PhotographerProjectsPage() {
                 >
                   Project overview
                 </h2>
-                <p className="mt-1 text-sm opacity-70">
+                <p className="mt-1 text-sm text-ma-muted">
                   Client: {project.clientName ?? "Client record"}
                 </p>
-                <p className="mt-1 text-sm opacity-60">
+                <p className="mt-1 text-sm text-ma-muted">
                   {(project.galleries ?? []).length} linked{" "}
                   {(project.galleries ?? []).length === 1
                     ? "gallery"
@@ -356,7 +346,7 @@ export default function PhotographerProjectsPage() {
               ) : null}
             </div>
             {!canManage ? (
-              <p className="mt-4 text-sm opacity-60">
+              <p className="mt-4 text-sm text-ma-muted">
                 You can view this project. Only studio owners and admins can
                 change project details or gallery links.
               </p>
@@ -372,7 +362,7 @@ export default function PhotographerProjectsPage() {
               <h2 id="linked-galleries-title" className="text-xl font-semibold">
                 Linked galleries
               </h2>
-              <p className="mt-1 text-sm opacity-60">
+              <p className="mt-1 text-sm text-ma-muted">
                 A project groups galleries; it does not change who can access
                 them.
               </p>
@@ -391,7 +381,7 @@ export default function PhotographerProjectsPage() {
                       >
                         {gallery.name}
                       </Link>
-                      <p className="text-sm opacity-60">
+                      <p className="text-sm text-ma-muted">
                         {gallery.publicationStatus ??
                           gallery.workflowStatus ??
                           "Gallery"}
@@ -434,7 +424,7 @@ export default function PhotographerProjectsPage() {
                 ))}
               </ul>
             ) : (
-              <p className="py-6 text-sm opacity-60">
+              <p className="py-6 text-sm text-ma-muted">
                 No linked galleries are visible in this project yet.
               </p>
             )}
@@ -470,14 +460,14 @@ export default function PhotographerProjectsPage() {
               </form>
             ) : null}
             {canManage && project.status === "archived" ? (
-              <p className="mt-4 text-sm opacity-60">
+              <p className="mt-4 text-sm text-ma-muted">
                 Archived projects cannot receive new galleries.
               </p>
             ) : null}
             {canManage &&
             project.status !== "archived" &&
             availableGalleries.length === 0 ? (
-              <p className="mt-2 text-xs opacity-50">
+              <p className="mt-2 text-xs text-ma-muted">
                 No unlinked galleries for this client are available in your
                 gallery list.
               </p>
@@ -495,7 +485,7 @@ export default function PhotographerProjectsPage() {
                 {project.activity.map((event) => (
                   <li key={event.id} className="flex flex-wrap gap-x-2">
                     <span>{describeActivity(event, project.galleries)}</span>
-                    <time className="opacity-60" dateTime={event.createdAt}>
+                    <time className="text-ma-muted" dateTime={event.createdAt}>
                       {new Date(event.createdAt).toLocaleString()}
                     </time>
                   </li>
@@ -562,7 +552,7 @@ export default function PhotographerProjectsPage() {
                   </button>
                 </form>
               ) : (
-                <p className="mt-3 text-sm opacity-60">
+                <p className="mt-3 text-sm text-ma-muted">
                   Add a client to your studio before creating a project.
                 </p>
               )}
@@ -579,7 +569,7 @@ export default function PhotographerProjectsPage() {
                     >
                       <span>
                         <strong className="block">{item.name}</strong>
-                        <span className="text-sm opacity-60">
+                        <span className="text-sm text-ma-muted">
                           {item.clientName ?? "Client"} ·{" "}
                           {canManage
                             ? `${item.galleryCount ?? 0} ${(item.galleryCount ?? 0) === 1 ? "gallery" : "galleries"}`
@@ -607,7 +597,7 @@ export default function PhotographerProjectsPage() {
           )}
         </div>
       )}
-    </main>
+    </StudioShell>
   );
 }
 

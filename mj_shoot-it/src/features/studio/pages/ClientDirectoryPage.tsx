@@ -5,7 +5,8 @@ import {
   useMemo,
   useState,
 } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import { StudioShell } from "@/components/StudioShell";
 import {
   ApiError,
   type ClientRecord,
@@ -22,6 +23,7 @@ type ConsentStatus = "unknown" | "opted_in" | "opted_out";
 
 export default function ClientDirectoryPage() {
   const navigate = useNavigate();
+  const [user, setUser] = useState<PhotographerUser | null>(null);
   const [clients, setClients] = useState<ClientRecord[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [query, setQuery] = useState("");
@@ -67,6 +69,7 @@ export default function ClientDirectoryPage() {
         navigate("/photographer/select-studio", { replace: true });
         return;
       }
+      setUser(me.user);
       setCanEdit(me.user.role === "owner" || me.user.role === "admin");
       const roster = await loadStudioClients();
       setClients(roster);
@@ -141,21 +144,10 @@ export default function ClientDirectoryPage() {
   };
 
   return (
-    <main className="page-shell studio-library">
-      <nav className="studio-masthead" aria-label="Studio navigation">
-        <Link to="/photographer/dashboard" className="studio-wordmark">
-          mj<span>studio / workspace</span>
-        </Link>
-        <div className="flex flex-wrap items-center gap-4">
-          <Link to="/photographer/galleries" className="tiny-link">
-            Galleries
-          </Link>
-          <Link to="/photographer/dashboard" className="tiny-link">
-            ← Dashboard
-          </Link>
-        </div>
-      </nav>
-
+    <StudioShell
+      user={user}
+      mainClassName="page-shell studio-library"
+    >
       <header className="library-heading">
         <div>
           <p className="eyebrow">The studio / Clients</p>
@@ -191,7 +183,7 @@ export default function ClientDirectoryPage() {
                 autoComplete="off"
               />
             </label>
-            <p className="my-3 text-sm opacity-60">
+            <p className="my-3 text-sm text-ma-muted">
               {filtered.length} matching clients
             </p>
             {filtered.length ? (
@@ -213,7 +205,7 @@ export default function ClientDirectoryPage() {
                       }`}
                     >
                       <strong className="block truncate">{client.name}</strong>
-                      <span className="block truncate text-sm opacity-60">
+                      <span className="block truncate text-sm text-ma-muted">
                         {client.email || client.phone || "No contact details"}
                       </span>
                     </button>
@@ -221,7 +213,7 @@ export default function ClientDirectoryPage() {
                 ))}
               </ul>
             ) : (
-              <p className="py-8 text-center text-sm opacity-60">
+              <p className="py-8 text-center text-sm text-ma-muted">
                 {clients.length
                   ? "No clients match this search."
                   : "No clients have been added yet."}
@@ -376,13 +368,13 @@ export default function ClientDirectoryPage() {
                 <ClientRelationshipHistory clientId={selected.clientId} />
               </>
             ) : (
-              <div className="py-12 text-center text-sm opacity-60">
+              <div className="py-12 text-center text-sm text-ma-muted">
                 Select a client to view their details.
               </div>
             )}
           </section>
         </div>
       )}
-    </main>
+    </StudioShell>
   );
 }

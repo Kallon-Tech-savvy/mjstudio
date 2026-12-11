@@ -1,8 +1,9 @@
-import { ArrowLeft, ArrowUpRight, Plus } from "lucide-react";
+import { ArrowUpRight, Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { CollectionControls } from "@/components/CollectionControls";
 import { StatusBadge } from "@/components/StatusBadge";
+import { StudioShell } from "@/components/StudioShell";
 import { Icon } from "@/design-system/Icon";
 import {
   ApiError,
@@ -10,13 +11,16 @@ import {
   type GalleryRecord,
   getPhotographerMe,
   listGalleries,
+  type PhotographerUser,
 } from "@/lib/api";
 import type { GalleryFilters } from "@/lib/collection-filters";
 import { loadStudioClients } from "@/lib/load-studio-clients";
+import { hasStudioManagerAccess } from "@/lib/studio-roles";
 import { NewGalleryForm } from "../components/NewGalleryForm";
 
 export default function PhotographerGalleriesPage() {
   const navigate = useNavigate();
+  const [user, setUser] = useState<PhotographerUser | null>(null);
   const [galleries, setGalleries] = useState<GalleryRecord[]>([]);
   const [clients, setClients] = useState<ClientRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -57,6 +61,7 @@ export default function PhotographerGalleriesPage() {
           navigate("/photographer/login", { replace: true });
           return;
         }
+        setUser(me.user);
         const [response, clientResponse] = await Promise.all([
           listGalleries(targetPage, 20, filters),
           loadStudioClients(),
@@ -100,18 +105,16 @@ export default function PhotographerGalleriesPage() {
     };
   }, [load]);
 
-  const showCreator = creating || (loaded && collectionEmpty && !hasFilters);
+  const canCreateGallery = hasStudioManagerAccess(user?.role);
+  const showCreator =
+    canCreateGallery &&
+    (creating || (loaded && collectionEmpty && !hasFilters));
 
   return (
-    <main className="page-shell studio-library">
-      <nav className="studio-masthead" aria-label="Studio navigation">
-        <Link to="/photographer/dashboard" className="studio-wordmark">
-          mj<span>studio / workspace</span>
-        </Link>
-        <Link to="/photographer/dashboard" className="tiny-link">
-          <Icon icon={ArrowLeft} size="sm" /> Dashboard
-        </Link>
-      </nav>
+    <StudioShell
+      user={user}
+      mainClassName="page-shell studio-library"
+    >
       <header className="library-heading">
         <div>
           <h1>{showCreator ? "New gallery" : "Galleries"}</h1>
@@ -121,7 +124,7 @@ export default function PhotographerGalleriesPage() {
               : "Prepare galleries, collect selections and deliver photos."}
           </p>
         </div>
-        {!loading && !error && !showCreator ? (
+        {!loading && !error && !showCreator && canCreateGallery ? (
           <button
             type="button"
             className="primary-button"
@@ -202,9 +205,15 @@ export default function PhotographerGalleriesPage() {
               <div className="library-empty">
                 <span aria-hidden="true">01 /</span>
                 <div>
-                  <h3>No galleries yet.</h3>
+                  <h3>
+                    {canCreateGallery
+                      ? "No galleries yet."
+                      : "No galleries shared with you yet."}
+                  </h3>
                   <p className="muted">
-                    Create a gallery to start with a client.
+                    {canCreateGallery
+                      ? "Create a gallery to start with a client."
+                      : "Galleries shared with your account by a studio owner or admin will appear here."}
                   </p>
                 </div>
               </div>
@@ -287,6 +296,6 @@ export default function PhotographerGalleriesPage() {
           </section>
         </>
       ) : null}
-    </main>
+    </StudioShell>
   );
 }

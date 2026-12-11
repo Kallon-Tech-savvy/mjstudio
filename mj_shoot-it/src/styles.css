@@ -118,7 +118,9 @@ textarea {
 .studio-gallery-workspace #photo-upload,
 .studio-gallery-workspace .gallery-settings-panel,
 .studio-gallery-workspace section[aria-label="Saved photographs"],
+.studio-gallery-workspace #team-access,
 .studio-gallery-workspace #client-access,
+.studio-gallery-workspace #access-history,
 .studio-gallery-workspace #gallery-publication,
 .studio-gallery-workspace .studio-selection-review,
 .studio-gallery-workspace .studio-delivery-section,
@@ -134,7 +136,9 @@ textarea {
 .studio-gallery-workspace .gallery-settings-panel,
 .studio-gallery-workspace #photo-upload,
 .studio-gallery-workspace section[aria-label="Saved photographs"],
+.studio-gallery-workspace #team-access,
 .studio-gallery-workspace #client-access,
+.studio-gallery-workspace #access-history,
 .studio-gallery-workspace #gallery-publication,
 .studio-gallery-workspace .studio-selection-review,
 .studio-gallery-workspace .studio-delivery-section,
@@ -344,11 +348,43 @@ textarea:focus-visible {
   margin-bottom: 0;
 }
 
-.stack {
+.stack,
+.form-stack {
   display: flex;
   flex-direction: column;
   gap: 18px;
   margin-top: 20px;
+}
+
+.plain-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  margin: 16px 0 0;
+  padding: 0;
+}
+
+.plain-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  line-height: 1.5;
+}
+
+.plain-list > li:last-child {
+  border-bottom: 0;
+}
+
+.plain-list select {
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--panel-bg);
+  color: var(--color-forest);
 }
 
 .field {
@@ -440,6 +476,17 @@ textarea:focus-visible {
   color: var(--danger);
   border-radius: var(--radius-control);
   padding: 14px 16px;
+}
+
+.success-box,
+.success-message {
+  display: block;
+  border: 1px solid var(--state-success-border);
+  background: var(--state-success-bg-quiet);
+  color: var(--state-success-ink);
+  border-radius: var(--radius-control);
+  padding: 14px 16px;
+  margin-bottom: 16px;
 }
 
 .dashboard-shell {
@@ -558,6 +605,12 @@ textarea:focus-visible {
   border-bottom: 1px solid var(--line);
   border-radius: 0;
   background: transparent;
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+
+.interactive-row:hover {
+  background: var(--color-stone);
+  border-radius: var(--radius-control);
 }
 
 .list-row div {
@@ -664,6 +717,7 @@ textarea:focus-visible {
 .photo-thumb {
   overflow: hidden;
   aspect-ratio: 4 / 3;
+  border-radius: var(--radius-md);
   background: var(--neutral-050);
   margin-bottom: 14px;
 }
@@ -812,8 +866,11 @@ textarea:focus-visible {
   max-height: calc(100vh - 48px);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
   background: var(--ink-dark);
   color: var(--color-white);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
 }
 
 .viewer-toolbar,
@@ -854,6 +911,7 @@ textarea:focus-visible {
 
 .viewer-close {
   border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--color-white);
   min-height: 36px;
@@ -875,6 +933,7 @@ textarea:focus-visible {
   .viewer-panel {
     width: 100%;
     max-height: 100vh;
+    border-radius: 0;
   }
 }
 
@@ -1175,6 +1234,7 @@ textarea:focus-visible {
 .viewer-select {
   min-height: 42px;
   border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
   padding: 0 14px;
   background: transparent;
   color: var(--color-white);
@@ -1260,6 +1320,9 @@ textarea:focus-visible {
 .selection-bar-note {
   color: var(--on-dark-faint);
   font-size: 13px;
+}
+.selection-bar .muted {
+  color: var(--on-dark-faint);
 }
 .selection-review-link {
   white-space: nowrap;
@@ -1381,7 +1444,9 @@ textarea:focus-visible {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  border-radius: var(--radius-xl);
   background: var(--panel-bg);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
 }
 
 .studio-photo-viewer-toolbar,
@@ -1599,7 +1664,7 @@ textarea:focus-visible {
   padding: 4px 10px;
   font-size: 0.75rem;
   font-weight: 600;
-  border-radius: 2px;
+  border-radius: var(--radius-full);
 }
 
 .status-badge.status-approved,
@@ -1628,10 +1693,10 @@ textarea:focus-visible {
 }
 
 .status-tag {
-  font-size: 0.7rem;
-  padding: 2px 6px;
-  border-radius: 2px;
-  font-weight: 500;
+  font-size: 0.72rem;
+  padding: 3px 8px;
+  border-radius: var(--radius-full);
+  font-weight: 600;
 }
 
 .proofing-actions-panel h3 {
@@ -1688,6 +1753,15 @@ textarea:focus-visible {
   --studio-ink: var(--color-forest);
   --studio-green: var(--brand-dark);
   padding-top: 20px;
+}
+.studio-library > .panel {
+  padding: clamp(20px, 3vw, 28px);
+}
+.studio-library > .panel + .panel {
+  margin-top: 20px;
+}
+.studio-library > .panel h2 {
+  margin-bottom: 8px;
 }
 .studio-masthead {
   display: flex;
@@ -1825,12 +1899,12 @@ textarea:focus-visible {
 }
 .creation-stage .field input,
 .creation-stage input {
-  min-height: 50px;
+  min-height: 46px;
   border: 1px solid var(--control-border);
-  border-radius: 5px;
+  border-radius: var(--radius-control);
   background: var(--color-white);
   color: var(--color-forest);
-  padding: 12px 14px;
+  padding: 11px 14px;
   width: 100%;
 }
 .creation-stage input::placeholder {
@@ -2247,6 +2321,10 @@ textarea:focus-visible {
   overflow: auto;
   padding: var(--space-6);
   margin: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--panel-bg);
+  box-shadow: var(--shadow);
 }
 .studio-photo-review-modal::backdrop {
   background: rgba(0, 0, 0, 0.65);
@@ -2327,6 +2405,7 @@ button.studio-selection-card {
   resize: vertical;
   padding: 12px;
   border: 1px solid var(--neutral-650);
+  border-radius: var(--radius-control);
   background: rgba(255, 255, 255, 0.06);
   color: inherit;
   font: inherit;
@@ -2344,6 +2423,7 @@ button.studio-selection-card {
   min-height: 44px;
   padding: 8px 14px;
   border: 1px solid var(--neutral-650);
+  border-radius: var(--radius-control);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -3402,7 +3482,7 @@ button:enabled:active {
   color: var(--color-forest);
 }
 .client-access-shell .field input {
-  padding-inline: 24px;
+  padding-inline: 14px;
 }
 .auth-layout-content .field small,
 .auth-layout-content .field-help {
@@ -3537,6 +3617,7 @@ button:enabled:active {
 /* Stakeholder Review Mode */
 .review-page{width:min(1120px,calc(100% - 40px));margin:0 auto;padding:24px 0 64px}
 .review-header,.review-header nav,.review-hero-actions{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.review-header{min-height:80px;border-bottom:1px solid var(--line)}
 .review-header nav{justify-content:flex-end;flex-wrap:wrap}
 .review-hero{padding:clamp(56px,9vw,112px) 0 64px;border-bottom:1px solid var(--line)}
 .review-hero h1{max-width:850px;font-size:clamp(2.7rem,7vw,5.8rem)}
@@ -3558,7 +3639,7 @@ button:enabled:active {
 .review-roadmap-item{display:grid;grid-template-columns:100px 1fr;gap:20px;padding:20px 0;border-top:1px solid var(--line)}
 .review-roadmap-item>span{color:var(--brand-dark);font-size:.78rem;font-weight:700}
 .review-roadmap-item h3{margin-top:0}
-.review-footer{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;padding-top:28px}
+.review-footer{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;padding-top:28px;border-top:1px solid var(--line)}
 .review-footer p{max-width:720px;color:var(--color-ink);font-size:.9rem;line-height:1.7}
 @media(max-width:720px){.review-page{width:min(100% - 32px,1120px)}.review-header{align-items:flex-start}.review-header nav{gap:10px}.review-hero{padding:64px 0 44px}.review-capability-grid,.review-role-list{grid-template-columns:1fr}.review-section-heading,.review-footer{align-items:flex-start;flex-direction:column}.review-roadmap-item{grid-template-columns:1fr;gap:8px}}
 @media(prefers-reduced-motion:reduce){.review-page *,.review-page *:before,.review-page *:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
