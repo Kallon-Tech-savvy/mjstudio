@@ -267,10 +267,15 @@ export default function StudioSettingsPage() {
           </div>
 
           {activeTab === "studio" ? (
-            <section className="panel" aria-labelledby="studio-settings-heading">
+            <section
+              className="panel"
+              aria-labelledby="studio-settings-heading"
+            >
               <div className="panel-header compact-header">
                 <div>
-                  <p className="eyebrow">Studio identity &amp; gallery defaults</p>
+                  <p className="eyebrow">
+                    Studio identity &amp; gallery defaults
+                  </p>
                   <h2 id="studio-settings-heading">
                     {studio?.name ?? "Studio settings"}
                   </h2>
@@ -346,7 +351,10 @@ export default function StudioSettingsPage() {
                     </label>
                   </div>
 
-                  <label className="field compact-field" htmlFor="settings-expiry-days">
+                  <label
+                    className="field compact-field"
+                    htmlFor="settings-expiry-days"
+                  >
                     <span>Default client link expiry (days, optional)</span>
                     <input
                       id="settings-expiry-days"
@@ -369,7 +377,9 @@ export default function StudioSettingsPage() {
                   </label>
 
                   <fieldset className="gallery-controls">
-                    <legend>Default client permissions for new galleries</legend>
+                    <legend>
+                      Default client permissions for new galleries
+                    </legend>
                     <label className="download-choice">
                       <input
                         type="checkbox"
@@ -423,7 +433,10 @@ export default function StudioSettingsPage() {
           ) : null}
 
           {activeTab === "account" ? (
-            <section className="panel" aria-labelledby="account-settings-heading">
+            <section
+              className="panel"
+              aria-labelledby="account-settings-heading"
+            >
               <div className="panel-header compact-header">
                 <div>
                   <p className="eyebrow">Signed-in account</p>
@@ -485,7 +498,9 @@ export default function StudioSettingsPage() {
               <div className="panel-header compact-header">
                 <div>
                   <p className="eyebrow">Role-based access</p>
-                  <h2 id="permissions-heading">Studio roles &amp; permissions</h2>
+                  <h2 id="permissions-heading">
+                    Studio roles &amp; permissions
+                  </h2>
                   <p className="muted">
                     Permissions are enforced by the server on every request.
                     Gallery-specific sharing is managed separately inside each
@@ -504,13 +519,17 @@ export default function StudioSettingsPage() {
                       <th scope="col">Capability</th>
                       <th
                         scope="col"
-                        className={user?.role === "owner" ? "is-current-role" : ""}
+                        className={
+                          user?.role === "owner" ? "is-current-role" : ""
+                        }
                       >
                         Owner
                       </th>
                       <th
                         scope="col"
-                        className={user?.role === "admin" ? "is-current-role" : ""}
+                        className={
+                          user?.role === "admin" ? "is-current-role" : ""
+                        }
                       >
                         Admin
                       </th>
@@ -552,7 +571,9 @@ export default function StudioSettingsPage() {
                         </td>
                         <td
                           className={
-                            user?.role === "photographer" ? "is-current-role" : ""
+                            user?.role === "photographer"
+                              ? "is-current-role"
+                              : ""
                           }
                         >
                           <PermissionCell value={row.photographer} />

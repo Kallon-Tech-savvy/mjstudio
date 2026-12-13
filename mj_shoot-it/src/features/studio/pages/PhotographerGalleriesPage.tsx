@@ -111,10 +111,7 @@ export default function PhotographerGalleriesPage() {
     (creating || (loaded && collectionEmpty && !hasFilters));
 
   return (
-    <StudioShell
-      user={user}
-      mainClassName="page-shell studio-library"
-    >
+    <StudioShell user={user} mainClassName="page-shell studio-library">
       <header className="library-heading">
         <div>
           <h1>{showCreator ? "New gallery" : "Galleries"}</h1>
