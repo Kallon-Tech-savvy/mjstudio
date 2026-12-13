@@ -1,10 +1,4 @@
-import {
-  ChevronDown,
-  LogOut,
-  Repeat,
-  Settings,
-  Shield,
-} from "lucide-react";
+import { ChevronDown, LogOut, Repeat, Settings, Shield } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Icon } from "@/design-system/Icon";
@@ -25,12 +19,32 @@ type StudioShellProps = {
 };
 
 const NAV_TABS = [
-  { to: "/photographer/dashboard", label: "Dashboard", match: "/photographer/dashboard" },
-  { to: "/photographer/galleries", label: "Galleries", match: "/photographer/galleries" },
-  { to: "/photographer/projects", label: "Projects", match: "/photographer/projects" },
-  { to: "/photographer/clients", label: "Clients", match: "/photographer/clients" },
+  {
+    to: "/photographer/dashboard",
+    label: "Dashboard",
+    match: "/photographer/dashboard",
+  },
+  {
+    to: "/photographer/galleries",
+    label: "Galleries",
+    match: "/photographer/galleries",
+  },
+  {
+    to: "/photographer/projects",
+    label: "Projects",
+    match: "/photographer/projects",
+  },
+  {
+    to: "/photographer/clients",
+    label: "Clients",
+    match: "/photographer/clients",
+  },
   { to: "/photographer/team", label: "Team", match: "/photographer/team" },
-  { to: "/photographer/settings", label: "Settings", match: "/photographer/settings" },
+  {
+    to: "/photographer/settings",
+    label: "Settings",
+    match: "/photographer/settings",
+  },
 ] as const;
 
 function initialsFor(name?: string | null): string {
@@ -93,6 +107,7 @@ export function StudioShell({
     };
   }, [propUser, propStudioName]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: close the menu whenever the route changes
   useEffect(() => {
     setMenuOpen(false);
   }, [pathname]);
@@ -138,7 +153,11 @@ export function StudioShell({
       <header className="studio-topbar">
         <div className="studio-topbar-inner">
           <div className="studio-topbar-brand">
-            <Link to="/photographer/dashboard" className="home-logo" aria-label="mjSTUDIO dashboard">
+            <Link
+              to="/photographer/dashboard"
+              className="home-logo"
+              aria-label="mjSTUDIO dashboard"
+            >
               mj<span>STUDIO</span>
             </Link>
             {studioName ? (
@@ -148,7 +167,10 @@ export function StudioShell({
             ) : null}
           </div>
 
-          <nav className="studio-topbar-tabs" aria-label="Studio workspace navigation">
+          <nav
+            className="studio-topbar-tabs"
+            aria-label="Studio workspace navigation"
+          >
             {NAV_TABS.map((tab) => {
               const active =
                 pathname === tab.match ||
@@ -193,7 +215,11 @@ export function StudioShell({
             </button>
 
             {menuOpen ? (
-              <div className="studio-user-dropdown" role="menu" aria-label="Account and role menu">
+              <div
+                className="studio-user-dropdown"
+                role="menu"
+                aria-label="Account and role menu"
+              >
                 <div className="studio-user-dropdown-header">
                   <div>
                     <strong>{user?.displayName ?? "Studio account"}</strong>
@@ -209,7 +235,9 @@ export function StudioShell({
                     Workspace: <strong>{studioName}</strong>
                   </p>
                 ) : null}
-                <p className="studio-user-dropdown-summary">{roleMeta.summary}</p>
+                <p className="studio-user-dropdown-summary">
+                  {roleMeta.summary}
+                </p>
                 <div className="studio-user-dropdown-links">
                   <Link
                     to="/photographer/settings"

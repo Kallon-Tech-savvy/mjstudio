@@ -134,10 +134,7 @@ export default function StudioTeamPage() {
   }
 
   return (
-    <StudioShell
-      user={user}
-      mainClassName="page-shell studio-library"
-    >
+    <StudioShell user={user} mainClassName="page-shell studio-library">
       <header className="library-heading">
         <div>
           <p className="eyebrow">Studio</p>
@@ -147,7 +144,10 @@ export default function StudioTeamPage() {
             when the studio gives them that gallery.
           </p>
         </div>
-        <Link to="/photographer/settings?tab=permissions" className="secondary-button">
+        <Link
+          to="/photographer/settings?tab=permissions"
+          className="secondary-button"
+        >
           View role permissions
         </Link>
       </header>

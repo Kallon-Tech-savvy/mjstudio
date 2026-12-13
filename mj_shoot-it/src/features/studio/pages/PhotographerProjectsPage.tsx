@@ -244,10 +244,7 @@ export default function PhotographerProjectsPage() {
   };
 
   return (
-    <StudioShell
-      user={user}
-      mainClassName="page-shell studio-library"
-    >
+    <StudioShell user={user} mainClassName="page-shell studio-library">
       <header className="library-heading">
         <div>
           <p className="eyebrow">The studio / Projects</p>
