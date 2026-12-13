@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
-import { type ClientHistory, getClientHistory } from "@/lib/api";
+import {
+  type ClientHistory,
+  getClientHistory,
+  inquirySourceLabels,
+} from "@/lib/api";
 
 const day = (value: string | null) =>
   value ? new Date(value).toLocaleDateString() : null;
@@ -46,6 +50,11 @@ export function ClientRelationshipHistory({ clientId }: { clientId: string }) {
           ? "No galleries you can open yet."
           : `${summary.galleryCount} ${summary.galleryCount === 1 ? "gallery" : "galleries"}, ${summary.deliveredCount} delivered${summary.isRepeatClient ? " · returning client" : ""}${day(summary.firstGalleryAt) ? ` · first gallery ${day(summary.firstGalleryAt)}` : ""}`}
       </p>
+      {summary.inquirySource ? (
+        <p className="text-sm opacity-70">
+          Found you through: {inquirySourceLabels[summary.inquirySource]}
+        </p>
+      ) : null}
       <p className="text-xs opacity-60">
         Only galleries you already have access to are counted.
       </p>

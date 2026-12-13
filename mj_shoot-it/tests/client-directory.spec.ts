@@ -129,6 +129,7 @@ test("the client record shows a relationship history without extra access", asyn
             firstGalleryAt: "2026-10-01T10:00:00Z",
             lastDeliveredAt: "2026-11-01T10:00:00Z",
             isRepeatClient: true,
+            inquirySource: "whatsapp",
           },
           engagements: [
             {
@@ -162,6 +163,7 @@ test("the client record shows a relationship history without extra access", asyn
   const history = page.getByRole("region", { name: "Relationship history" });
   await expect(history).toContainText("2 galleries, 1 delivered");
   await expect(history).toContainText("returning client");
+  await expect(history).toContainText("Found you through: WhatsApp");
   await expect(history).toContainText("Baby shoot · Selection received");
   await expect(history).toContainText("Wedding · Delivered");
   await expect(history).toContainText(
@@ -176,4 +178,26 @@ test("a client record still works when the history cannot be loaded", async ({
   await page.getByRole("button", { name: /Aminata Koroma/ }).click();
   await expect(page.getByLabel("Client name")).toHaveValue("Aminata Koroma");
   await expect(page.getByText("Relationship history")).toHaveCount(0);
+});
+
+test("the owner records how a client found the studio, and it is sent only when changed", async ({
+  page,
+}) => {
+  const updates = await openDirectory(page);
+  await page.getByRole("button", { name: /Aminata Koroma/ }).click();
+  const select = page.getByLabel("How did this client find you? (optional)");
+  await expect(select).toHaveValue("");
+  await page.getByRole("button", { name: "Save client" }).click();
+  await expect(page.getByText("Client details saved.")).toBeVisible();
+  expect(updates.some((body) => "inquirySource" in (body as object))).toBe(
+    false,
+  );
+  await select.selectOption("client_referral");
+  await page.getByRole("button", { name: "Save client" }).click();
+  await expect.poll(() => updates.length).toBe(2);
+  expect(updates[1]).toMatchObject({ inquirySource: "client_referral" });
+  await select.selectOption("");
+  await page.getByRole("button", { name: "Save client" }).click();
+  await expect.poll(() => updates.length).toBe(3);
+  expect(updates[2]).toMatchObject({ inquirySource: null });
 });

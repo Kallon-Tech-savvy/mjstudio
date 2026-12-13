@@ -13,6 +13,9 @@ export function validatePage(page: number, limit: number) {
   }
 }
 
+export const inquirySources = ['client_referral', 'partner_referral', 'whatsapp', 'instagram', 'facebook', 'walk_in', 'website', 'other'] as const;
+export type InquirySource = (typeof inquirySources)[number];
+
 export class CatalogService {
   constructor(
     private readonly database: Database,
@@ -24,7 +27,7 @@ export class CatalogService {
     const offset = (page - 1) * limit;
     const [items, count] = await Promise.all([
       this.database.query(
-        `SELECT id, name, email, phone, preferred_contact_channel AS "preferredContactChannel", contact_consent_status AS "contactConsentStatus", contact_consent_recorded_at AS "contactConsentRecordedAt", contact_consent_source AS "contactConsentSource", created_at AS "createdAt"
+        `SELECT id, name, email, phone, preferred_contact_channel AS "preferredContactChannel", contact_consent_status AS "contactConsentStatus", contact_consent_recorded_at AS "contactConsentRecordedAt", contact_consent_source AS "contactConsentSource", inquiry_source AS "inquirySource", created_at AS "createdAt"
            FROM clients WHERE studio_id = $1 ORDER BY created_at DESC, id LIMIT $2 OFFSET $3`, [actor.studioId, limit, offset]),
       this.database.query<{ count: string }>('SELECT COUNT(*)::text AS count FROM clients WHERE studio_id = $1', [actor.studioId]),
     ]);
@@ -33,7 +36,7 @@ export class CatalogService {
 
   async getClient(actor: PhotographerContext, clientId: string) {
     const result = await this.database.query(
-      `SELECT id, name, email, phone, preferred_contact_channel AS "preferredContactChannel", contact_consent_status AS "contactConsentStatus", contact_consent_recorded_at AS "contactConsentRecordedAt", contact_consent_source AS "contactConsentSource", created_at AS "createdAt", updated_at AS "updatedAt"
+      `SELECT id, name, email, phone, preferred_contact_channel AS "preferredContactChannel", contact_consent_status AS "contactConsentStatus", contact_consent_recorded_at AS "contactConsentRecordedAt", contact_consent_source AS "contactConsentSource", inquiry_source AS "inquirySource", created_at AS "createdAt", updated_at AS "updatedAt"
          FROM clients WHERE id = $1 AND studio_id = $2`, [clientId, actor.studioId]);
     if (!result.rows[0]) throw new NotFoundError('CLIENT_NOT_FOUND', 'Client not found.');
     return result.rows[0];
@@ -46,7 +49,7 @@ export class CatalogService {
    * summary counts only those.
    */
   async getClientHistory(actor: PhotographerContext, clientId: string) {
-    await this.getClient(actor, clientId);
+    const client = await this.getClient(actor, clientId);
     const result = await this.database.query(
       `SELECT g.id, g.name, g.publication_status AS "publicationStatus", g.workflow_status AS "workflowStatus",
               g.created_at AS "createdAt", g.published_at AS "publishedAt", g.archived_at AS "archivedAt",
@@ -72,12 +75,13 @@ export class CatalogService {
         lastDeliveredAt: delivered.length ? new Date(Math.max(...delivered.map((row) => new Date(row.deliveredAt as Date).getTime()))) : null,
         // Returning client: more than one gallery created for them.
         isRepeatClient: engagements.length > 1,
+        inquirySource: (client.inquirySource as InquirySource | null) ?? null,
       },
       engagements,
     };
   }
 
-  async createClient(actor: PhotographerContext, input: { name: string; email?: string; phone?: string; preferredContactChannel?: 'none' | 'whatsapp' | 'email'; contactConsentStatus?: 'unknown' | 'opted_in' | 'opted_out'; contactConsentSource?: string }) {
+  async createClient(actor: PhotographerContext, input: { name: string; email?: string; phone?: string; preferredContactChannel?: 'none' | 'whatsapp' | 'email'; contactConsentStatus?: 'unknown' | 'opted_in' | 'opted_out'; contactConsentSource?: string; inquirySource?: InquirySource | null }) {
     if (!['owner', 'admin'].includes(actor.role)) throw new ForbiddenError('Client creation is not permitted for this studio role.');
     const name = input.name.trim();
     if (!name || name.length > 200) throw new ValidationError('INVALID_CLIENT_DATA', 'Client name must be between 1 and 200 characters.');
@@ -86,14 +90,14 @@ export class CatalogService {
     const consent = input.contactConsentStatus ?? 'unknown';
     if (consent === 'opted_in' && (channel === 'none' || (channel === 'email' && !input.email) || (channel === 'whatsapp' && !phone))) throw new ValidationError('INVALID_CONTACT_CONSENT', 'An opted-in contact needs a preferred channel and matching contact detail.');
     const result = await this.database.query(
-      `INSERT INTO clients (id, studio_id, name, email, phone, preferred_contact_channel, contact_consent_status, contact_consent_recorded_at, contact_consent_source)
-       VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, CASE WHEN $6 = 'unknown' THEN NULL ELSE NOW() END, $7)
-       RETURNING id, name, email, phone, preferred_contact_channel AS "preferredContactChannel", contact_consent_status AS "contactConsentStatus", contact_consent_recorded_at AS "contactConsentRecordedAt", contact_consent_source AS "contactConsentSource", created_at AS "createdAt"`,
-      [actor.studioId, name, input.email?.trim() || null, phone, channel, consent, input.contactConsentSource?.trim() || null]);
+      `INSERT INTO clients (id, studio_id, name, email, phone, preferred_contact_channel, contact_consent_status, contact_consent_recorded_at, contact_consent_source, inquiry_source)
+       VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, CASE WHEN $6 = 'unknown' THEN NULL ELSE NOW() END, $7, $8)
+       RETURNING id, name, email, phone, preferred_contact_channel AS "preferredContactChannel", contact_consent_status AS "contactConsentStatus", contact_consent_recorded_at AS "contactConsentRecordedAt", contact_consent_source AS "contactConsentSource", inquiry_source AS "inquirySource", created_at AS "createdAt"`,
+      [actor.studioId, name, input.email?.trim() || null, phone, channel, consent, input.contactConsentSource?.trim() || null, input.inquirySource ?? null]);
     return result.rows[0];
   }
 
-  async updateClient(actor: PhotographerContext, clientId: string, input: { name?: string; email?: string | null; phone?: string | null; preferredContactChannel?: 'none' | 'whatsapp' | 'email'; contactConsentStatus?: 'unknown' | 'opted_in' | 'opted_out'; contactConsentSource?: string | null }) {
+  async updateClient(actor: PhotographerContext, clientId: string, input: { name?: string; email?: string | null; phone?: string | null; preferredContactChannel?: 'none' | 'whatsapp' | 'email'; contactConsentStatus?: 'unknown' | 'opted_in' | 'opted_out'; contactConsentSource?: string | null; inquirySource?: InquirySource | null }) {
     if (!['owner', 'admin'].includes(actor.role)) throw new ForbiddenError('Client updates are not permitted for this studio role.');
     if (Object.values(input).every((value) => value === undefined)) throw new ValidationError('INVALID_CLIENT_DATA', 'At least one editable field is required.');
     if (input.name !== undefined && (!input.name.trim() || input.name.trim().length > 200)) throw new ValidationError('INVALID_CLIENT_DATA', 'Client name must be between 1 and 200 characters.');
@@ -109,9 +113,10 @@ export class CatalogService {
            preferred_contact_channel = CASE WHEN $8 THEN $9 ELSE preferred_contact_channel END,
            contact_consent_status = CASE WHEN $10 THEN $11 ELSE contact_consent_status END,
            contact_consent_recorded_at = CASE WHEN $10 THEN CASE WHEN $11 = 'unknown' THEN NULL ELSE NOW() END ELSE contact_consent_recorded_at END,
-           contact_consent_source = CASE WHEN $12 THEN $13 ELSE contact_consent_source END, updated_at = NOW()
-        WHERE id = $1 AND studio_id = $2 RETURNING id, name, email, phone, preferred_contact_channel AS "preferredContactChannel", contact_consent_status AS "contactConsentStatus", contact_consent_recorded_at AS "contactConsentRecordedAt", contact_consent_source AS "contactConsentSource", updated_at AS "updatedAt"`,
-      [clientId, actor.studioId, input.name?.trim() ?? null, input.email !== undefined, input.email?.trim() || null, input.phone !== undefined, phone, input.preferredContactChannel !== undefined, input.preferredContactChannel, input.contactConsentStatus !== undefined, input.contactConsentStatus, input.contactConsentSource !== undefined, input.contactConsentSource?.trim() || null]);
+           contact_consent_source = CASE WHEN $12 THEN $13 ELSE contact_consent_source END,
+           inquiry_source = CASE WHEN $14 THEN $15 ELSE inquiry_source END, updated_at = NOW()
+        WHERE id = $1 AND studio_id = $2 RETURNING id, name, email, phone, preferred_contact_channel AS "preferredContactChannel", contact_consent_status AS "contactConsentStatus", contact_consent_recorded_at AS "contactConsentRecordedAt", contact_consent_source AS "contactConsentSource", inquiry_source AS "inquirySource", updated_at AS "updatedAt"`,
+      [clientId, actor.studioId, input.name?.trim() ?? null, input.email !== undefined, input.email?.trim() || null, input.phone !== undefined, phone, input.preferredContactChannel !== undefined, input.preferredContactChannel, input.contactConsentStatus !== undefined, input.contactConsentStatus, input.contactConsentSource !== undefined, input.contactConsentSource?.trim() || null, input.inquirySource !== undefined, input.inquirySource ?? null]);
     if (!result.rows[0]) throw new NotFoundError('CLIENT_NOT_FOUND', 'Client not found.');
     return result.rows[0];
   }
