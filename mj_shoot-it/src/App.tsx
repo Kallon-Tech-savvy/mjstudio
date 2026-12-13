@@ -122,7 +122,7 @@ function HomePage() {
         </Link>
         <PublicInformationLinks />
       </footer>
-    </StudioShell>
+    </main>
   );
 }
 
