@@ -13,6 +13,7 @@ import {
   getPhotographerMe,
   type InquirySource,
   inquirySourceLabels,
+  type PhotographerUser,
   updateClient,
 } from "@/lib/api";
 import { loadStudioClients } from "@/lib/load-studio-clients";
