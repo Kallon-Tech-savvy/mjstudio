@@ -3482,7 +3482,7 @@ button:enabled:active {
   color: var(--color-forest);
 }
 .client-access-shell .field input {
-  padding-inline: 14px;
+  padding-inline: 24px;
 }
 .auth-layout-content .field small,
 .auth-layout-content .field-help {
