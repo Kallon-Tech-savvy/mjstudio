@@ -11,7 +11,6 @@ import { StudioShell } from "@/components/StudioShell";
 import { ButtonLink } from "@/design-system/Button";
 import { Icon } from "@/design-system/Icon";
 import PhotographerGalleriesPage from "@/features/studio/pages/PhotographerGalleriesPage";
-import { hasStudioManagerAccess } from "@/lib/studio-roles";
 import {
   type ClientRecord,
   type GalleryRecord,
@@ -24,6 +23,7 @@ import {
   photographerLogout,
   selectPhotographerStudio,
 } from "@/lib/api";
+import { hasStudioManagerAccess } from "@/lib/studio-roles";
 
 const howItWorks = [
   {
@@ -122,7 +122,7 @@ function HomePage() {
         </Link>
         <PublicInformationLinks />
       </footer>
-    </StudioShell>
+    </main>
   );
 }
 

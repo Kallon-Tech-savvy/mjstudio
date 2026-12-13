@@ -123,7 +123,9 @@ export function ClientPicker({ clients, value, onChange }: Props) {
         : value.email || value.phone;
     return (
       <div>
-        <span className="mb-1.5 block text-sm font-semibold text-ma-ink">Client</span>
+        <span className="mb-1.5 block text-sm font-semibold text-ma-ink">
+          Client
+        </span>
         <div className="flex items-center justify-between gap-3 rounded-[var(--radius-control)] border border-ma-border bg-ma-stone px-3 py-2.5">
           <div className="min-w-0">
             <strong className="block truncate">{label}</strong>
@@ -214,7 +216,9 @@ export function ClientPicker({ clients, value, onChange }: Props) {
               </select>
             </label>
             <label className="block text-sm">
-              <span className="mb-1 block font-semibold text-ma-ink">Contact consent</span>
+              <span className="mb-1 block font-semibold text-ma-ink">
+                Contact consent
+              </span>
               <select
                 className={field}
                 value={contactConsentStatus}
