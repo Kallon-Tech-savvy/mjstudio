@@ -1,6 +1,6 @@
 import { ArrowUpRight, Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { CollectionControls } from "@/components/CollectionControls";
 import { StatusBadge } from "@/components/StatusBadge";
 import { StudioShell } from "@/components/StudioShell";
@@ -20,6 +20,8 @@ import { NewGalleryForm } from "../components/NewGalleryForm";
 
 export default function PhotographerGalleriesPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const repeatClientId = searchParams.get("client");
   const [user, setUser] = useState<PhotographerUser | null>(null);
   const [galleries, setGalleries] = useState<GalleryRecord[]>([]);
   const [clients, setClients] = useState<ClientRecord[]>([]);
@@ -106,9 +108,17 @@ export default function PhotographerGalleriesPage() {
   }, [load]);
 
   const canCreateGallery = hasStudioManagerAccess(user?.role);
+  // Repeat booking: ?client=<id> opens the creator with that client chosen.
+  // It only pre-selects; creation still needs owner/admin and grants no access.
+  const repeatClient =
+    canCreateGallery && repeatClientId
+      ? (clients.find((client) => client.clientId === repeatClientId) ?? null)
+      : null;
   const showCreator =
     canCreateGallery &&
-    (creating || (loaded && collectionEmpty && !hasFilters));
+    (creating ||
+      Boolean(repeatClient) ||
+      (loaded && collectionEmpty && !hasFilters));
 
   return (
     <StudioShell user={user} mainClassName="page-shell studio-library">
@@ -167,7 +177,9 @@ export default function PhotographerGalleriesPage() {
             hidden={!showCreator}
           >
             <NewGalleryForm
+              key={repeatClient?.clientId ?? "blank"}
               clients={clients}
+              initialClient={repeatClient}
               onCreated={(gallery) =>
                 navigate(
                   `/photographer/galleries/${encodeURIComponent(gallery.galleryId)}?created=1#photo-upload`,

@@ -363,7 +363,10 @@ export default function ClientDirectoryPage() {
                     </button>
                   )}
                 </form>
-                <ClientRelationshipHistory clientId={selected.clientId} />
+                <ClientRelationshipHistory
+                  clientId={selected.clientId}
+                  canBook={canEdit}
+                />
               </>
             ) : (
               <div className="py-12 text-center text-sm text-ma-muted">

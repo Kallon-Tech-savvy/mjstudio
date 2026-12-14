@@ -9,15 +9,19 @@ import { type ClientChoice, ClientPicker } from "./ClientPicker";
 
 type Props = {
   clients: ClientRecord[];
+  /** Repeat booking: start with this existing client already chosen. */
+  initialClient?: ClientRecord | null;
   onCreated: (gallery: GalleryRecord) => void;
 };
 
 const steps = ["The shoot", "The client", "Review"];
 
 /** Keep one decision in view, then hand the created gallery straight to uploads. */
-export function NewGalleryForm({ clients, onCreated }: Props) {
+export function NewGalleryForm({ clients, initialClient, onCreated }: Props) {
   const [step, setStep] = useState(0);
-  const [choice, setChoice] = useState<ClientChoice | null>(null);
+  const [choice, setChoice] = useState<ClientChoice | null>(
+    initialClient ? { kind: "existing", client: initialClient } : null,
+  );
   const [name, setName] = useState("");
   const [uncertain, setUncertain] = useState(false);
   const attempt = useRef<Parameters<typeof createGallery>[0] | null>(null);
