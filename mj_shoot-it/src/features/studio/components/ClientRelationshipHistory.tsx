@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   type ClientHistory,
   getClientHistory,
@@ -20,7 +21,14 @@ function stageOf(engagement: ClientHistory["engagements"][number]) {
  * The studio's history with one client, built from existing records. It is
  * read-only and grants no access: you only see galleries you can already open.
  */
-export function ClientRelationshipHistory({ clientId }: { clientId: string }) {
+export function ClientRelationshipHistory({
+  clientId,
+  canBook = false,
+}: {
+  clientId: string;
+  /** Owner/admin only: offers a new gallery for this client. */
+  canBook?: boolean;
+}) {
   const [history, setHistory] = useState<ClientHistory | null>(null);
 
   useEffect(() => {
@@ -53,6 +61,16 @@ export function ClientRelationshipHistory({ clientId }: { clientId: string }) {
       {summary.inquirySource ? (
         <p className="text-sm opacity-70">
           Found you through: {inquirySourceLabels[summary.inquirySource]}
+        </p>
+      ) : null}
+      {canBook ? (
+        <p>
+          <Link
+            className="secondary-button"
+            to={`/photographer/galleries?client=${encodeURIComponent(clientId)}`}
+          >
+            {summary.isRepeatClient ? "Book another shoot" : "Start a gallery"}
+          </Link>
         </p>
       ) : null}
       <p className="text-xs opacity-60">
