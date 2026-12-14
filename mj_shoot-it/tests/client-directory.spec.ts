@@ -196,6 +196,10 @@ test("the owner records how a client found the studio, and it is sent only when 
   await page.getByRole("button", { name: "Save client" }).click();
   await expect.poll(() => updates.length).toBe(2);
   expect(updates[1]).toMatchObject({ inquirySource: "client_referral" });
+  // Let the save settle ("Saving…" back to "Save client") so the next change
+  // is compared against the saved value, not the stale one.
+  await expect(page.getByRole("button", { name: "Save client" })).toBeEnabled();
+  await expect(select).toHaveValue("client_referral");
   await select.selectOption("");
   await page.getByRole("button", { name: "Save client" }).click();
   await expect.poll(() => updates.length).toBe(3);
