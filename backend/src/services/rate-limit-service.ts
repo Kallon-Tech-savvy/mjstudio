@@ -12,6 +12,9 @@ const policies = {
   'access-reset': { limit: 5, windowSeconds: 3600 },
   download: { limit: 60, windowSeconds: 60 },
   feedback: { limit: 10, windowSeconds: 3600 },
+  'public-inquiry': { limit: 5, windowSeconds: 3600 },
+  'public-inquiry-link': { limit: 40, windowSeconds: 3600 },
+  'public-inquiry-view': { limit: 120, windowSeconds: 3600 },
 } as const;
 
 export class PostgresRateLimitService implements RateLimitProvider {

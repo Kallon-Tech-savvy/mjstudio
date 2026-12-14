@@ -39,6 +39,11 @@ const NAV_TABS = [
     label: "Clients",
     match: "/photographer/clients",
   },
+  {
+    to: "/photographer/inquiries",
+    label: "Inquiries",
+    match: "/photographer/inquiries",
+  },
   { to: "/photographer/team", label: "Team", match: "/photographer/team" },
   {
     to: "/photographer/settings",
