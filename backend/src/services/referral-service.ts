@@ -60,6 +60,49 @@ export class ReferralService {
     return result.rows;
   }
 
+  /**
+   * Which channels bring meaningful work. Aggregate counts only, no names or
+   * contact details. Gallery counts include only galleries the caller can open
+   * (studio membership AND gallery membership), so this never reveals more than
+   * the client history does. Owner/admin only.
+   */
+  async analytics(actor: PhotographerContext) {
+    assertManager(actor);
+    const clients = await this.database.query(
+      `SELECT COALESCE(c.inquiry_source, 'unrecorded') AS source,
+              COUNT(*)::int AS clients,
+              COUNT(*) FILTER (WHERE v.galleries > 1)::int AS "repeatClients",
+              COUNT(*) FILTER (WHERE v.delivered > 0)::int AS "deliveredClients"
+         FROM clients c
+         LEFT JOIN LATERAL (
+           SELECT COUNT(*) AS galleries, COUNT(dl.gallery_id) AS delivered
+             FROM galleries g
+             JOIN gallery_members gm ON gm.gallery_id = g.id AND gm.user_id = $1
+             JOIN studio_members sm ON sm.studio_id = g.studio_id AND sm.user_id = $1
+             LEFT JOIN gallery_deliveries dl ON dl.gallery_id = g.id AND dl.released_at IS NOT NULL
+            WHERE g.studio_id = $2 AND g.client_id = c.id
+         ) v ON TRUE
+        WHERE c.studio_id = $2
+        GROUP BY 1`, [actor.userId, actor.studioId]);
+    const inquiries = await this.database.query(
+      `SELECT l.source, COUNT(*)::int AS inquiries
+         FROM inquiries i JOIN referral_links l ON l.id = i.referral_link_id
+        WHERE i.studio_id = $1 GROUP BY l.source`, [actor.studioId]);
+    const rows = new Map<string, { source: string; inquiries: number; clients: number; repeatClients: number; deliveredClients: number }>();
+    const row = (source: string) => {
+      if (!rows.has(source)) rows.set(source, { source, inquiries: 0, clients: 0, repeatClients: 0, deliveredClients: 0 });
+      return rows.get(source)!;
+    };
+    for (const r of clients.rows as Array<{ source: string; clients: number; repeatClients: number; deliveredClients: number }>) Object.assign(row(r.source), r);
+    for (const r of inquiries.rows as Array<{ source: string; inquiries: number }>) row(r.source).inquiries = r.inquiries;
+    const sources = [...rows.values()].sort((a, b) => b.deliveredClients - a.deliveredClients || b.clients - a.clients || a.source.localeCompare(b.source));
+    const total = (key: 'inquiries' | 'clients' | 'repeatClients' | 'deliveredClients') => sources.reduce((sum, r) => sum + r[key], 0);
+    return {
+      totals: { inquiries: total('inquiries'), clients: total('clients'), repeatClients: total('repeatClients'), deliveredClients: total('deliveredClients') },
+      sources,
+    };
+  }
+
   /** Public: just enough to show the visitor whose form this is. Unknown and revoked look the same. */
   async inspect(code: string) {
     const result = await this.database.query(

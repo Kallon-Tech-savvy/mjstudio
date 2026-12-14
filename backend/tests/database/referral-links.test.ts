@@ -86,4 +86,46 @@ describe('referral links', () => {
     expect((await referrals.listInquiries(owner)).length).toBe(1);
     await expect(referrals.createLink(owner, { name: '', source: 'other' })).rejects.toMatchObject({ code: 'INVALID_REFERRAL_LINK' });
   });
+
+  it('analytics counts channels, repeat clients and delivered work without personal data, and only for visible galleries', async () => {
+    const { studioId, owner } = await setup();
+    const other = await setup();
+    const client = async (sid: string, source: string | null) => {
+      const id = randomUUID();
+      await pool.query('INSERT INTO clients (id, studio_id, name, inquiry_source) VALUES ($1,$2,$3,$4)', [id, sid, 'Private Name', source]);
+      return id;
+    };
+    const gallery = async (sid: string, clientId: string, member: string | null, delivered: boolean) => {
+      const id = randomUUID();
+      await pool.query("INSERT INTO galleries (id, studio_id, client_id, name) VALUES ($1,$2,$3,'G')", [id, sid, clientId]);
+      if (member) await pool.query("INSERT INTO gallery_members (id, gallery_id, user_id, role) VALUES ($1,$2,$3,'owner')", [randomUUID(), id, member]);
+      if (delivered) await pool.query("INSERT INTO gallery_deliveries (id, gallery_id, client_id, status, ready_at, released_at) VALUES ($1,$2,$3,'ready',NOW(),NOW())", [randomUUID(), id, clientId]);
+    };
+    const insta = await client(studioId, 'instagram');
+    await gallery(studioId, insta, owner.userId, true);
+    await gallery(studioId, insta, owner.userId, false);
+    const walkIn = await client(studioId, 'walk_in');
+    await gallery(studioId, walkIn, owner.userId, false);
+    const unknown = await client(studioId, null);
+    await gallery(studioId, unknown, null, true); // owner is not a member of this gallery: not counted
+    await gallery(other.studioId, await client(other.studioId, 'instagram'), other.owner.userId, true); // other studio
+    const link = (await referrals.createLink(owner, { name: 'Bio', source: 'instagram' })) as { code: string };
+    await referrals.submit(link.code, { name: 'Ama', phone: '+23276123456' });
+    await referrals.submit(link.code, { name: 'Kofi', phone: '+23276123457' });
+
+    const result = await referrals.analytics(owner);
+    expect(result.sources.find((r) => r.source === 'instagram')).toEqual({ source: 'instagram', inquiries: 2, clients: 3, repeatClients: 1, deliveredClients: 1 });
+    expect(result.sources.find((r) => r.source === 'walk_in')).toMatchObject({ clients: 1, repeatClients: 0, deliveredClients: 0 });
+    expect(result.sources.find((r) => r.source === 'unrecorded')).toMatchObject({ clients: 1, deliveredClients: 0 });
+    expect(result.totals).toEqual({ inquiries: 2, clients: 5, repeatClients: 1, deliveredClients: 1 });
+    expect(JSON.stringify(result)).not.toMatch(/Private Name|Ama|Kofi|\+2327/);
+  });
+
+  it('analytics is for owners and admins only', async () => {
+    const { studioId } = await setup();
+    const photographer = await person(studioId, 'photographer');
+    await expect(referrals.analytics(photographer)).rejects.toMatchObject({ statusCode: 403 });
+    const admin = await person(studioId, 'admin');
+    await expect(referrals.analytics(admin)).resolves.toMatchObject({ totals: { clients: 0 } });
+  });
 });

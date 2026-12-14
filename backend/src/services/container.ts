@@ -99,7 +99,7 @@ export function unavailableServices(): ApplicationServices {
     downloads: { create: unavailable } as unknown as DownloadService,
     feedback: { createGalleryFeedback: unavailable, createPhotoFeedback: unavailable, listForStudio: unavailable } as unknown as FeedbackService,
     proofing: { setReview: unavailable, list: unavailable } as unknown as ProofingService,
-    referrals: { createLink: unavailable, listLinks: unavailable, revokeLink: unavailable, listInquiries: unavailable, inspect: unavailable, submit: unavailable } as unknown as ReferralService,
+    referrals: { createLink: unavailable, listLinks: unavailable, revokeLink: unavailable, listInquiries: unavailable, analytics: unavailable, inspect: unavailable, submit: unavailable } as unknown as ReferralService,
     portfolioConsent: { listForClient: unavailable, setForClient: unavailable, listForStudio: unavailable, withdrawForStudio: unavailable } as unknown as PortfolioConsentService,
     delivery: { getDelivery: unavailable, prepareDelivery: unavailable, releaseDelivery: unavailable } as unknown as DeliveryService,
     catalog: { listClients: unavailable, getClient: unavailable, getClientHistory: unavailable, createClient: unavailable, updateClient: unavailable, listGalleries: unavailable, listPhotos: unavailable, getClientGallery: unavailable, listClientPhotos: unavailable, getStudioSummary: unavailable, listStudioMembers: unavailable } as unknown as CatalogService,

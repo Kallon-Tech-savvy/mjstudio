@@ -36,6 +36,10 @@ export function referralsRouter(services: ApplicationServices) {
     try { const { linkId } = parseInput(linkParam, req.params); res.set('Cache-Control', 'no-store').json(successEnvelope(await services.referrals.revokeLink(req.user!, linkId))); }
     catch (error) { next(error); }
   });
+  router.get('/analytics', auth, async (req: AuthenticatedRequest, res, next) => {
+    try { res.set('Cache-Control', 'no-store').json(successEnvelope(await services.referrals.analytics(req.user!))); }
+    catch (error) { next(error); }
+  });
   router.get('/inquiries', auth, async (req: AuthenticatedRequest, res, next) => {
     try { res.set('Cache-Control', 'no-store').json(collectionEnvelope(await services.referrals.listInquiries(req.user!))); }
     catch (error) { next(error); }

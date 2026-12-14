@@ -183,6 +183,31 @@ async function studio(page: Page, role: string) {
       );
       return ok({ revoked: true });
     }
+    if (path === "/api/referrals/analytics")
+      return ok({
+        totals: {
+          inquiries: 3,
+          clients: 5,
+          repeatClients: 1,
+          deliveredClients: 2,
+        },
+        sources: [
+          {
+            source: "instagram",
+            inquiries: 3,
+            clients: 3,
+            repeatClients: 1,
+            deliveredClients: 2,
+          },
+          {
+            source: "unrecorded",
+            inquiries: 0,
+            clients: 2,
+            repeatClients: 0,
+            deliveredClients: 0,
+          },
+        ],
+      });
     if (path === "/api/referrals/inquiries")
       return ok([
         {
@@ -293,3 +318,30 @@ for (const width of [320, 768, 1440]) {
     expect(await violations(page)).toEqual([]);
   });
 }
+
+test("the owner sees which sources bring clients, repeat business and delivered work", async ({
+  page,
+}) => {
+  await studio(page, "owner");
+  await page.goto("/photographer/inquiries");
+  const table = page.getByRole("table", { name: /by source/ });
+  await expect(
+    table.getByRole("row", { name: /Instagram 3 3 1 2/ }),
+  ).toBeVisible();
+  await expect(
+    table.getByRole("row", { name: /Not recorded 0 2 0 0/ }),
+  ).toBeVisible();
+  await expect(table).not.toContainText("Ama");
+});
+
+test("the inbox still works when insights cannot be loaded", async ({
+  page,
+}) => {
+  await studio(page, "owner");
+  await page.route("**/api/referrals/analytics", (route) =>
+    route.fulfill({ status: 500, json: { error: { message: "boom" } } }),
+  );
+  await page.goto("/photographer/inquiries");
+  await expect(page.getByText("Ama Koroma")).toBeVisible();
+  await expect(page.getByText("Where your work comes from")).toHaveCount(0);
+});
