@@ -898,6 +898,81 @@ export async function recordClientLinkShare(
   );
 }
 
+export type ReferralLink = {
+  id: string;
+  code: string;
+  name: string;
+  source: InquirySource;
+  createdAt: string;
+  revokedAt: string | null;
+  inquiryCount: number;
+};
+
+export type InquiryRecord = {
+  id: string;
+  createdAt: string;
+  message: string | null;
+  clientId: string;
+  clientName: string;
+  clientEmail: string | null;
+  clientPhone: string | null;
+  linkName: string;
+  source: InquirySource;
+};
+
+export async function listReferralLinks(): Promise<ReferralLink[]> {
+  return apiRequest<ReferralLink[]>("/referrals/links");
+}
+
+export async function createReferralLink(input: {
+  name: string;
+  source: InquirySource;
+}): Promise<ReferralLink> {
+  return apiRequest<ReferralLink>("/referrals/links", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export async function revokeReferralLink(
+  linkId: string,
+): Promise<{ revoked: boolean }> {
+  return apiRequest<{ revoked: boolean }>(
+    `/referrals/links/${encodeURIComponent(linkId)}`,
+    { method: "DELETE" },
+  );
+}
+
+export async function listInquiries(): Promise<InquiryRecord[]> {
+  return apiRequest<InquiryRecord[]>("/referrals/inquiries");
+}
+
+/** Public: the studio this inquiry form belongs to. */
+export async function getInquiryForm(
+  code: string,
+): Promise<{ studioName: string }> {
+  return apiRequest<{ studioName: string }>(
+    `/public/inquiry/${encodeURIComponent(code)}`,
+  );
+}
+
+/** Public: send an inquiry. `website` is a honeypot real visitors leave empty. */
+export async function submitInquiry(
+  code: string,
+  input: {
+    name: string;
+    email?: string;
+    phone?: string;
+    message?: string;
+    website?: string;
+  },
+): Promise<{ received: boolean }> {
+  return apiRequest<{ received: boolean }>(
+    `/public/inquiry/${encodeURIComponent(code)}`,
+    { method: "POST", body: JSON.stringify(input) },
+  );
+}
+
 export type PortfolioConsentItem = {
   photoId: string;
   decidedAt: string;

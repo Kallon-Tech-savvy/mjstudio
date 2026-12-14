@@ -17,6 +17,7 @@ import { JobService } from './job-service.js';
 import { PhotoRepresentationService } from './photo-representation-service.js';
 import { ProofingService } from './proofing-service.js';
 import { PortfolioConsentService } from './portfolio-consent-service.js';
+import { ReferralService } from './referral-service.js';
 import { ProjectService } from './project-service.js';
 
 export type ApplicationServices = {
@@ -32,6 +33,7 @@ export type ApplicationServices = {
   feedback: FeedbackService;
   proofing: ProofingService;
   portfolioConsent: PortfolioConsentService;
+  referrals: ReferralService;
   delivery: DeliveryService;
   catalog: CatalogService;
   rateLimits: RateLimitProvider;
@@ -42,7 +44,7 @@ export type ApplicationServices = {
 };
 
 export interface RateLimitProvider {
-  assertAllowed(key: string, scope: 'login' | 'client-access' | 'access-reset' | 'download' | 'feedback' | 'account-request' | 'account-email' | 'account-action'): Promise<void>;
+  assertAllowed(key: string, scope: 'login' | 'client-access' | 'access-reset' | 'download' | 'feedback' | 'account-request' | 'account-email' | 'account-action' | 'public-inquiry' | 'public-inquiry-link' | 'public-inquiry-view'): Promise<void>;
 }
 
 export type ServiceProviders = {
@@ -69,6 +71,7 @@ export function createApplicationServices(providers: ServiceProviders): Applicat
     feedback: new FeedbackService(providers.database),
     proofing: new ProofingService(providers.database),
     portfolioConsent: new PortfolioConsentService(providers.database),
+    referrals: new ReferralService(providers.database),
     delivery: new DeliveryService(providers.database),
     catalog: new CatalogService(
       providers.database,
@@ -96,6 +99,7 @@ export function unavailableServices(): ApplicationServices {
     downloads: { create: unavailable } as unknown as DownloadService,
     feedback: { createGalleryFeedback: unavailable, createPhotoFeedback: unavailable, listForStudio: unavailable } as unknown as FeedbackService,
     proofing: { setReview: unavailable, list: unavailable } as unknown as ProofingService,
+    referrals: { createLink: unavailable, listLinks: unavailable, revokeLink: unavailable, listInquiries: unavailable, inspect: unavailable, submit: unavailable } as unknown as ReferralService,
     portfolioConsent: { listForClient: unavailable, setForClient: unavailable, listForStudio: unavailable, withdrawForStudio: unavailable } as unknown as PortfolioConsentService,
     delivery: { getDelivery: unavailable, prepareDelivery: unavailable, releaseDelivery: unavailable } as unknown as DeliveryService,
     catalog: { listClients: unavailable, getClient: unavailable, getClientHistory: unavailable, createClient: unavailable, updateClient: unavailable, listGalleries: unavailable, listPhotos: unavailable, getClientGallery: unavailable, listClientPhotos: unavailable, getStudioSummary: unavailable, listStudioMembers: unavailable } as unknown as CatalogService,

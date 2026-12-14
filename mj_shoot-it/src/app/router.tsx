@@ -7,9 +7,11 @@ import {
 
 import { JoinStudioPage } from "@/components/JoinStudioPage";
 import { PrivacyPage, SupportPage } from "@/components/PublicInformationPages";
+import { PublicInquiryPage } from "@/components/PublicInquiryPage";
 import ReviewModePage from "@/features/review/ReviewModePage";
 import ClientDirectoryPage from "@/features/studio/pages/ClientDirectoryPage";
 import PhotographerProjectsPage from "@/features/studio/pages/PhotographerProjectsPage";
+import StudioInquiriesPage from "@/features/studio/pages/StudioInquiriesPage";
 import StudioSettingsPage from "@/features/studio/pages/StudioSettingsPage";
 import StudioTeamPage from "@/features/studio/pages/StudioTeamPage";
 
@@ -73,6 +75,11 @@ export default function AppRouter({
           element={<AccountCompletePage key="setup" />}
         />
         <Route path="/photographer/join" element={<JoinStudioPage />} />
+        <Route path="/inquire/:code" element={<PublicInquiryPage />} />
+        <Route
+          path="/photographer/inquiries"
+          element={<StudioInquiriesPage />}
+        />
         <Route
           path="/photographer/reset-password"
           element={<AccountCompletePage key="reset" recovery />}

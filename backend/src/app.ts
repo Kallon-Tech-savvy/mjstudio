@@ -19,6 +19,7 @@ import { projectsRouter } from './routes/projects.js';
 import { photosRouter } from './routes/photos.js';
 import { recommendationsRouter } from './routes/recommendations.js';
 import { clientRouter } from './routes/client.js';
+import { publicInquiryRouter, referralsRouter } from './routes/referrals.js';
 import { unavailableServices, type ApplicationServices } from './services/container.js';
 import { localPhotoStorageRouter } from './infrastructure/local-photo-storage-router.js';
 import type { LocalDevelopmentPhotoStorage } from './infrastructure/local-photo-storage.js';
@@ -110,6 +111,8 @@ export function createApp(
   app.use('/api', photosRouter(services));
   app.use('/api', recommendationsRouter(services));
   app.use('/api/client', clientRouter(services));
+  app.use('/api/referrals', referralsRouter(services));
+  app.use('/api/public', publicInquiryRouter(services));
 
   app.use('/api', (req, _res, next) => next(new NotFoundError('ROUTE_NOT_FOUND', `Route ${req.method} ${req.path} not found.`)));
   app.use(errorHandler);
