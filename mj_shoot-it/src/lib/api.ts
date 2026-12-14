@@ -943,6 +943,26 @@ export async function revokeReferralLink(
   );
 }
 
+export type RelationshipAnalytics = {
+  totals: {
+    inquiries: number;
+    clients: number;
+    repeatClients: number;
+    deliveredClients: number;
+  };
+  sources: Array<{
+    source: InquirySource | "unrecorded";
+    inquiries: number;
+    clients: number;
+    repeatClients: number;
+    deliveredClients: number;
+  }>;
+};
+
+export async function getRelationshipAnalytics(): Promise<RelationshipAnalytics> {
+  return apiRequest<RelationshipAnalytics>("/referrals/analytics");
+}
+
 export async function listInquiries(): Promise<InquiryRecord[]> {
   return apiRequest<InquiryRecord[]>("/referrals/inquiries");
 }

@@ -25,6 +25,7 @@ describe('referral routes', () => {
     expect((await request(app).get('/api/referrals/links')).status).toBe(401);
     expect((await request(app).post('/api/referrals/links').set('Origin', origin).send({ name: 'x', source: 'other' })).status).toBe(401);
     expect((await request(app).get('/api/referrals/inquiries')).status).toBe(401);
+    expect((await request(app).get('/api/referrals/analytics')).status).toBe(401);
     expect((await request(app).delete('/api/referrals/links/11111111-1111-4111-8111-111111111111').set('Origin', origin)).status).toBe(401);
   });
 

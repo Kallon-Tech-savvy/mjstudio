@@ -6,6 +6,7 @@ import { StudioShell } from "@/components/StudioShell";
 import {
   createReferralLink,
   getPhotographerMe,
+  getRelationshipAnalytics,
   type InquiryRecord,
   type InquirySource,
   inquirySourceLabels,
@@ -13,6 +14,7 @@ import {
   listReferralLinks,
   type PhotographerUser,
   type ReferralLink,
+  type RelationshipAnalytics,
   revokeReferralLink,
 } from "@/lib/api";
 
@@ -35,6 +37,9 @@ export default function StudioInquiriesPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [manager, setManager] = useState(false);
+  const [analytics, setAnalytics] = useState<RelationshipAnalytics | null>(
+    null,
+  );
 
   const load = useCallback(async () => {
     setError("");
@@ -58,6 +63,8 @@ export default function StudioInquiriesPage() {
         ]);
         setLinks(loadedLinks);
         setInquiries(loadedInquiries);
+        // Insights are secondary: if they fail, the inbox still works.
+        setAnalytics(await getRelationshipAnalytics().catch(() => null));
       }
     } catch (caught) {
       setError(
@@ -159,6 +166,45 @@ export default function StudioInquiriesPage() {
         </p>
       ) : (
         <>
+          {analytics && analytics.sources.length > 0 ? (
+            <section className="panel" aria-labelledby="insights-heading">
+              <h2 id="insights-heading">Where your work comes from</h2>
+              <p className="muted">
+                Counts only, by how clients found you. Repeat clients have more
+                than one gallery. Only galleries you can open are counted.
+              </p>
+              <table className="insights-table">
+                <caption className="visually-hidden">
+                  Clients, inquiries, repeat clients and delivered work by
+                  source
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Source</th>
+                    <th scope="col">Inquiries</th>
+                    <th scope="col">Clients</th>
+                    <th scope="col">Repeat</th>
+                    <th scope="col">Delivered</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {analytics.sources.map((row) => (
+                    <tr key={row.source}>
+                      <th scope="row">
+                        {row.source === "unrecorded"
+                          ? "Not recorded"
+                          : inquirySourceLabels[row.source]}
+                      </th>
+                      <td>{row.inquiries}</td>
+                      <td>{row.clients}</td>
+                      <td>{row.repeatClients}</td>
+                      <td>{row.deliveredClients}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          ) : null}
           <section className="panel" aria-labelledby="new-link-heading">
             <h2 id="new-link-heading">New referral link</h2>
             <form className="form-stack" onSubmit={create}>

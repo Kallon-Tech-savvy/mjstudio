@@ -161,3 +161,22 @@
   border-radius: var(--radius-control);
   background: var(--panel-bg);
 }
+
+/* Relationship insights: a compact, wrap-friendly table that fits a phone. */
+.insights-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 0.9rem;
+}
+.insights-table th,
+.insights-table td {
+  padding: 0.5rem 0.25rem;
+  border-bottom: 1px solid var(--border, rgb(0 0 0 / 12%));
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.insights-table th:first-child {
+  width: 34%;
+  text-align: left;
+}
