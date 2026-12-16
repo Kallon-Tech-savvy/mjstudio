@@ -1,5 +1,11 @@
-import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import {
+  type FormEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { ActionButton } from "@/components/ActionButton";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { StudioShell } from "@/components/StudioShell";
@@ -37,6 +43,9 @@ export default function StudioInquiriesPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [manager, setManager] = useState(false);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const keepRef = useRef<HTMLButtonElement>(null);
   const [range, setRange] = useState<"" | "30" | "90" | "365">("");
   const [analytics, setAnalytics] = useState<RelationshipAnalytics | null>(
     null,
@@ -87,6 +96,10 @@ export default function StudioInquiriesPage() {
   }, [manager, range]);
 
   useEffect(() => {
+    if (confirming) keepRef.current?.focus();
+  }, [confirming]);
+
+  useEffect(() => {
     void load();
   }, [load]);
 
@@ -117,6 +130,8 @@ export default function StudioInquiriesPage() {
     try {
       await navigator.clipboard.writeText(linkUrl(link.code));
       setNotice(`Link for “${link.name}” copied.`);
+      setCopied(link.id);
+      window.setTimeout(() => setCopied(null), 2500);
     } catch {
       setNotice("");
       setError("Copy isn’t available here. Select the link and copy it.");
@@ -130,6 +145,7 @@ export default function StudioInquiriesPage() {
     setNotice("");
     try {
       await revokeReferralLink(link.id);
+      setConfirming(null);
       setNotice(`“${link.name}” turned off. It no longer accepts inquiries.`);
       setLinks(await listReferralLinks());
     } catch (caught) {
@@ -149,6 +165,9 @@ export default function StudioInquiriesPage() {
     );
   }
 
+  const activeLinks = links.filter((link) => !link.revokedAt);
+  const waLink = (phone: string) => `https://wa.me/${phone.replace(/\D/g, "")}`;
+
   return (
     <StudioShell user={user} mainClassName="page-shell studio-library">
       <header className="library-heading">
@@ -156,9 +175,8 @@ export default function StudioInquiriesPage() {
           <p className="eyebrow">Studio</p>
           <h1>Inquiries</h1>
           <p className="muted">
-            Share a referral link where people find you. Anyone who sends a
-            message becomes a client record tagged with that source. A link only
-            lets people write to you; it never opens a gallery.
+            People who wrote to you through your links. Reply, then start their
+            gallery.
           </p>
         </div>
       </header>
@@ -177,6 +195,210 @@ export default function StudioInquiriesPage() {
         </p>
       ) : (
         <>
+          <section className="panel" aria-labelledby="inquiries-heading">
+            <h2 id="inquiries-heading">Recent inquiries</h2>
+            {inquiries.length === 0 ? (
+              <div className="inquiry-empty">
+                <p>
+                  <strong>No inquiries yet.</strong>
+                </p>
+                <p className="muted">
+                  {activeLinks.length === 0
+                    ? "Create a referral link below and share it where people find you, like your Instagram bio."
+                    : "Share one of your links below. New messages will appear here."}
+                </p>
+              </div>
+            ) : (
+              <ol className="inquiry-list">
+                {inquiries.map((inquiry) => (
+                  <li key={inquiry.id} className="inquiry-card">
+                    <div className="inquiry-head">
+                      <strong>{inquiry.clientName}</strong>
+                      <span className="muted">
+                        {day(inquiry.createdAt)} · {inquiry.linkName} (
+                        {inquirySourceLabels[inquiry.source]})
+                      </span>
+                    </div>
+                    {inquiry.message ? (
+                      <p className="inquiry-message">{inquiry.message}</p>
+                    ) : null}
+                    <p className="muted inquiry-contact">
+                      {[inquiry.clientEmail, inquiry.clientPhone]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                    <div className="inquiry-actions">
+                      {inquiry.clientPhone ? (
+                        <a
+                          className="primary-button"
+                          href={waLink(inquiry.clientPhone)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Reply on WhatsApp to ${inquiry.clientName}`}
+                        >
+                          Reply on WhatsApp
+                        </a>
+                      ) : inquiry.clientEmail ? (
+                        <a
+                          className="primary-button"
+                          href={`mailto:${inquiry.clientEmail}`}
+                          aria-label={`Reply by email to ${inquiry.clientName}`}
+                        >
+                          Reply by email
+                        </a>
+                      ) : null}
+                      {inquiry.clientPhone && inquiry.clientEmail ? (
+                        <a
+                          className="secondary-button"
+                          href={`mailto:${inquiry.clientEmail}`}
+                          aria-label={`Email ${inquiry.clientName}`}
+                        >
+                          Email
+                        </a>
+                      ) : null}
+                      <Link
+                        className="secondary-button"
+                        to={`/photographer/galleries?client=${encodeURIComponent(inquiry.clientId)}`}
+                        aria-label={`Create gallery for ${inquiry.clientName}`}
+                      >
+                        Create gallery
+                      </Link>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+
+          <section className="panel" aria-labelledby="links-heading">
+            <h2 id="links-heading">Your referral links</h2>
+            <p className="muted">
+              Share a link where people find you. Each message becomes a client
+              record tagged with that source. A link only lets people write to
+              you; it never opens a gallery.
+            </p>
+            {activeLinks.length === 0 && links.length === 0 ? null : (
+              <ul className="link-list">
+                {links.map((link) => (
+                  <li key={link.id} className="link-row">
+                    <div className="link-meta">
+                      <strong>{link.name}</strong>
+                      <span className="muted">
+                        {inquirySourceLabels[link.source]} · {link.inquiryCount}{" "}
+                        {link.inquiryCount === 1 ? "inquiry" : "inquiries"} ·{" "}
+                        {link.revokedAt
+                          ? `turned off ${day(link.revokedAt)}`
+                          : `created ${day(link.createdAt)}`}
+                      </span>
+                    </div>
+                    {link.revokedAt ? null : (
+                      <>
+                        <input
+                          readOnly
+                          aria-label={`Link for ${link.name}`}
+                          value={linkUrl(link.code)}
+                          onFocus={(event) => event.currentTarget.select()}
+                        />
+                        {confirming === link.id ? (
+                          <div className="link-confirm">
+                            <p>
+                              Turn off “{link.name}”? It will stop accepting
+                              inquiries. Past inquiries stay.
+                            </p>
+                            <button
+                              type="button"
+                              className="secondary-button"
+                              ref={keepRef}
+                              onClick={() => setConfirming(null)}
+                            >
+                              Keep it
+                            </button>
+                            <button
+                              type="button"
+                              className="danger-button"
+                              disabled={busy}
+                              onClick={() => void revoke(link)}
+                            >
+                              Yes, turn off
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="link-actions">
+                            <button
+                              type="button"
+                              className="primary-button"
+                              onClick={() => void copy(link)}
+                              aria-label={`Copy link for ${link.name}`}
+                            >
+                              {copied === link.id ? "Copied ✓" : "Copy link"}
+                            </button>
+                            <button
+                              type="button"
+                              className="button-ghost"
+                              disabled={busy}
+                              onClick={() => setConfirming(link.id)}
+                              aria-label={`Turn off link ${link.name}`}
+                            >
+                              Turn off
+                            </button>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <details className="new-link" open={links.length === 0}>
+              <summary>
+                {links.length === 0
+                  ? "Create your first link"
+                  : "New referral link"}
+              </summary>
+              <form className="form-stack" onSubmit={create}>
+                <label className="field" htmlFor="link-name">
+                  Name (for you only)
+                  <input
+                    id="link-name"
+                    maxLength={80}
+                    required
+                    placeholder="e.g. Instagram bio"
+                    value={name}
+                    disabled={busy}
+                    onChange={(event) => setName(event.target.value)}
+                  />
+                </label>
+                <label className="field" htmlFor="link-source">
+                  Source
+                  <select
+                    id="link-source"
+                    value={source}
+                    disabled={busy}
+                    onChange={(event) =>
+                      setSource(event.target.value as InquirySource)
+                    }
+                  >
+                    {Object.entries(inquirySourceLabels).map(
+                      ([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                </label>
+                <ActionButton
+                  className="primary-button"
+                  type="submit"
+                  busy={busy}
+                  disabled={!name.trim()}
+                >
+                  {busy ? "Working…" : "Create link"}
+                </ActionButton>
+              </form>
+            </details>
+          </section>
+
           {analytics && (analytics.sources.length > 0 || range) ? (
             <section className="panel" aria-labelledby="insights-heading">
               <h2 id="insights-heading">Where your work comes from</h2>
@@ -231,123 +453,6 @@ export default function StudioInquiriesPage() {
               </table>
             </section>
           ) : null}
-          <section className="panel" aria-labelledby="new-link-heading">
-            <h2 id="new-link-heading">New referral link</h2>
-            <form className="form-stack" onSubmit={create}>
-              <label className="field" htmlFor="link-name">
-                Name (for you only)
-                <input
-                  id="link-name"
-                  maxLength={80}
-                  required
-                  placeholder="e.g. Instagram bio"
-                  value={name}
-                  disabled={busy}
-                  onChange={(event) => setName(event.target.value)}
-                />
-              </label>
-              <label className="field" htmlFor="link-source">
-                Source
-                <select
-                  id="link-source"
-                  value={source}
-                  disabled={busy}
-                  onChange={(event) =>
-                    setSource(event.target.value as InquirySource)
-                  }
-                >
-                  {Object.entries(inquirySourceLabels).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <ActionButton
-                className="primary-button"
-                type="submit"
-                busy={busy}
-                disabled={!name.trim()}
-              >
-                {busy ? "Working…" : "Create link"}
-              </ActionButton>
-            </form>
-          </section>
-
-          <section className="panel" aria-labelledby="links-heading">
-            <h2 id="links-heading">Your referral links</h2>
-            {links.length === 0 ? (
-              <p className="muted">No referral links yet.</p>
-            ) : (
-              <ul className="plain-list">
-                {links.map((link) => (
-                  <li key={link.id}>
-                    <strong>{link.name}</strong> ·{" "}
-                    {inquirySourceLabels[link.source]} · {link.inquiryCount}{" "}
-                    {link.inquiryCount === 1 ? "inquiry" : "inquiries"} ·{" "}
-                    {link.revokedAt
-                      ? `turned off ${day(link.revokedAt)}`
-                      : `created ${day(link.createdAt)}`}
-                    {link.revokedAt ? null : (
-                      <>
-                        <br />
-                        <input
-                          readOnly
-                          aria-label={`Link for ${link.name}`}
-                          value={linkUrl(link.code)}
-                          onFocus={(event) => event.currentTarget.select()}
-                        />{" "}
-                        <button
-                          type="button"
-                          className="secondary-button"
-                          onClick={() => void copy(link)}
-                          aria-label={`Copy link for ${link.name}`}
-                        >
-                          Copy
-                        </button>{" "}
-                        <button
-                          type="button"
-                          className="secondary-button"
-                          disabled={busy}
-                          onClick={() => void revoke(link)}
-                          aria-label={`Turn off link ${link.name}`}
-                        >
-                          Turn off
-                        </button>
-                      </>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-
-          <section className="panel" aria-labelledby="inquiries-heading">
-            <h2 id="inquiries-heading">Recent inquiries</h2>
-            {inquiries.length === 0 ? (
-              <p className="muted">No inquiries yet.</p>
-            ) : (
-              <ol className="plain-list">
-                {inquiries.map((inquiry) => (
-                  <li key={inquiry.id}>
-                    <strong>{inquiry.clientName}</strong> ·{" "}
-                    {day(inquiry.createdAt)} · via {inquiry.linkName} (
-                    {inquirySourceLabels[inquiry.source]})
-                    <br />
-                    {[inquiry.clientEmail, inquiry.clientPhone]
-                      .filter(Boolean)
-                      .join(" · ")}
-                    {inquiry.message ? (
-                      <>
-                        <br />
-                        <span>{inquiry.message}</span>
-                      </>
-                    ) : null}
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
         </>
       )}
     </StudioShell>

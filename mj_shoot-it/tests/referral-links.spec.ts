@@ -246,6 +246,7 @@ for (const width of [320, 1440]) {
     await expect(page.getByText("it never opens a gallery")).toBeVisible();
     await expect(page.getByText("Ama Koroma")).toBeVisible();
     await expect(page.getByText("Wedding in March")).toBeVisible();
+    await page.getByText("New referral link", { exact: true }).click();
     await page.getByLabel("Name (for you only)").fill("Wedding partner");
     await page.getByLabel("Source").selectOption("partner_referral");
     await page.getByRole("button", { name: "Create link" }).click();
@@ -264,6 +265,8 @@ for (const width of [320, 1440]) {
     await page
       .getByRole("button", { name: "Turn off link Wedding partner" })
       .click();
+    await expect(page.getByRole("button", { name: "Keep it" })).toBeFocused();
+    await page.getByRole("button", { name: "Yes, turn off" }).click();
     await expect(
       page.getByText("turned off. It no longer accepts inquiries."),
     ).toBeVisible();
@@ -382,4 +385,55 @@ test("the owner can limit the insights to a recent period", async ({
   await page.getByLabel("Period").selectOption("90");
   await expect.poll(() => ranges.at(-1)).toBe("90");
   expect(ranges[0]).toBeNull();
+});
+
+test("each inquiry offers the next steps: reply, then create a gallery for that client", async ({
+  page,
+}) => {
+  await studio(page, "owner");
+  await page.goto("/photographer/inquiries");
+  const reply = page.getByRole("link", {
+    name: "Reply on WhatsApp to Ama Koroma",
+  });
+  await expect(reply).toHaveAttribute("href", "https://wa.me/23276123456");
+  await expect(reply).toHaveAttribute("rel", /noopener/);
+  await expect(
+    page.getByRole("link", { name: "Create gallery for Ama Koroma" }),
+  ).toHaveAttribute("href", "/photographer/galleries?client=c1");
+  // The core action (the inbox) comes before link management and insights.
+  const order = await page.locator("main h2").allTextContents();
+  expect(order.slice(0, 3)).toEqual([
+    "Recent inquiries",
+    "Your referral links",
+    "Where your work comes from",
+  ]);
+});
+
+test("turning a link off asks first and can be cancelled", async ({ page }) => {
+  const calls = await studio(page, "owner");
+  await page.goto("/photographer/inquiries");
+  await page
+    .getByRole("button", { name: /^Turn off link/ })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Keep it" }).click();
+  await expect(
+    page.getByRole("button", { name: /^Turn off link/ }).first(),
+  ).toBeVisible();
+  expect(calls.revoked).toEqual([]);
+});
+
+test("with no inquiries and no links the page says what to do first", async ({
+  page,
+}) => {
+  await studio(page, "owner");
+  await page.route("**/api/referrals/inquiries", (r) =>
+    r.fulfill({ json: { data: [] } }),
+  );
+  await page.route("**/api/referrals/links", (r) =>
+    r.fulfill({ json: { data: [] } }),
+  );
+  await page.goto("/photographer/inquiries");
+  await expect(page.getByText("Create a referral link below")).toBeVisible();
+  await expect(page.getByLabel("Name (for you only)")).toBeVisible();
 });
