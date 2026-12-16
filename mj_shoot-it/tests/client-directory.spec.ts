@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
 const client = {
@@ -205,3 +206,69 @@ test("the owner records how a client found the studio, and it is sent only when 
   await expect.poll(() => updates.length).toBe(3);
   expect(updates[2]).toMatchObject({ inquirySource: null });
 });
+
+test("on a phone, choosing a client brings their record into view", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await openDirectory(page);
+  await page.getByRole("button", { name: /Aminata Koroma/ }).click();
+  const heading = page.getByRole("heading", {
+    name: "Aminata Koroma",
+    level: 2,
+  });
+  await expect(heading).toBeInViewport();
+  await expect(heading).toBeFocused();
+  await expect(
+    page.getByRole("link", { name: "Create gallery for Aminata Koroma" }),
+  ).toBeVisible();
+});
+
+for (const width of [320, 768, 1440]) {
+  test(`the client record and its history have no WCAG A/AA violations (${width}px)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openDirectory(page);
+    await page.route("**/api/clients/client-aminata/history", (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            summary: {
+              galleryCount: 1,
+              deliveredCount: 1,
+              firstGalleryAt: "2026-10-01T10:00:00Z",
+              lastDeliveredAt: "2026-11-01T10:00:00Z",
+              isRepeatClient: false,
+              inquirySource: "instagram",
+            },
+            engagements: [
+              {
+                id: "g1",
+                name: "Wedding",
+                publicationStatus: "published",
+                workflowStatus: "delivered",
+                createdAt: "2026-10-01T10:00:00Z",
+                publishedAt: "2026-10-02T10:00:00Z",
+                archivedAt: null,
+                selectionSubmittedAt: null,
+                deliveredAt: "2026-11-01T10:00:00Z",
+              },
+            ],
+          },
+        },
+      }),
+    );
+    await page.getByRole("button", { name: /Aminata Koroma/ }).click();
+    await expect(page.getByText("Wedding · Delivered")).toBeVisible();
+    const results = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+      .analyze();
+    expect(
+      results.violations.map((v) => ({
+        id: v.id,
+        nodes: v.nodes.map((n) => n.target.join(" ")),
+      })),
+    ).toEqual([]);
+  });
+}

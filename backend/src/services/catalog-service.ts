@@ -130,6 +130,7 @@ export class CatalogService {
         `SELECT g.id, g.client_id AS "clientId", g.project_id AS "projectId", g.name, g.workflow_status AS "workflowStatus",
                 g.publication_status AS "publicationStatus", g.expires_at AS "expiresAt",
                 g.published_at AS "publishedAt", g.created_at AS "createdAt",
+                dl.released_at AS "deliveredAt",
                 c.name AS "clientName",
                 ga.selection_status AS "selectionStatus",
                 ga.selection_submitted_at AS "selectionSubmittedAt",
@@ -146,6 +147,7 @@ export class CatalogService {
     FROM gallery_current_selections cs
    WHERE cs.gallery_id = g.id
 ) ga ON TRUE
+           LEFT JOIN gallery_deliveries dl ON dl.gallery_id = g.id
           WHERE g.studio_id = $2 AND g.archived_at IS NULL
             AND strpos(lower(g.name || ' ' || c.name), lower($5)) > 0
             AND ($6 = 'all' OR g.publication_status = $6)

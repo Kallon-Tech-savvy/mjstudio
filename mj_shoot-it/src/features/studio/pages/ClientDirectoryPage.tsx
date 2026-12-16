@@ -3,9 +3,10 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { StudioShell } from "@/components/StudioShell";
 import {
   ApiError,
@@ -27,6 +28,7 @@ export default function ClientDirectoryPage() {
   const [user, setUser] = useState<PhotographerUser | null>(null);
   const [clients, setClients] = useState<ClientRecord[]>([]);
   const [selectedId, setSelectedId] = useState("");
+  const detailHeading = useRef<HTMLHeadingElement>(null);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -154,7 +156,9 @@ export default function ClientDirectoryPage() {
             Keep client details and contact preferences accurate.
           </p>
         </div>
-        <span className="library-count">{clients.length} clients</span>
+        <span className="library-count">
+          {clients.length} {clients.length === 1 ? "client" : "clients"}
+        </span>
       </header>
 
       {error ? (
@@ -182,7 +186,8 @@ export default function ClientDirectoryPage() {
               />
             </label>
             <p className="my-3 text-sm text-ma-muted">
-              {filtered.length} matching clients
+              {filtered.length} matching{" "}
+              {filtered.length === 1 ? "client" : "clients"}
             </p>
             {filtered.length ? (
               <ul className="divide-y divide-ma-border">
@@ -194,6 +199,13 @@ export default function ClientDirectoryPage() {
                         setSelectedId(client.clientId);
                         setNotice("");
                         setError("");
+                        // Stacked layout on phones: bring the record into view.
+                        requestAnimationFrame(() => {
+                          detailHeading.current?.scrollIntoView({
+                            block: "start",
+                          });
+                          detailHeading.current?.focus({ preventScroll: true });
+                        });
                       }}
                       aria-pressed={selectedId === client.clientId}
                       className={`w-full rounded-lg px-3 py-3 text-left transition-colors ${
@@ -228,10 +240,26 @@ export default function ClientDirectoryPage() {
                 <form className="space-y-5" onSubmit={save}>
                   <div>
                     <p className="eyebrow">Client record</p>
-                    <h2 className="text-xl font-semibold">{selected.name}</h2>
-                    <p className="mt-1 text-sm opacity-60">
+                    <h2
+                      ref={detailHeading}
+                      tabIndex={-1}
+                      className="text-xl font-semibold"
+                    >
+                      {selected.name}
+                    </h2>
+                    <p className="mt-1 text-sm text-ma-muted">
                       Contact details and consent record
                     </p>
+                    {canEdit ? (
+                      <p className="mt-3">
+                        <Link
+                          className="primary-button"
+                          to={`/photographer/galleries?client=${encodeURIComponent(selected.clientId)}`}
+                        >
+                          Create gallery for {selected.name}
+                        </Link>
+                      </p>
+                    ) : null}
                   </div>
 
                   <fieldset disabled={!canEdit || saving} className="space-y-4">
@@ -336,12 +364,12 @@ export default function ClientDirectoryPage() {
                       matching email or phone number.
                     </p>
                   ) : null}
-                  <p className="text-sm leading-relaxed opacity-60">
+                  <p className="text-sm leading-relaxed text-ma-muted">
                     This records the client’s stated preference only. It does
                     not send WhatsApp or email messages.
                   </p>
                   {selected.contactConsentRecordedAt ? (
-                    <p className="text-xs opacity-50">
+                    <p className="text-xs text-ma-muted">
                       Consent status last recorded:{" "}
                       {new Date(
                         selected.contactConsentRecordedAt,
@@ -349,7 +377,7 @@ export default function ClientDirectoryPage() {
                     </p>
                   ) : null}
                   {!canEdit ? (
-                    <p className="text-sm opacity-60">
+                    <p className="text-sm text-ma-muted">
                       You can view client records. Only studio owners and admins
                       can edit them.
                     </p>
@@ -363,10 +391,7 @@ export default function ClientDirectoryPage() {
                     </button>
                   )}
                 </form>
-                <ClientRelationshipHistory
-                  clientId={selected.clientId}
-                  canBook={canEdit}
-                />
+                <ClientRelationshipHistory clientId={selected.clientId} />
               </>
             ) : (
               <div className="py-12 text-center text-sm text-ma-muted">

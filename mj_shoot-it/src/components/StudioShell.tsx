@@ -1,4 +1,11 @@
-import { ChevronDown, LogOut, Repeat, Settings, Shield } from "lucide-react";
+import {
+  ChevronDown,
+  LogOut,
+  Repeat,
+  Settings,
+  Shield,
+  UserRound,
+} from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Icon } from "@/design-system/Icon";
@@ -8,6 +15,7 @@ import {
   type PhotographerUser,
   photographerLogout,
 } from "@/lib/api";
+import { initialsFor } from "@/lib/initials";
 import { getStudioRoleMeta } from "@/lib/studio-roles";
 
 type StudioShellProps = {
@@ -51,14 +59,6 @@ const NAV_TABS = [
     match: "/photographer/settings",
   },
 ] as const;
-
-function initialsFor(name?: string | null): string {
-  const clean = (name ?? "").trim();
-  if (!clean) return "MJ";
-  const parts = clean.split(/\s+/).filter(Boolean);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0] ?? ""}${parts[parts.length - 1][0] ?? ""}`.toUpperCase();
-}
 
 export function StudioShell({
   user: propUser,
@@ -209,12 +209,12 @@ export function StudioShell({
                 <span className="studio-user-name">
                   {user?.displayName ?? "Studio account"}
                 </span>
-              </span>
-              <span
-                className={`role-badge role-badge-${roleMeta.tone}`}
-                title={roleMeta.summary}
-              >
-                {roleMeta.label}
+                <span
+                  className={`role-badge role-badge-${roleMeta.tone}`}
+                  title={roleMeta.summary}
+                >
+                  {roleMeta.label}
+                </span>
               </span>
               <Icon icon={ChevronDown} size="xs" />
             </button>
@@ -244,6 +244,15 @@ export function StudioShell({
                   {roleMeta.summary}
                 </p>
                 <div className="studio-user-dropdown-links">
+                  <Link
+                    to="/photographer/profile"
+                    role="menuitem"
+                    className="studio-user-dropdown-item"
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    <Icon icon={UserRound} size="sm" />
+                    Your profile
+                  </Link>
                   <Link
                     to="/photographer/settings"
                     role="menuitem"

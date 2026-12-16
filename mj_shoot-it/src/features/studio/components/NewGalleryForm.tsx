@@ -75,6 +75,9 @@ export function NewGalleryForm({ clients, initialClient, onCreated }: Props) {
                 choice.contactConsentStatus !== "unknown"
                   ? { contactConsentStatus: choice.contactConsentStatus }
                   : {}),
+                ...(choice.inquirySource
+                  ? { inquirySource: choice.inquirySource }
+                  : {}),
               },
               name: name.trim(),
               expiresAt: null,

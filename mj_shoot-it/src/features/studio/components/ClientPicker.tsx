@@ -6,7 +6,11 @@ import {
   useRef,
   useState,
 } from "react";
-import type { ClientRecord } from "@/lib/api";
+import {
+  type ClientRecord,
+  type InquirySource,
+  inquirySourceLabels,
+} from "@/lib/api";
 
 /** What the photographer chose: an existing client, or a new one to be created with the gallery. */
 export type ClientChoice =
@@ -18,6 +22,7 @@ export type ClientChoice =
       phone?: string;
       preferredContactChannel?: "none" | "whatsapp" | "email";
       contactConsentStatus?: "unknown" | "opted_in" | "opted_out";
+      inquirySource?: InquirySource;
     };
 
 const EMAIL = /^\S+@\S+\.\S+$/;
@@ -48,6 +53,7 @@ export function ClientPicker({ clients, value, onChange }: Props) {
   const [preferredContactChannel, setPreferredContactChannel] = useState<
     "none" | "whatsapp" | "email"
   >("none");
+  const [inquirySource, setInquirySource] = useState<InquirySource | "">("");
   const [contactConsentStatus, setContactConsentStatus] = useState<
     "unknown" | "opted_in" | "opted_out"
   >("unknown");
@@ -234,6 +240,25 @@ export function ClientPicker({ clients, value, onChange }: Props) {
               </select>
             </label>
           </div>
+          <label className="block text-sm">
+            <span className="mb-1 block font-semibold text-ma-ink">
+              How did they find you? (optional)
+            </span>
+            <select
+              className={field}
+              value={inquirySource}
+              onChange={(e) =>
+                setInquirySource(e.target.value as InquirySource | "")
+              }
+            >
+              <option value="">Not recorded</option>
+              {Object.entries(inquirySourceLabels).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
           <p className="text-xs leading-relaxed text-ma-muted">
             Record the client’s stated preference only. This does not send
             WhatsApp or email messages.
@@ -258,6 +283,7 @@ export function ClientPicker({ clients, value, onChange }: Props) {
                 phone: phone.trim() || undefined,
                 preferredContactChannel,
                 contactConsentStatus,
+                ...(inquirySource ? { inquirySource } : {}),
               });
               setCreating(false);
             }}

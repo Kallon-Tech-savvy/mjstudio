@@ -229,7 +229,9 @@ export default function PhotographerGalleriesPage() {
             ) : (
               <ul className="gallery-card-grid">
                 {galleries.map((gallery) => {
-                  const received = gallery.selectionStatus === "submitted";
+                  const delivered = Boolean(gallery.deliveredAt);
+                  const received =
+                    !delivered && gallery.selectionStatus === "submitted";
                   const published = gallery.status === "published";
                   return (
                     <li key={gallery.galleryId}>
@@ -239,27 +241,40 @@ export default function PhotographerGalleriesPage() {
                       >
                         <div className="gallery-card-main">
                           <h3>{gallery.name}</h3>
-                          <p>{gallery.clientName ?? "Client gallery"}</p>
+                          <p>
+                            {gallery.clientName ?? "Client gallery"}
+                            {gallery.createdAt
+                              ? ` · created ${new Date(gallery.createdAt).toLocaleDateString()}`
+                              : ""}
+                          </p>
                         </div>
                         <StatusBadge
                           tone={
-                            received
-                              ? "warning"
-                              : published
-                                ? "success"
-                                : "neutral"
+                            delivered
+                              ? "success"
+                              : received
+                                ? "warning"
+                                : published
+                                  ? "success"
+                                  : "neutral"
                           }
                         >
-                          {received
-                            ? "Selection received"
-                            : published
-                              ? "Published"
-                              : "Draft"}
+                          {delivered
+                            ? "Delivered"
+                            : received
+                              ? "Selection received"
+                              : published
+                                ? "Published"
+                                : "Draft"}
                         </StatusBadge>
                         <span className="gallery-card-action">
-                          {received
-                            ? `${gallery.selectedCount ?? 0} selected · Review selections`
-                            : "Open workspace"}
+                          {delivered
+                            ? "View delivery"
+                            : received
+                              ? `${gallery.selectedCount ?? 0} selected · Review selections`
+                              : published
+                                ? "Open workspace"
+                                : "Continue setup"}
                           <Icon icon={ArrowUpRight} size="sm" />
                         </span>
                       </Link>
@@ -283,7 +298,7 @@ export default function PhotographerGalleriesPage() {
               <output aria-live="polite">
                 {loading
                   ? "Loading galleries…"
-                  : `Page ${page} of ${Math.max(1, Math.ceil(total / 20))} · ${total} galleries`}
+                  : `Page ${page} of ${Math.max(1, Math.ceil(total / 20))} · ${total} ${total === 1 ? "gallery" : "galleries"}`}
               </output>
               <button
                 type="button"

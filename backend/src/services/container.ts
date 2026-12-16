@@ -89,7 +89,7 @@ export function unavailableServices(): ApplicationServices {
   const unavailable = async (): Promise<never> => { throw new ServiceUnavailableError(); };
   return {
     accounts: { request: unavailable, inspect: unavailable, create: unavailable, resetPassword: unavailable } as unknown as AccountService,
-    auth: { login: unavailable, resolve: unavailable, logout: unavailable } as unknown as PhotographerAuthService,
+    auth: { login: unavailable, resolve: unavailable, logout: unavailable, updateDisplayName: unavailable } as unknown as PhotographerAuthService,
     galleries: { create: unavailable, get: unavailable, update: unavailable, publish: unavailable, archive: unavailable } as unknown as GalleryService,
     photos: { create: unavailable, get: unavailable, update: unavailable, delete: unavailable, reorder: unavailable, uploadComplete: unavailable, list: unavailable, resolveGalleryId: unavailable } as unknown as PhotoService,
     galleryAccess: { create: unavailable, get: unavailable, reset: unavailable, revoke: unavailable, resend: unavailable } as unknown as GalleryAccessService,

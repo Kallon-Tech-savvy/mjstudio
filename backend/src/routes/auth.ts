@@ -116,6 +116,15 @@ export function authRouter(services: ApplicationServices) {
     } catch (error) { next(error); }
   });
 
+  router.patch('/me', async (req, res, next) => {
+    try {
+      const token = req.cookies?.[PHOTOGRAPHER_COOKIE];
+      if (!token) throw new UnauthorizedError();
+      const { displayName } = parseInput(z.object({ displayName: z.string().trim().min(1).max(100) }).strict(), req.body, 'INVALID_DISPLAY_NAME');
+      res.json(successEnvelope(await services.auth.updateDisplayName(token, displayName)));
+    } catch (error) { next(error); }
+  });
+
   router.get('/studios', async (req, res, next) => {
     try {
       const token = req.cookies?.[PHOTOGRAPHER_COOKIE];

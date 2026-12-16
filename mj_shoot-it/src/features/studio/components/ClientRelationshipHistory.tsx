@@ -53,13 +53,13 @@ export function ClientRelationshipHistory({
       <h3 id="client-history-title" className="text-lg font-semibold">
         Relationship history
       </h3>
-      <p className="text-sm opacity-70">
+      <p className="text-sm text-ma-muted">
         {summary.galleryCount === 0
           ? "No galleries you can open yet."
           : `${summary.galleryCount} ${summary.galleryCount === 1 ? "gallery" : "galleries"}, ${summary.deliveredCount} delivered${summary.isRepeatClient ? " · returning client" : ""}${day(summary.firstGalleryAt) ? ` · first gallery ${day(summary.firstGalleryAt)}` : ""}`}
       </p>
       {summary.inquirySource ? (
-        <p className="text-sm opacity-70">
+        <p className="text-sm text-ma-muted">
           Found you through: {inquirySourceLabels[summary.inquirySource]}
         </p>
       ) : null}
@@ -73,7 +73,7 @@ export function ClientRelationshipHistory({
           </Link>
         </p>
       ) : null}
-      <p className="text-xs opacity-60">
+      <p className="text-xs text-ma-muted">
         Only galleries you already have access to are counted.
       </p>
       {engagements.length > 0 ? (

@@ -64,6 +64,7 @@ export type GalleryRecord = {
   selectionStatus?: "draft" | "submitted" | null;
   selectionSubmittedAt?: string | null;
   selectedCount?: number;
+  deliveredAt?: string | null;
   clientName?: string;
   expiresAt?: string | null;
   permission?: "view" | "view_download";
@@ -372,6 +373,16 @@ export async function photographerLogout(): Promise<void> {
   await apiRequest<void>("/auth/logout", { method: "POST" });
 }
 
+/** Change your own display name. Email and role are not editable. */
+export async function updateMyDisplayName(
+  displayName: string,
+): Promise<{ displayName: string }> {
+  return apiRequest<{ displayName: string }>("/auth/me", {
+    method: "PATCH",
+    body: JSON.stringify({ displayName }),
+  });
+}
+
 export async function getStudioSummary(): Promise<StudioSummary> {
   return apiRequest<StudioSummary>("/studio");
 }
@@ -610,6 +621,7 @@ export type NewClientInput = {
   preferredContactChannel?: "none" | "whatsapp" | "email";
   contactConsentStatus?: "unknown" | "opted_in" | "opted_out";
   contactConsentSource?: string;
+  inquirySource?: InquirySource;
 };
 
 /** Provide exactly one of `clientId` (existing client) or `newClient` (created together with the gallery). */

@@ -167,6 +167,7 @@ test("studio managers can create a project, link a client gallery and explicitly
   await expect(
     page.getByRole("heading", { name: "Projects", exact: true }),
   ).toBeVisible();
+  await page.getByText("New project", { exact: true }).click();
   await page.getByLabel("Project name").fill("Wedding collection");
   await page.getByLabel(/Client/).selectOption("client-1");
   await page.getByRole("button", { name: "Create project" }).click();
@@ -248,4 +249,71 @@ test("photographers can view projects but cannot manage project status or galler
   await expect(page.getByLabel("Project status")).toHaveCount(0);
   await expect(page.getByLabel("Add a gallery for this client")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Unlink" })).toHaveCount(0);
+});
+
+test("the project list puts active work first, and a project offers a Create gallery shortcut", async ({
+  page,
+}) => {
+  const base = {
+    studioId: "s1",
+    clientId: "client-1",
+    clientName: "Ama Koroma",
+    galleryCount: 1,
+  };
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const send = (data: unknown, meta?: unknown) =>
+      route.fulfill({ json: { data, meta } });
+    if (path === "/api/auth/me")
+      return send({
+        authenticated: true,
+        user: {
+          userId: "u",
+          studioId: "s1",
+          role: "owner",
+          email: "o@example.test",
+          displayName: "Owner",
+        },
+        studios: [{ studioId: "s1", name: "Studio", role: "owner" }],
+        selectionRequired: false,
+      });
+    if (path === "/api/projects")
+      return send(
+        [
+          {
+            ...base,
+            projectId: "p-old",
+            name: "Old archive",
+            status: "archived",
+          },
+          {
+            ...base,
+            projectId: "p-live",
+            name: "Live wedding",
+            status: "active",
+          },
+        ],
+        { total: 2 },
+      );
+    if (path === "/api/projects/p-live")
+      return send({
+        ...base,
+        projectId: "p-live",
+        name: "Live wedding",
+        status: "active",
+        galleries: [],
+        activity: [],
+      });
+    if (path === "/api/clients")
+      return send([{ id: "client-1", name: "Ama Koroma" }], { total: 1 });
+    return send([], { total: 0 });
+  });
+  await page.goto("/photographer/projects");
+  await expect(page.locator(".project-row")).toHaveCount(2);
+  const names = await page.locator(".project-row strong").allTextContents();
+  expect(names).toEqual(["Live wedding", "Old archive"]);
+  await page.getByRole("link", { name: /Live wedding/ }).click();
+  await expect(
+    page.getByRole("link", { name: "Create gallery for Ama Koroma" }),
+  ).toHaveAttribute("href", "/photographer/galleries?client=client-1");
 });
