@@ -1,5 +1,6 @@
 import { env } from '../config/env.js';
 import { shareChannels } from '../services/client-access-service.js';
+import { inquirySources } from '../services/catalog-service.js';
 import { galleryFiltersSchema } from '../services/catalog-filters.js';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -12,7 +13,7 @@ const phoneInput = z.string().trim().max(40)
   .transform((value) => value.replace(/[\s().-]/g, ''))
   .refine((value) => value === '' || /^\+[1-9]\d{1,14}$/.test(value), { message: 'Enter a valid international phone number with its country code, for example +232XXXXXXXX.' })
   .transform((value) => value || undefined);
-const newClientSchema = z.object({ name: z.string().trim().min(1).max(200), email: z.string().trim().email().max(320).optional(), phone: phoneInput.optional(), preferredContactChannel: z.enum(['none', 'whatsapp', 'email']).optional(), contactConsentStatus: z.enum(['unknown', 'opted_in', 'opted_out']).optional(), contactConsentSource: z.string().trim().max(120).optional() }).strict().refine((value) => (value.contactConsentStatus ?? 'unknown') !== 'opted_in' || ((value.preferredContactChannel ?? 'none') !== 'none' && ((value.preferredContactChannel === 'email' && Boolean(value.email)) || (value.preferredContactChannel === 'whatsapp' && Boolean(value.phone)))), { message: 'An opted-in contact needs a preferred channel and matching contact detail.' });
+const newClientSchema = z.object({ name: z.string().trim().min(1).max(200), email: z.string().trim().email().max(320).optional(), phone: phoneInput.optional(), preferredContactChannel: z.enum(['none', 'whatsapp', 'email']).optional(), contactConsentStatus: z.enum(['unknown', 'opted_in', 'opted_out']).optional(), contactConsentSource: z.string().trim().max(120).optional(), inquirySource: z.enum(inquirySources).optional() }).strict().refine((value) => (value.contactConsentStatus ?? 'unknown') !== 'opted_in' || ((value.preferredContactChannel ?? 'none') !== 'none' && ((value.preferredContactChannel === 'email' && Boolean(value.email)) || (value.preferredContactChannel === 'whatsapp' && Boolean(value.phone)))), { message: 'An opted-in contact needs a preferred channel and matching contact detail.' });
 const createSchema = z.object({ requestId: z.string().uuid().optional(), clientId: z.string().uuid().optional(), newClient: newClientSchema.optional(), name: z.string().trim().min(1).max(200), expiresAt: z.string().datetime().nullable().optional() }).strict()
   .refine((value) => (value.clientId !== undefined) !== (value.newClient !== undefined), { message: 'Provide either clientId or newClient.' });
 const updateSchema = z.object({ selectionEnabled: z.boolean().optional(), downloadsEnabled: z.boolean().optional(), name: z.string().trim().min(1).max(200).optional(), expiresAt: z.string().datetime().nullable().optional() }).strict().refine((value) => Object.keys(value).length > 0);

@@ -247,7 +247,7 @@ export default function ClientDirectoryPage() {
                     >
                       {selected.name}
                     </h2>
-                    <p className="mt-1 text-sm opacity-60">
+                    <p className="mt-1 text-sm text-ma-muted">
                       Contact details and consent record
                     </p>
                     {canEdit ? (
@@ -364,12 +364,12 @@ export default function ClientDirectoryPage() {
                       matching email or phone number.
                     </p>
                   ) : null}
-                  <p className="text-sm leading-relaxed opacity-60">
+                  <p className="text-sm leading-relaxed text-ma-muted">
                     This records the client’s stated preference only. It does
                     not send WhatsApp or email messages.
                   </p>
                   {selected.contactConsentRecordedAt ? (
-                    <p className="text-xs opacity-50">
+                    <p className="text-xs text-ma-muted">
                       Consent status last recorded:{" "}
                       {new Date(
                         selected.contactConsentRecordedAt,
@@ -377,7 +377,7 @@ export default function ClientDirectoryPage() {
                     </p>
                   ) : null}
                   {!canEdit ? (
-                    <p className="text-sm opacity-60">
+                    <p className="text-sm text-ma-muted">
                       You can view client records. Only studio owners and admins
                       can edit them.
                     </p>

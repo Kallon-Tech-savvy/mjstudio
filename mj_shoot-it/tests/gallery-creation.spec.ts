@@ -238,6 +238,27 @@ test("new client: record an explicit preferred channel and opt-in", async ({
   });
 });
 
+test("new client: how they found the studio is sent only when chosen", async ({
+  page,
+}) => {
+  const posts = await studio(page);
+  await nameShoot(page);
+  await page
+    .getByRole("combobox", { name: "Who is this shoot for?" })
+    .fill("Kofi");
+  await page.getByRole("option", { name: /Create “Kofi”/ }).click();
+  await page
+    .getByLabel("How did they find you? (optional)")
+    .selectOption("instagram");
+  await page.getByRole("button", { name: "Use this client" }).click();
+  await page.getByRole("button", { name: "Continue →" }).click();
+  await page.getByRole("button", { name: "Create gallery →" }).click();
+  await expect(page).toHaveURL(/gallery-augusta\?created=1#photo-upload$/);
+  expect(posts[0]).toMatchObject({
+    newClient: { name: "Kofi", inquirySource: "instagram" },
+  });
+});
+
 test("recent galleries: filter, empty results, and focus the new gallery form", async ({
   page,
 }) => {

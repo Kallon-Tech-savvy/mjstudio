@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
 const client = {
@@ -222,3 +223,52 @@ test("on a phone, choosing a client brings their record into view", async ({
     page.getByRole("link", { name: "Create gallery for Aminata Koroma" }),
   ).toBeVisible();
 });
+
+for (const width of [320, 768, 1440]) {
+  test(`the client record and its history have no WCAG A/AA violations (${width}px)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openDirectory(page);
+    await page.route("**/api/clients/client-aminata/history", (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            summary: {
+              galleryCount: 1,
+              deliveredCount: 1,
+              firstGalleryAt: "2026-10-01T10:00:00Z",
+              lastDeliveredAt: "2026-11-01T10:00:00Z",
+              isRepeatClient: false,
+              inquirySource: "instagram",
+            },
+            engagements: [
+              {
+                id: "g1",
+                name: "Wedding",
+                publicationStatus: "published",
+                workflowStatus: "delivered",
+                createdAt: "2026-10-01T10:00:00Z",
+                publishedAt: "2026-10-02T10:00:00Z",
+                archivedAt: null,
+                selectionSubmittedAt: null,
+                deliveredAt: "2026-11-01T10:00:00Z",
+              },
+            ],
+          },
+        },
+      }),
+    );
+    await page.getByRole("button", { name: /Aminata Koroma/ }).click();
+    await expect(page.getByText("Wedding · Delivered")).toBeVisible();
+    const results = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+      .analyze();
+    expect(
+      results.violations.map((v) => ({
+        id: v.id,
+        nodes: v.nodes.map((n) => n.target.join(" ")),
+      })),
+    ).toEqual([]);
+  });
+}

@@ -3,7 +3,7 @@ import { lockAccountIdentity } from './account-identity.js';
 import { createHash, randomBytes, randomUUID, scrypt as callbackScrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import type { PhotographerContext } from '../auth/context.js';
-import { ConflictError, ForbiddenError, UnauthorizedError } from '../errors.js';
+import { ConflictError, ForbiddenError, UnauthorizedError, ValidationError } from '../errors.js';
 import type { Database } from './service-common.js';
 
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -82,6 +82,15 @@ export class PhotographerAuthService {
         }
       : null;
     return { sessionToken, expiresAt, context, state };
+  }
+
+  /** Change your own display name. Only the signed-in user's own row is touched; email and role are not editable here. */
+  async updateDisplayName(sessionToken: string, displayName: string) {
+    const state = await this.resolveSession(sessionToken);
+    const name = displayName.trim();
+    if (!name || name.length > 100) throw new ValidationError('INVALID_DISPLAY_NAME', 'Name must be between 1 and 100 characters.');
+    await this.database.query('UPDATE users SET display_name = $2, updated_at = NOW() WHERE id = $1', [state.userId, name]);
+    return { displayName: name };
   }
 
   async resolveSession(sessionToken: string): Promise<PhotographerSessionState> {

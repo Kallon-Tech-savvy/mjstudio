@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { StudioShell } from "@/components/StudioShell";
@@ -6,6 +6,7 @@ import {
   getPhotographerMe,
   type PhotographerUser,
   photographerLogout,
+  updateMyDisplayName,
 } from "@/lib/api";
 import { initialsFor } from "@/lib/initials";
 import {
@@ -21,6 +22,10 @@ export default function StudioProfilePage() {
   const [studioName, setStudioName] = useState("");
   const [loading, setLoading] = useState(true);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [name, setName] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -32,6 +37,7 @@ export default function StudioProfilePage() {
           return;
         }
         setUser(session.user);
+        setName(session.user.displayName ?? "");
         setStudioName(
           session.studios?.find((s) => s.studioId === session.user?.studioId)
             ?.name ?? "",
@@ -54,6 +60,29 @@ export default function StudioProfilePage() {
 
   const meta = getStudioRoleMeta(user?.role);
   const role = (meta.role === "member" ? null : meta.role) as StudioRole | null;
+
+  async function saveName(event: FormEvent) {
+    event.preventDefault();
+    if (saving || !user || !name.trim() || name.trim() === user.displayName)
+      return;
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const saved = await updateMyDisplayName(name.trim());
+      setUser({ ...user, displayName: saved.displayName });
+      setName(saved.displayName);
+      setNotice("Name updated.");
+    } catch (caught) {
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : "Unable to update your name.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function logout() {
     if (loggingOut) return;
@@ -84,6 +113,44 @@ export default function StudioProfilePage() {
           </span>
         </div>
       </header>
+
+      {error ? (
+        <div className="error-box" role="alert">
+          {error}
+        </div>
+      ) : null}
+      {notice ? <output className="success-box">{notice}</output> : null}
+
+      <section className="panel" aria-labelledby="profile-name-heading">
+        <h2 id="profile-name-heading">Your details</h2>
+        <form className="form-stack" onSubmit={saveName}>
+          <label className="field" htmlFor="profile-name">
+            Display name
+            <input
+              id="profile-name"
+              value={name}
+              maxLength={100}
+              required
+              disabled={saving}
+              onChange={(event) => setName(event.target.value)}
+            />
+            <small>Shown to your team and on galleries you share.</small>
+          </label>
+          <p className="muted">
+            Email: {user?.email}. Your email is your sign-in and can’t be
+            changed here. Your role is set by the studio owner.
+          </p>
+          <button
+            type="submit"
+            className="primary-button"
+            disabled={
+              saving || !name.trim() || name.trim() === user?.displayName
+            }
+          >
+            {saving ? "Saving…" : "Save name"}
+          </button>
+        </form>
+      </section>
 
       <section className="panel" aria-labelledby="profile-role-heading">
         <h2 id="profile-role-heading">What you can do</h2>

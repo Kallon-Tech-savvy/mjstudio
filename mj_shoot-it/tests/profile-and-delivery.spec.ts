@@ -111,3 +111,45 @@ for (const width of [320, 1440]) {
     ).toBe(true);
   });
 }
+
+test("you can change your display name and nothing else", async ({ page }) => {
+  await studio(page);
+  const patches: unknown[] = [];
+  await page.route("**/api/auth/me", async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    const body = route.request().postDataJSON();
+    patches.push(body);
+    return route.fulfill({ json: { data: { displayName: body.displayName } } });
+  });
+  await page.goto("/photographer/profile");
+  const save = page.getByRole("button", { name: "Save name" });
+  await expect(save).toBeDisabled();
+  await page.getByLabel("Display name").fill("  Alhaji C M Kallon ");
+  await save.click();
+  await expect(page.getByText("Name updated.")).toBeVisible();
+  expect(patches).toEqual([{ displayName: "Alhaji C M Kallon" }]);
+  await expect(
+    page.getByRole("heading", { name: "Alhaji C M Kallon", level: 1 }),
+  ).toBeVisible();
+  await expect(save).toBeDisabled();
+});
+
+test("a rejected name shows the error and keeps what was typed", async ({
+  page,
+}) => {
+  await studio(page);
+  await page.route("**/api/auth/me", async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    return route.fulfill({
+      status: 422,
+      json: {
+        error: { code: "INVALID_DISPLAY_NAME", message: "Name is too long." },
+      },
+    });
+  });
+  await page.goto("/photographer/profile");
+  await page.getByLabel("Display name").fill("New name");
+  await page.getByRole("button", { name: "Save name" }).click();
+  await expect(page.getByRole("alert")).toContainText("Name is too long.");
+  await expect(page.getByLabel("Display name")).toHaveValue("New name");
+});

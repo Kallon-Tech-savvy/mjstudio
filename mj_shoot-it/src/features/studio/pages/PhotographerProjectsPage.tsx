@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { StatusBadge } from "@/components/StatusBadge";
 import { StudioShell } from "@/components/StudioShell";
 import {
   ApiError,
@@ -243,6 +244,16 @@ export default function PhotographerProjectsPage() {
     }
   };
 
+  // Active work first; completed and archived projects settle below it.
+  const statusRank: Record<ProjectStatus, number> = {
+    active: 0,
+    completed: 1,
+    archived: 2,
+  };
+  const sortedProjects = [...projects].sort(
+    (a, b) => statusRank[a.status] - statusRank[b.status],
+  );
+
   return (
     <StudioShell user={user} mainClassName="page-shell studio-library">
       <header className="library-heading">
@@ -258,7 +269,9 @@ export default function PhotographerProjectsPage() {
         {project ? (
           <span className="tag">{statusLabels[project.status]}</span>
         ) : (
-          <span className="library-count">{projects.length} projects</span>
+          <span className="library-count">
+            {projects.length} {projects.length === 1 ? "project" : "projects"}
+          </span>
         )}
       </header>
 
@@ -342,6 +355,16 @@ export default function PhotographerProjectsPage() {
                 </div>
               ) : null}
             </div>
+            {canManage && project.status !== "archived" ? (
+              <p className="mt-4">
+                <Link
+                  className="primary-button"
+                  to={`/photographer/galleries?client=${encodeURIComponent(project.clientId)}`}
+                >
+                  Create gallery for {project.clientName ?? "this client"}
+                </Link>
+              </p>
+            ) : null}
             {!canManage ? (
               <p className="mt-4 text-sm text-ma-muted">
                 You can view this project. Only studio owners and admins can
@@ -504,13 +527,15 @@ export default function PhotographerProjectsPage() {
       ) : (
         <div className="space-y-5">
           {canManage ? (
-            <section
-              className="panel p-4 sm:p-6"
-              aria-labelledby="new-project-title"
+            <details
+              className="panel p-4 sm:p-6 new-link"
+              open={projects.length === 0}
             >
-              <h2 id="new-project-title" className="text-lg font-semibold">
-                Create a project
-              </h2>
+              <summary>
+                {projects.length === 0
+                  ? "Create your first project"
+                  : "New project"}
+              </summary>
               {clients.length ? (
                 <form
                   className="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
@@ -553,16 +578,16 @@ export default function PhotographerProjectsPage() {
                   Add a client to your studio before creating a project.
                 </p>
               )}
-            </section>
+            </details>
           ) : null}
           {projects.length ? (
             <section aria-label="Project list">
-              <ul className="divide-y divide-ma-border">
-                {projects.map((item) => (
-                  <li key={item.projectId} className="py-4">
+              <ul className="people-list">
+                {sortedProjects.map((item) => (
+                  <li key={item.projectId}>
                     <Link
                       to={`/photographer/projects/${encodeURIComponent(item.projectId)}`}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-lg px-2 py-2 hover:bg-ma-stone"
+                      className="person-row project-row"
                     >
                       <span>
                         <strong className="block">{item.name}</strong>
@@ -573,7 +598,11 @@ export default function PhotographerProjectsPage() {
                             : "Project workspace"}
                         </span>
                       </span>
-                      <span className="tag">{statusLabels[item.status]}</span>
+                      <StatusBadge
+                        tone={item.status === "active" ? "success" : "neutral"}
+                      >
+                        {statusLabels[item.status]}
+                      </StatusBadge>
                     </Link>
                   </li>
                 ))}

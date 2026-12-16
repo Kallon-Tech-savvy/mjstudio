@@ -77,4 +77,13 @@ describe('client relationship history', () => {
     const text = JSON.stringify(await catalog.getClientHistory(owner.actor, clientId));
     expect(text).not.toMatch(/secret|pin|token|hash/i);
   });
+
+  it('records how a client found the studio when they are created with a gallery', async () => {
+    const { owner } = await setup();
+    const gallery = (await galleries.create(owner.actor, { name: 'Baby shoot', newClient: { name: 'Kofi', inquirySource: 'instagram' } })) as { clientId: string };
+    const row = (await pool.query('SELECT inquiry_source FROM clients WHERE id = $1', [gallery.clientId])).rows[0];
+    expect(row.inquiry_source).toBe('instagram');
+    const plain = (await galleries.create(owner.actor, { name: 'Other', newClient: { name: 'Esi' } })) as { clientId: string };
+    expect((await pool.query('SELECT inquiry_source FROM clients WHERE id = $1', [plain.clientId])).rows[0].inquiry_source).toBeNull();
+  });
 });
