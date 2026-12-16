@@ -60,7 +60,9 @@ test("an owner books another shoot for a returning client without granting acces
   const posts = await studio(page, "owner");
   await page.goto("/photographer/clients");
   await page.getByRole("button", { name: /Aminata Koroma/ }).click();
-  await page.getByRole("link", { name: "Book another shoot" }).click();
+  await page
+    .getByRole("link", { name: "Create gallery for Aminata Koroma" })
+    .click();
   await expect(page).toHaveURL(
     /\/photographer\/galleries\?client=client-aminata/,
   );
@@ -88,7 +90,7 @@ test("a photographer without manager rights is not offered a new gallery", async
   await page.getByRole("button", { name: /Aminata Koroma/ }).click();
   await expect(page.getByText("Relationship history")).toBeVisible();
   await expect(
-    page.getByRole("link", { name: /Book another shoot|Start a gallery/ }),
+    page.getByRole("link", { name: /Create gallery for/ }),
   ).toHaveCount(0);
 });
 

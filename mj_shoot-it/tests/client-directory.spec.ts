@@ -205,3 +205,20 @@ test("the owner records how a client found the studio, and it is sent only when 
   await expect.poll(() => updates.length).toBe(3);
   expect(updates[2]).toMatchObject({ inquirySource: null });
 });
+
+test("on a phone, choosing a client brings their record into view", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await openDirectory(page);
+  await page.getByRole("button", { name: /Aminata Koroma/ }).click();
+  const heading = page.getByRole("heading", {
+    name: "Aminata Koroma",
+    level: 2,
+  });
+  await expect(heading).toBeInViewport();
+  await expect(heading).toBeFocused();
+  await expect(
+    page.getByRole("link", { name: "Create gallery for Aminata Koroma" }),
+  ).toBeVisible();
+});
