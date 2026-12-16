@@ -2,6 +2,7 @@ import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ActionButton } from "@/components/ActionButton";
 import { LoadingScreen } from "@/components/LoadingScreen";
+import { StatusBadge } from "@/components/StatusBadge";
 import { StudioShell } from "@/components/StudioShell";
 import {
   createStudioInvitation,
@@ -204,11 +205,16 @@ export default function StudioTeamPage() {
 
       <section className="panel" aria-labelledby="members-heading">
         <h2 id="members-heading">Members</h2>
-        <ul className="plain-list">
+        <ul className="people-list">
           {members.map((member) => (
-            <li key={member.id}>
-              <strong>{member.displayName}</strong> · {member.email} ·{" "}
-              {roleLabels[member.role] ?? member.role}
+            <li key={member.id} className="person-row">
+              <div className="person-main">
+                <strong>{member.displayName}</strong>
+                <span className="muted">{member.email}</span>
+              </div>
+              <StatusBadge>
+                {roleLabels[member.role] ?? member.role}
+              </StatusBadge>
             </li>
           ))}
         </ul>
@@ -220,19 +226,22 @@ export default function StudioTeamPage() {
           {invitations.length === 0 ? (
             <p className="muted">No invitations yet.</p>
           ) : (
-            <ul className="plain-list">
+            <ul className="people-list">
               {invitations.map((invitation) => (
-                <li key={invitation.id}>
-                  <strong>{invitation.email}</strong> ·{" "}
-                  {roleLabels[invitation.role]} ·{" "}
-                  {statusLabels[invitation.status]}
-                  {invitation.status === "pending"
-                    ? ` · expires ${date(invitation.expiresAt)}`
-                    : ""}
+                <li key={invitation.id} className="person-row">
+                  <div className="person-main">
+                    <strong>{invitation.email}</strong>
+                    <span className="muted">
+                      {roleLabels[invitation.role]} ·{" "}
+                      {statusLabels[invitation.status]}
+                      {invitation.status === "pending"
+                        ? ` · expires ${date(invitation.expiresAt)}`
+                        : ""}
+                    </span>
+                  </div>
                   {invitation.status === "pending" &&
                   (role === "owner" || invitation.role !== "admin") ? (
                     <>
-                      {" "}
                       <button
                         type="button"
                         className="button-ghost"

@@ -296,3 +296,31 @@
 .new-link form {
   margin-top: 0.75rem;
 }
+
+/* People lists (team members, invitations): name and detail on the left, state or action on the right. */
+.people-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.person-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border, rgb(0 0 0 / 12%));
+  border-radius: 12px;
+}
+.person-main {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.person-row button {
+  min-height: 44px;
+}
