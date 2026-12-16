@@ -959,8 +959,12 @@ export type RelationshipAnalytics = {
   }>;
 };
 
-export async function getRelationshipAnalytics(): Promise<RelationshipAnalytics> {
-  return apiRequest<RelationshipAnalytics>("/referrals/analytics");
+export async function getRelationshipAnalytics(
+  range?: "30" | "90" | "365",
+): Promise<RelationshipAnalytics> {
+  return apiRequest<RelationshipAnalytics>(
+    `/referrals/analytics${range ? `?range=${range}` : ""}`,
+  );
 }
 
 export async function listInquiries(): Promise<InquiryRecord[]> {
