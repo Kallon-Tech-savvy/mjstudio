@@ -345,3 +345,41 @@ test("the inbox still works when insights cannot be loaded", async ({
   await expect(page.getByText("Ama Koroma")).toBeVisible();
   await expect(page.getByText("Where your work comes from")).toHaveCount(0);
 });
+
+test("the owner can limit the insights to a recent period", async ({
+  page,
+}) => {
+  await studio(page, "owner");
+  const ranges: Array<string | null> = [];
+  await page.route("**/api/referrals/analytics*", async (route) => {
+    ranges.push(new URL(route.request().url()).searchParams.get("range"));
+    return route.fulfill({
+      json: {
+        data: {
+          totals: {
+            inquiries: 0,
+            clients: 1,
+            repeatClients: 0,
+            deliveredClients: 0,
+          },
+          sources: [
+            {
+              source: "walk_in",
+              inquiries: 0,
+              clients: 1,
+              repeatClients: 0,
+              deliveredClients: 0,
+            },
+          ],
+        },
+      },
+    });
+  });
+  await page.goto("/photographer/inquiries");
+  await expect(
+    page.getByRole("row", { name: /Walk-in 0 1 0 0/ }),
+  ).toBeVisible();
+  await page.getByLabel("Period").selectOption("90");
+  await expect.poll(() => ranges.at(-1)).toBe("90");
+  expect(ranges[0]).toBeNull();
+});

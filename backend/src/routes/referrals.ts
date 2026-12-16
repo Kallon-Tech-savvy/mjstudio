@@ -7,6 +7,7 @@ import { collectionEnvelope, successEnvelope } from '../utils/response.js';
 import { parseInput, requireJsonBody } from '../http/validation.js';
 
 const codeSchema = z.object({ code: z.string().regex(/^[A-Za-z0-9_-]{10,32}$/) });
+const rangeSchema = z.object({ range: z.enum(['30', '90', '365']).transform(Number).optional().transform((v) => v ?? null) }).strict();
 const linkParam = z.object({ linkId: z.string().uuid() });
 const createSchema = z.object({ name: z.string().trim().min(1).max(80), source: z.enum(inquirySources) }).strict();
 const inquirySchema = z.object({
@@ -37,7 +38,7 @@ export function referralsRouter(services: ApplicationServices) {
     catch (error) { next(error); }
   });
   router.get('/analytics', auth, async (req: AuthenticatedRequest, res, next) => {
-    try { res.set('Cache-Control', 'no-store').json(successEnvelope(await services.referrals.analytics(req.user!))); }
+    try { res.set('Cache-Control', 'no-store').json(successEnvelope(await services.referrals.analytics(req.user!, parseInput(rangeSchema, req.query, 'INVALID_RANGE').range))); }
     catch (error) { next(error); }
   });
   router.get('/inquiries', auth, async (req: AuthenticatedRequest, res, next) => {

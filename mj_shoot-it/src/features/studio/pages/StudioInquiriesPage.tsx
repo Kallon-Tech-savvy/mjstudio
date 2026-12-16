@@ -37,6 +37,7 @@ export default function StudioInquiriesPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [manager, setManager] = useState(false);
+  const [range, setRange] = useState<"" | "30" | "90" | "365">("");
   const [analytics, setAnalytics] = useState<RelationshipAnalytics | null>(
     null,
   );
@@ -63,8 +64,7 @@ export default function StudioInquiriesPage() {
         ]);
         setLinks(loadedLinks);
         setInquiries(loadedInquiries);
-        // Insights are secondary: if they fail, the inbox still works.
-        setAnalytics(await getRelationshipAnalytics().catch(() => null));
+        // Insights load separately (see the range effect) and never block the inbox.
       }
     } catch (caught) {
       setError(
@@ -74,6 +74,17 @@ export default function StudioInquiriesPage() {
       setLoading(false);
     }
   }, [navigate]);
+
+  useEffect(() => {
+    if (!manager) return;
+    let active = true;
+    getRelationshipAnalytics(range || undefined)
+      .then((result) => active && setAnalytics(result))
+      .catch(() => active && setAnalytics(null));
+    return () => {
+      active = false;
+    };
+  }, [manager, range]);
 
   useEffect(() => {
     void load();
@@ -166,13 +177,28 @@ export default function StudioInquiriesPage() {
         </p>
       ) : (
         <>
-          {analytics && analytics.sources.length > 0 ? (
+          {analytics && (analytics.sources.length > 0 || range) ? (
             <section className="panel" aria-labelledby="insights-heading">
               <h2 id="insights-heading">Where your work comes from</h2>
               <p className="muted">
                 Counts only, by how clients found you. Repeat clients have more
                 than one gallery. Only galleries you can open are counted.
               </p>
+              <label className="field" htmlFor="insights-range">
+                <span>Period</span>
+                <select
+                  id="insights-range"
+                  value={range}
+                  onChange={(event) =>
+                    setRange(event.target.value as typeof range)
+                  }
+                >
+                  <option value="">All time</option>
+                  <option value="30">Last 30 days</option>
+                  <option value="90">Last 90 days</option>
+                  <option value="365">Last 12 months</option>
+                </select>
+              </label>
               <table className="insights-table">
                 <caption className="visually-hidden">
                   Clients, inquiries, repeat clients and delivered work by

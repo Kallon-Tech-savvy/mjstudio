@@ -66,8 +66,10 @@ export class ReferralService {
    * (studio membership AND gallery membership), so this never reveals more than
    * the client history does. Owner/admin only.
    */
-  async analytics(actor: PhotographerContext) {
+  async analytics(actor: PhotographerContext, rangeDays: number | null = null) {
     assertManager(actor);
+    // Clients and inquiries are counted if they arrived within the window; null means all time.
+    const since = rangeDays ? new Date(Date.now() - rangeDays * 86_400_000) : null;
     const clients = await this.database.query(
       `SELECT COALESCE(c.inquiry_source, 'unrecorded') AS source,
               COUNT(*)::int AS clients,
@@ -82,12 +84,12 @@ export class ReferralService {
              LEFT JOIN gallery_deliveries dl ON dl.gallery_id = g.id AND dl.released_at IS NOT NULL
             WHERE g.studio_id = $2 AND g.client_id = c.id
          ) v ON TRUE
-        WHERE c.studio_id = $2
-        GROUP BY 1`, [actor.userId, actor.studioId]);
+        WHERE c.studio_id = $2 AND ($3::timestamptz IS NULL OR c.created_at >= $3)
+        GROUP BY 1`, [actor.userId, actor.studioId, since]);
     const inquiries = await this.database.query(
       `SELECT l.source, COUNT(*)::int AS inquiries
          FROM inquiries i JOIN referral_links l ON l.id = i.referral_link_id
-        WHERE i.studio_id = $1 GROUP BY l.source`, [actor.studioId]);
+        WHERE i.studio_id = $1 AND ($2::timestamptz IS NULL OR i.created_at >= $2) GROUP BY l.source`, [actor.studioId, since]);
     const rows = new Map<string, { source: string; inquiries: number; clients: number; repeatClients: number; deliveredClients: number }>();
     const row = (source: string) => {
       if (!rows.has(source)) rows.set(source, { source, inquiries: 0, clients: 0, repeatClients: 0, deliveredClients: 0 });

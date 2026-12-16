@@ -128,4 +128,15 @@ describe('referral links', () => {
     const admin = await person(studioId, 'admin');
     await expect(referrals.analytics(admin)).resolves.toMatchObject({ totals: { clients: 0 } });
   });
+
+  it('analytics can be limited to recent clients and inquiries', async () => {
+    const { studioId, owner } = await setup();
+    const fresh = randomUUID();
+    const old = randomUUID();
+    await pool.query("INSERT INTO clients (id, studio_id, name, inquiry_source) VALUES ($1,$2,'A','instagram')", [fresh, studioId]);
+    await pool.query("INSERT INTO clients (id, studio_id, name, inquiry_source, created_at) VALUES ($1,$2,'B','instagram', NOW() - INTERVAL '200 days')", [old, studioId]);
+    expect((await referrals.analytics(owner)).totals.clients).toBe(2);
+    expect((await referrals.analytics(owner, 90)).totals.clients).toBe(1);
+    expect((await referrals.analytics(owner, 365)).totals.clients).toBe(2);
+  });
 });
