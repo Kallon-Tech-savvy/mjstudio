@@ -12,6 +12,7 @@ import ReviewModePage from "@/features/review/ReviewModePage";
 import ClientDirectoryPage from "@/features/studio/pages/ClientDirectoryPage";
 import PhotographerProjectsPage from "@/features/studio/pages/PhotographerProjectsPage";
 import StudioInquiriesPage from "@/features/studio/pages/StudioInquiriesPage";
+import StudioProfilePage from "@/features/studio/pages/StudioProfilePage";
 import StudioSettingsPage from "@/features/studio/pages/StudioSettingsPage";
 import StudioTeamPage from "@/features/studio/pages/StudioTeamPage";
 
@@ -88,6 +89,7 @@ export default function AppRouter({
         <Route path="/photographer/galleries" element={photographerGalleries} />
         <Route path="/photographer/clients" element={<ClientDirectoryPage />} />
         <Route path="/photographer/team" element={<StudioTeamPage />} />
+        <Route path="/photographer/profile" element={<StudioProfilePage />} />
         <Route path="/photographer/settings" element={<StudioSettingsPage />} />
         <Route
           path="/photographer/projects"

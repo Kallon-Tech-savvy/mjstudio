@@ -229,7 +229,9 @@ export default function PhotographerGalleriesPage() {
             ) : (
               <ul className="gallery-card-grid">
                 {galleries.map((gallery) => {
-                  const received = gallery.selectionStatus === "submitted";
+                  const delivered = Boolean(gallery.deliveredAt);
+                  const received =
+                    !delivered && gallery.selectionStatus === "submitted";
                   const published = gallery.status === "published";
                   return (
                     <li key={gallery.galleryId}>
@@ -248,25 +250,31 @@ export default function PhotographerGalleriesPage() {
                         </div>
                         <StatusBadge
                           tone={
-                            received
-                              ? "warning"
-                              : published
-                                ? "success"
-                                : "neutral"
+                            delivered
+                              ? "success"
+                              : received
+                                ? "warning"
+                                : published
+                                  ? "success"
+                                  : "neutral"
                           }
                         >
-                          {received
-                            ? "Selection received"
-                            : published
-                              ? "Published"
-                              : "Draft"}
+                          {delivered
+                            ? "Delivered"
+                            : received
+                              ? "Selection received"
+                              : published
+                                ? "Published"
+                                : "Draft"}
                         </StatusBadge>
                         <span className="gallery-card-action">
-                          {received
-                            ? `${gallery.selectedCount ?? 0} selected · Review selections`
-                            : published
-                              ? "Open workspace"
-                              : "Continue setup"}
+                          {delivered
+                            ? "View delivery"
+                            : received
+                              ? `${gallery.selectedCount ?? 0} selected · Review selections`
+                              : published
+                                ? "Open workspace"
+                                : "Continue setup"}
                           <Icon icon={ArrowUpRight} size="sm" />
                         </span>
                       </Link>

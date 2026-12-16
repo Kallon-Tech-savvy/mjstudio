@@ -64,6 +64,7 @@ export type GalleryRecord = {
   selectionStatus?: "draft" | "submitted" | null;
   selectionSubmittedAt?: string | null;
   selectedCount?: number;
+  deliveredAt?: string | null;
   clientName?: string;
   expiresAt?: string | null;
   permission?: "view" | "view_download";
