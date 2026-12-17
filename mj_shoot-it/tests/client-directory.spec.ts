@@ -106,6 +106,10 @@ test("opt-in cannot be saved without its matching contact detail", async ({
 }) => {
   await openDirectory(page);
   await page.getByRole("button", { name: /Aminata Koroma/ }).click();
+  // Wait for the record to load into the form before editing it.
+  await expect(page.getByLabel("Email address")).toHaveValue(
+    "aminata@example.test",
+  );
   await page.getByLabel("Email address").fill("");
   await page.getByLabel("Phone number").fill("");
   await expect(
