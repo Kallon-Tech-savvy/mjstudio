@@ -136,6 +136,7 @@ async function studio(page: Page, role: string) {
   ];
   const created: unknown[] = [];
   const revoked: string[] = [];
+  const removedInquiries: string[] = [];
   await page.route("**/api/**", async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -208,6 +209,13 @@ async function studio(page: Page, role: string) {
           },
         ],
       });
+    if (
+      path.startsWith("/api/referrals/inquiries/") &&
+      request.method() === "DELETE"
+    ) {
+      removedInquiries.push(path);
+      return ok({ removed: true, clientRemoved: true });
+    }
     if (path === "/api/referrals/inquiries")
       return ok([
         {
@@ -227,7 +235,7 @@ async function studio(page: Page, role: string) {
       json: { error: { message: "Not found" } },
     });
   });
-  return { created, revoked };
+  return { created, revoked, removedInquiries };
 }
 
 for (const width of [320, 1440]) {
@@ -436,4 +444,28 @@ test("with no inquiries and no links the page says what to do first", async ({
   await page.goto("/photographer/inquiries");
   await expect(page.getByText("Create a referral link below")).toBeVisible();
   await expect(page.getByLabel("Name (for you only)")).toBeVisible();
+});
+
+test("removing a junk inquiry asks first, explains the client record, and can be cancelled", async ({
+  page,
+}) => {
+  const calls = await studio(page, "owner");
+  await page.goto("/photographer/inquiries");
+  await page
+    .getByRole("button", { name: "Remove inquiry from Ama Koroma" })
+    .click();
+  await expect(page.getByRole("button", { name: "Keep it" })).toBeFocused();
+  await expect(
+    page.getByText(/that client record is removed too/),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Keep it" }).click();
+  expect(calls.removedInquiries).toEqual([]);
+  await page
+    .getByRole("button", { name: "Remove inquiry from Ama Koroma" })
+    .click();
+  await page.getByRole("button", { name: "Yes, remove" }).click();
+  await expect(
+    page.getByText(/removed, along with the client record it created/),
+  ).toBeVisible();
+  expect(calls.removedInquiries).toEqual(["/api/referrals/inquiries/i1"]);
 });

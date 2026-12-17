@@ -153,3 +153,106 @@ test("a rejected name shows the error and keeps what was typed", async ({
   await expect(page.getByRole("alert")).toContainText("Name is too long.");
   await expect(page.getByLabel("Display name")).toHaveValue("New name");
 });
+
+test("changing your email asks for your password and says the link goes to the new address", async ({
+  page,
+}) => {
+  await studio(page);
+  const posts: unknown[] = [];
+  await page.route("**/api/auth/email/change", async (route) => {
+    posts.push(route.request().postDataJSON());
+    return route.fulfill({ status: 202, json: { data: { accepted: true } } });
+  });
+  await page.goto("/photographer/profile");
+  const send = page.getByRole("button", { name: "Send confirmation link" });
+  await expect(send).toBeDisabled();
+  await page.getByLabel("New email address").fill("new@example.test");
+  await page.getByLabel("Current password").fill("synthetic-password");
+  await send.click();
+  await expect(
+    page.getByText(/we sent a confirmation link there/),
+  ).toBeVisible();
+  expect(posts).toEqual([
+    { newEmail: "new@example.test", password: "synthetic-password" },
+  ]);
+  await expect(page.getByLabel("Current password")).toHaveValue("");
+});
+
+test("a wrong password is reported and nothing is claimed as sent", async ({
+  page,
+}) => {
+  await studio(page);
+  await page.route("**/api/auth/email/change", (route) =>
+    route.fulfill({
+      status: 401,
+      json: {
+        error: {
+          code: "INVALID_CREDENTIALS",
+          message: "Your password is incorrect.",
+        },
+      },
+    }),
+  );
+  await page.goto("/photographer/profile");
+  await page.getByLabel("New email address").fill("new@example.test");
+  await page.getByLabel("Current password").fill("nope");
+  await page.getByRole("button", { name: "Send confirmation link" }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Your password is incorrect.",
+  );
+  await expect(page.getByText(/we sent a confirmation link/)).toHaveCount(0);
+});
+
+const token = "T".repeat(43);
+
+test("the confirmation link changes nothing until the button is pressed, then confirms", async ({
+  page,
+}) => {
+  const posts: unknown[] = [];
+  await page.route("**/api/auth/email/confirm", async (route) => {
+    posts.push(route.request().postDataJSON());
+    return route.fulfill({
+      json: { data: { changed: true, email: "new@example.test" } },
+    });
+  });
+  await page.goto(`/photographer/confirm-email#token=${token}`);
+  expect(posts).toEqual([]);
+  await page.getByRole("button", { name: "Confirm new email" }).click();
+  await expect(
+    page.getByText(/You now sign in with new@example.test/),
+  ).toBeVisible();
+  expect(posts).toEqual([{ token }]);
+  expect(new URL(page.url()).hash).toBe("");
+});
+
+test("opening the link while signed out explains what to do and keeps the link", async ({
+  page,
+}) => {
+  await page.route("**/api/auth/email/confirm", (route) =>
+    route.fulfill({
+      status: 401,
+      json: { error: { code: "UNAUTHORIZED", message: "Sign in required." } },
+    }),
+  );
+  await page.goto(`/photographer/confirm-email#token=${token}`);
+  await page.getByRole("button", { name: "Confirm new email" }).click();
+  await expect(page.getByRole("alert")).toContainText("Sign in first");
+  expect(new URL(page.url()).hash).toContain("token=");
+  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+});
+
+for (const width of [320, 1440]) {
+  test(`the confirm page has no WCAG A/AA violations (${width}px)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/photographer/confirm-email#token=${token}`);
+    await expect(
+      page.getByRole("button", { name: "Confirm new email" }),
+    ).toBeVisible();
+    const results = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+      .analyze();
+    expect(results.violations.map((v) => v.id)).toEqual([]);
+  });
+}

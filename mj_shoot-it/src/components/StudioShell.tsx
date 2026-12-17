@@ -74,6 +74,7 @@ export function StudioShell({
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const tabsRef = useRef<HTMLElement>(null);
 
   const user = propUser ?? fetchedUser;
   const studioName = propStudioName ?? fetchedStudioName;
@@ -135,6 +136,16 @@ export function StudioShell({
     };
   }, [menuOpen]);
 
+  // On phones the tabs scroll sideways; keep the current page's tab in view.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-run on every route change
+  useEffect(() => {
+    const strip = tabsRef.current;
+    const current = strip?.querySelector<HTMLElement>("[aria-current='page']");
+    if (!strip || !current) return;
+    strip.scrollLeft =
+      current.offsetLeft - (strip.clientWidth - current.offsetWidth) / 2;
+  }, [pathname]);
+
   const handleLogoutClick = async () => {
     if (loggingOut) return;
     setLoggingOut(true);
@@ -173,6 +184,7 @@ export function StudioShell({
           </div>
 
           <nav
+            ref={tabsRef}
             className="studio-topbar-tabs"
             aria-label="Studio workspace navigation"
           >
