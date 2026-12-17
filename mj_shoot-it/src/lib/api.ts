@@ -1430,3 +1430,19 @@ export function listAccessHistory(
     `/galleries/${encodeURIComponent(galleryId)}/access/history`,
   );
 }
+
+export type GalleryDownloadSummary = {
+  totalDownloads: number;
+  distinctPhotos: number;
+  downloadsLast24Hours: number;
+  lastDownloadedAt: string | null;
+  photoCount: number;
+};
+
+export function getGalleryDownloadSummary(
+  galleryId: string,
+): Promise<GalleryDownloadSummary> {
+  return apiRequest(
+    `/galleries/${encodeURIComponent(galleryId)}/access/downloads`,
+  );
+}
