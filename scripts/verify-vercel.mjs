@@ -14,6 +14,15 @@ for (const name of expected) {
 }
 assert.deepEqual((await readdir(api)).sort(), ['.vc-config.json', 'index.mjs', 'migrations', 'node_modules', 'package-lock.json', 'package.json']);
 assert.equal((await readFile(new URL('package.json', api), 'utf8')).includes('"type": "module"'), true);
+const output = JSON.parse(await readFile(new URL('.vercel/output/config.json', root), 'utf8'));
+const [headerRoute, apiRoute] = output.routes;
+assert.equal(headerRoute.continue, true, 'Security headers must not end routing.');
+assert.equal(new RegExp(`^${headerRoute.src}$`).test('/api/auth/me'), false, 'API responses keep their own headers.');
+assert.equal(new RegExp(`^${headerRoute.src}$`).test('/photographer/login'), true);
+assert.equal(apiRoute.dest, '/api');
+for (const [name, value] of [['X-Content-Type-Options', 'nosniff'], ['X-Frame-Options', 'DENY'], ['Referrer-Policy', 'no-referrer']]) assert.equal(headerRoute.headers[name], value);
+assert.match(headerRoute.headers['Permissions-Policy'], /camera=\(\)/);
+assert.match(headerRoute.headers['Content-Security-Policy'], /frame-ancestors 'none'/);
 const { default: app } = await import(new URL('index.mjs', api));
 const server = app.listen(0, '127.0.0.1');
 try {

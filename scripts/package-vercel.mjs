@@ -21,9 +21,18 @@ if (install.status !== 0) process.exit(install.status ?? 1);
 await writeFile(new URL('.vc-config.json', api), JSON.stringify({
   runtime: 'nodejs22.x', handler: 'index.mjs', launcherType: 'Nodejs',
 }));
+const securityHeaders = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()',
+  'Content-Security-Policy': "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'",
+};
 await writeFile(new URL('config.json', output), JSON.stringify({
   version: 3,
   routes: [
+    // Static pages only; API responses carry their own headers from the Express app.
+    { src: '/((?!api(?:/|$)).*)', headers: securityHeaders, continue: true },
     { src: '/api(?:/.*)?', dest: '/api' },
     { handle: 'filesystem' },
     { src: '/.*', dest: '/index.html' },

@@ -55,6 +55,18 @@ describe('email change', () => {
     await expect(auth.login(me.email, password)).rejects.toThrow();
   });
 
+  it('signs out every other device when the change is confirmed, and keeps the confirming session', async () => {
+    const me = await user();
+    const phone = await auth.login(me.email, password);
+    const laptop = await auth.login(me.email, password);
+    const next = `moved-${randomUUID()}@example.test`;
+    emails.push(next);
+    await accounts.requestEmailChange(me, next, password);
+    await accounts.confirmEmailChange(me.userId, link(), laptop.sessionToken);
+    await expect(auth.resolveSession(laptop.sessionToken)).resolves.toMatchObject({ userId: me.userId });
+    await expect(auth.resolveSession(phone.sessionToken)).rejects.toThrow();
+  });
+
   it('needs the current password and does not reveal whether the address is taken', async () => {
     const me = await user();
     const other = await user();

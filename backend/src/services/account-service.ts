@@ -183,8 +183,8 @@ export class AccountService {
     return { accepted: true };
   }
 
-  /** Apply the change. Only the signed-in user the token was issued to can confirm it. */
-  async confirmEmailChange(userId: string, token: string) {
+  /** Apply the change. Only the signed-in user the token was issued to can confirm it. Other sessions end. */
+  async confirmEmailChange(userId: string, token: string, keepSessionToken?: string) {
     const preliminary = await this.action(token, 'email_change');
     if (preliminary.user_id !== userId) throw invalidLink();
     const previous = await inTransaction(this.database, async transaction => {
@@ -197,6 +197,10 @@ export class AccountService {
       if (!current.rows[0]) throw invalidLink();
       await transaction.query('UPDATE users SET email = $2, email_verified_at = clock_timestamp(), updated_at = NOW() WHERE id = $1', [userId, action.email]);
       await this.consume(transaction, action.email);
+      // Sign out every other device; only the session that proved the change stays.
+      await transaction.query(
+        'UPDATE photographer_sessions SET revoked_at=NOW() WHERE user_id=$1 AND revoked_at IS NULL AND ($2::text IS NULL OR token_hash <> $2)',
+        [userId, keepSessionToken ? tokenHash(keepSessionToken) : null]);
       return { old: current.rows[0].email, next: action.email };
     });
     // Tell the old address, so a hijacked session cannot move the account silently.
