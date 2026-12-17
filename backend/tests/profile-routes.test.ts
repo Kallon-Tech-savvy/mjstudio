@@ -60,8 +60,18 @@ describe('email change routes', () => {
     expect((await post('/api/auth/email/change', { newEmail: 'n@example.test', password: 'pw', userId: 'someone-else' })).status).toBe(422);
     expect((await post('/api/auth/email/change', { newEmail: 'not-an-email', password: 'pw' })).status).toBe(422);
     expect((await post('/api/auth/email/confirm', { token })).status).toBe(200);
-    expect(confirmEmailChange).toHaveBeenCalledWith('u-1', token);
+    expect(confirmEmailChange).toHaveBeenCalledWith('u-1', token, expect.any(String));
     expect((await post('/api/auth/email/confirm', { token: 'short' })).status).toBe(422);
     expect(requestEmailChange).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('API security headers', () => {
+  it('denies device sensors and payments on every API response', async () => {
+    const { app } = appWith();
+    const response = await request(app).get('/api/health');
+    expect(response.headers['permissions-policy']).toContain('camera=()');
+    expect(response.headers['permissions-policy']).toContain('geolocation=()');
+    expect(response.headers['x-content-type-options']).toBe('nosniff');
   });
 });
