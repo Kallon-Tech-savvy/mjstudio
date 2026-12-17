@@ -6,6 +6,7 @@ import type { RateLimitProvider } from './container.js';
 const policies = {
   'account-request': { limit: 10, windowSeconds: 3600 },
   'account-email': { limit: 3, windowSeconds: 3600 },
+  'email-change': { limit: 3, windowSeconds: 3600 },
   'account-action': { limit: 10, windowSeconds: 900 },
   login: { limit: 10, windowSeconds: 900 },
   'client-access': { limit: 8, windowSeconds: 900 },

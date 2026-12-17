@@ -89,24 +89,28 @@
 }
 
 /*
- * StudioShell layout (minimal stand-in).
- * The shell markup shipped without styles, so its tabs overflowed at 320px.
- * These rules only handle layout (wrapping, sizing, dropdown placement) and
- * use existing tokens; replace them with the intended visual design.
+ * StudioShell: a quiet, sticky top bar. Brand and workspace on the left, the
+ * seven tabs in the middle, the account on the right. On narrower screens the
+ * tabs become one swipeable row under the brand so the page keeps its height.
+ * The active tab is marked by a brand underline and weight, never colour alone.
  */
 .studio-topbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 30;
   border-bottom: 1px solid var(--line);
-  background: var(--panel-bg);
+  background: color-mix(in srgb, var(--panel-bg) 94%, transparent);
+  -webkit-backdrop-filter: saturate(1.4) blur(8px);
+  backdrop-filter: saturate(1.4) blur(8px);
 }
 .studio-topbar-inner {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
+  gap: var(--space-1) var(--space-6);
   width: min(1200px, 100%);
   margin: 0 auto;
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-1) var(--space-4);
 }
 .studio-topbar-brand {
   display: flex;
@@ -115,29 +119,89 @@
   min-width: 0;
 }
 .studio-workspace-chip {
-  max-width: 12rem;
+  max-width: 11rem;
   overflow: hidden;
+  padding: 0.15rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-full);
+  color: var(--state-neutral-ink);
+  font-size: 0.8rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .studio-topbar-tabs {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-2);
+  justify-content: center;
+  gap: var(--space-1);
   min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.studio-topbar-tabs::-webkit-scrollbar {
+  display: none;
 }
 .studio-topbar-tab {
+  position: relative;
   display: inline-flex;
+  flex: none;
   align-items: center;
   min-height: 44px;
   padding-inline: var(--space-3);
-  color: inherit;
+  border-radius: var(--radius-sm);
+  color: var(--state-neutral-ink);
+  font-size: 0.95rem;
   text-decoration: none;
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+.studio-topbar-tab:hover {
+  background: var(--panel-alt);
+  color: inherit;
 }
 .studio-topbar-tab.is-active {
+  color: inherit;
   font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 0.35em;
+}
+.studio-topbar-tab.is-active::after {
+  content: "";
+  position: absolute;
+  inset-inline: var(--space-3);
+  inset-block-end: 4px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--brand-dark);
+}
+.studio-topbar-tab:focus-visible,
+.studio-user-trigger:focus-visible {
+  outline: 2px solid var(--brand-dark);
+  outline-offset: 2px;
+}
+@media (max-width: 900px) {
+  .studio-topbar-inner {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "brand user"
+      "tabs tabs";
+  }
+  .studio-topbar-brand {
+    grid-area: brand;
+  }
+  .studio-user-menu-wrap {
+    grid-area: user;
+  }
+  .studio-topbar-tabs {
+    grid-area: tabs;
+    justify-content: flex-start;
+    margin-inline: calc(var(--space-4) * -1);
+    padding-inline: var(--space-4);
+    /* A soft edge shows there is more to swipe to. */
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--space-4),
+      #000 calc(100% - var(--space-6)),
+      transparent
+    );
+  }
 }
 .studio-user-menu-wrap {
   position: relative;
@@ -152,14 +216,15 @@
 }
 .studio-user-dropdown {
   position: absolute;
-  inset-block-start: 100%;
+  inset-block-start: calc(100% + var(--space-1));
   inset-inline-end: 0;
-  z-index: 20;
+  z-index: 40;
   width: min(20rem, calc(100vw - 2rem));
   padding: var(--space-3);
   border: 1px solid var(--line);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-md);
   background: var(--panel-bg);
+  box-shadow: var(--shadow);
 }
 
 /* Relationship insights: a compact, wrap-friendly table that fits a phone. */
@@ -463,4 +528,16 @@
 }
 .project-row:hover {
   background: var(--panel-hover, rgb(0 0 0 / 3%));
+}
+
+.studio-user-trigger {
+  border: 1px solid var(--line);
+  background: var(--panel-bg);
+  color: inherit;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+.studio-user-trigger:hover,
+.studio-user-trigger[aria-expanded="true"] {
+  background: var(--panel-alt);
 }

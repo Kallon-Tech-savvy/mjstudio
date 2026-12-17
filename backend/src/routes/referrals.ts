@@ -45,6 +45,10 @@ export function referralsRouter(services: ApplicationServices) {
     try { res.set('Cache-Control', 'no-store').json(collectionEnvelope(await services.referrals.listInquiries(req.user!))); }
     catch (error) { next(error); }
   });
+  router.delete('/inquiries/:inquiryId', auth, async (req: AuthenticatedRequest, res, next) => {
+    try { const { inquiryId } = parseInput(z.object({ inquiryId: z.string().uuid() }), req.params); res.set('Cache-Control', 'no-store').json(successEnvelope(await services.referrals.removeInquiry(req.user!, inquiryId))); }
+    catch (error) { next(error); }
+  });
   return router;
 }
 

@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { PhotographerContext } from '../auth/context.js';
-import { ForbiddenError, NotFoundError, ValidationError } from '../errors.js';
+import { ForbiddenError, NotFoundError, RateLimitError, ValidationError } from '../errors.js';
 import { normalizeE164Phone } from '../utils/phone-number.js';
 import { inquirySources, type InquirySource } from './catalog-service.js';
 import { inTransaction, type Database } from './service-common.js';
@@ -16,6 +16,9 @@ function assertManager(actor: PhotographerContext) {
  * submit an inquiry; it never learns anything about the studio's clients or
  * galleries. Studio-side management is owner/admin only and studio-scoped.
  */
+/** New inquiries a single studio accepts in 24 hours; bounds junk from a distributed flood. */
+export const DAILY_INQUIRY_CAP = 200;
+
 export class ReferralService {
   constructor(private readonly database: Database) {}
 
@@ -105,6 +108,26 @@ export class ReferralService {
     };
   }
 
+  /**
+   * Remove a junk inquiry. The client record it created goes too, but only when
+   * nothing else depends on it: galleries and projects are never deleted this way.
+   */
+  async removeInquiry(actor: PhotographerContext, inquiryId: string) {
+    assertManager(actor);
+    return inTransaction(this.database, async (transaction) => {
+      const found = await transaction.query<{ client_id: string }>(
+        'DELETE FROM inquiries WHERE id = $1 AND studio_id = $2 RETURNING client_id', [inquiryId, actor.studioId]);
+      if (!found.rows[0]) throw new NotFoundError('INQUIRY_NOT_FOUND', 'Inquiry not found.');
+      const removed = await transaction.query(
+        `DELETE FROM clients c WHERE c.id = $1 AND c.studio_id = $2
+            AND NOT EXISTS (SELECT 1 FROM galleries g WHERE g.client_id = c.id)
+            AND NOT EXISTS (SELECT 1 FROM projects p WHERE p.client_id = c.id)
+            AND NOT EXISTS (SELECT 1 FROM inquiries i WHERE i.client_id = c.id)
+        RETURNING c.id`, [found.rows[0].client_id, actor.studioId]);
+      return { removed: true, clientRemoved: removed.rows.length > 0 };
+    });
+  }
+
   /** Public: just enough to show the visitor whose form this is. Unknown and revoked look the same. */
   async inspect(code: string) {
     const result = await this.database.query(
@@ -128,10 +151,29 @@ export class ReferralService {
         'SELECT id, studio_id, source FROM referral_links WHERE code = $1 AND revoked_at IS NULL FOR SHARE', [code]);
       const row = link.rows[0];
       if (!row) throw new NotFoundError('REFERRAL_LINK_NOT_FOUND', 'This link is no longer active.');
-      const clientId = randomUUID();
-      await transaction.query(
-        `INSERT INTO clients (id, studio_id, name, email, phone, preferred_contact_channel, contact_consent_status, inquiry_source)
-         VALUES ($1,$2,$3,$4,$5,'none','unknown',$6)`, [clientId, row.studio_id, name, email, phone, row.source]);
+      // One studio can only be flooded so far: a generic answer, nothing about why.
+      const recent = await transaction.query<{ n: number }>(
+        "SELECT COUNT(*)::int AS n FROM inquiries WHERE studio_id = $1 AND created_at > NOW() - INTERVAL '24 hours'", [row.studio_id]);
+      if (recent.rows[0].n >= DAILY_INQUIRY_CAP) throw new RateLimitError('This studio cannot take new messages right now. Please try again later.');
+      // The same email or phone is the same person: reuse the client instead of
+      // creating another one. Their existing details and consent are never
+      // changed by a public form, and the visitor sees the same answer either way.
+      const existing = await transaction.query<{ id: string }>(
+        `SELECT id FROM clients WHERE studio_id = $1 AND (($2::text IS NOT NULL AND lower(email) = $2) OR ($3::text IS NOT NULL AND phone = $3))
+          ORDER BY created_at LIMIT 1`, [row.studio_id, email, phone]);
+      let clientId = existing.rows[0]?.id;
+      if (clientId) {
+        // An identical message from the same person in the last day is a double submit.
+        const duplicate = await transaction.query(
+          `SELECT 1 FROM inquiries WHERE client_id = $1 AND created_at > NOW() - INTERVAL '24 hours'
+              AND message IS NOT DISTINCT FROM $2 LIMIT 1`, [clientId, message]);
+        if (duplicate.rows[0]) return { received: true };
+      } else {
+        clientId = randomUUID();
+        await transaction.query(
+          `INSERT INTO clients (id, studio_id, name, email, phone, preferred_contact_channel, contact_consent_status, inquiry_source)
+           VALUES ($1,$2,$3,$4,$5,'none','unknown',$6)`, [clientId, row.studio_id, name, email, phone, row.source]);
+      }
       await transaction.query(
         'INSERT INTO inquiries (id, studio_id, referral_link_id, client_id, message) VALUES ($1,$2,$3,$4,$5)',
         [randomUUID(), row.studio_id, row.id, clientId, message]);

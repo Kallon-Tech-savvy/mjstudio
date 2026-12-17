@@ -6,6 +6,7 @@ import {
   getPhotographerMe,
   type PhotographerUser,
   photographerLogout,
+  requestEmailChange,
   updateMyDisplayName,
 } from "@/lib/api";
 import { initialsFor } from "@/lib/initials";
@@ -24,6 +25,9 @@ export default function StudioProfilePage() {
   const [loggingOut, setLoggingOut] = useState(false);
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
+  const [newEmail, setNewEmail] = useState("");
+  const [emailPassword, setEmailPassword] = useState("");
+  const [emailBusy, setEmailBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
@@ -84,6 +88,30 @@ export default function StudioProfilePage() {
     }
   }
 
+  async function changeEmail(event: FormEvent) {
+    event.preventDefault();
+    if (emailBusy || !newEmail.trim() || !emailPassword) return;
+    setEmailBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await requestEmailChange(newEmail.trim(), emailPassword);
+      setNotice(
+        `If ${newEmail.trim()} can be used, we sent a confirmation link there. Your email changes after you open it.`,
+      );
+      setNewEmail("");
+      setEmailPassword("");
+    } catch (caught) {
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : "Unable to start the email change.",
+      );
+    } finally {
+      setEmailBusy(false);
+    }
+  }
+
   async function logout() {
     if (loggingOut) return;
     setLoggingOut(true);
@@ -136,10 +164,6 @@ export default function StudioProfilePage() {
             />
             <small>Shown to your team and on galleries you share.</small>
           </label>
-          <p className="muted">
-            Email: {user?.email}. Your email is your sign-in and can’t be
-            changed here. Your role is set by the studio owner.
-          </p>
           <button
             type="submit"
             className="primary-button"
@@ -148,6 +172,46 @@ export default function StudioProfilePage() {
             }
           >
             {saving ? "Saving…" : "Save name"}
+          </button>
+        </form>
+      </section>
+
+      <section className="panel" aria-labelledby="profile-email-heading">
+        <h2 id="profile-email-heading">Sign-in email</h2>
+        <p className="muted">
+          Currently <strong>{user?.email}</strong>. We send a link to the new
+          address, and the change happens only when you open it.
+        </p>
+        <form className="form-stack" onSubmit={changeEmail}>
+          <label className="field" htmlFor="profile-new-email">
+            New email address
+            <input
+              id="profile-new-email"
+              type="email"
+              autoComplete="email"
+              value={newEmail}
+              disabled={emailBusy}
+              onChange={(event) => setNewEmail(event.target.value)}
+            />
+          </label>
+          <label className="field" htmlFor="profile-email-password">
+            Current password
+            <input
+              id="profile-email-password"
+              type="password"
+              autoComplete="current-password"
+              value={emailPassword}
+              disabled={emailBusy}
+              onChange={(event) => setEmailPassword(event.target.value)}
+            />
+            <small>Needed to confirm it is you.</small>
+          </label>
+          <button
+            type="submit"
+            className="secondary-button"
+            disabled={emailBusy || !newEmail.trim() || !emailPassword}
+          >
+            {emailBusy ? "Sending…" : "Send confirmation link"}
           </button>
         </form>
       </section>

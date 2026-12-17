@@ -21,6 +21,7 @@ import {
   type PhotographerUser,
   type ReferralLink,
   type RelationshipAnalytics,
+  removeInquiry,
   revokeReferralLink,
 } from "@/lib/api";
 
@@ -46,6 +47,8 @@ export default function StudioInquiriesPage() {
   const [confirming, setConfirming] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const keepRef = useRef<HTMLButtonElement>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const keepInquiryRef = useRef<HTMLButtonElement>(null);
   const [range, setRange] = useState<"" | "30" | "90" | "365">("");
   const [analytics, setAnalytics] = useState<RelationshipAnalytics | null>(
     null,
@@ -100,6 +103,10 @@ export default function StudioInquiriesPage() {
   }, [confirming]);
 
   useEffect(() => {
+    if (removing) keepInquiryRef.current?.focus();
+  }, [removing]);
+
+  useEffect(() => {
     void load();
   }, [load]);
 
@@ -135,6 +142,29 @@ export default function StudioInquiriesPage() {
     } catch {
       setNotice("");
       setError("Copy isn’t available here. Select the link and copy it.");
+    }
+  }
+
+  async function discard(inquiryId: string, clientName: string) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await removeInquiry(inquiryId);
+      setRemoving(null);
+      setNotice(
+        result.clientRemoved
+          ? `Inquiry from ${clientName} removed, along with the client record it created.`
+          : `Inquiry from ${clientName} removed. The client record stays.`,
+      );
+      setInquiries(await listInquiries());
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : "Unable to remove it.",
+      );
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -263,7 +293,42 @@ export default function StudioInquiriesPage() {
                       >
                         Create gallery
                       </Link>
+                      <button
+                        type="button"
+                        className="button-ghost"
+                        disabled={busy}
+                        aria-label={`Remove inquiry from ${inquiry.clientName}`}
+                        onClick={() => setRemoving(inquiry.id)}
+                      >
+                        Remove
+                      </button>
                     </div>
+                    {removing === inquiry.id ? (
+                      <div className="link-confirm">
+                        <p>
+                          Remove this inquiry? If it created a client with no
+                          galleries, that client record is removed too.
+                        </p>
+                        <button
+                          type="button"
+                          className="secondary-button"
+                          ref={keepInquiryRef}
+                          onClick={() => setRemoving(null)}
+                        >
+                          Keep it
+                        </button>
+                        <button
+                          type="button"
+                          className="danger-button"
+                          disabled={busy}
+                          onClick={() =>
+                            void discard(inquiry.id, inquiry.clientName)
+                          }
+                        >
+                          Yes, remove
+                        </button>
+                      </div>
+                    ) : null}
                   </li>
                 ))}
               </ol>

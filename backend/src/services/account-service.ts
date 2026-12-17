@@ -1,10 +1,11 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { ConflictError, NotFoundError, ValidationError } from '../errors.js';
+import { ConflictError, NotFoundError, UnauthorizedError, ValidationError } from '../errors.js';
 import { logger } from '../logging/logger.js';
 import { accountEmail, hashAccountPassword, lockAccountIdentity } from './account-identity.js';
 import { inTransaction, type Database, type Transaction } from './service-common.js';
 import type { RateLimitProvider } from './container.js';
+import type { PasswordVerifier } from './photographer-auth-service.js';
 
 export const accountEmailSchema = z.string().trim().email().max(254);
 export const newPasswordSchema = z.string().min(12, 'Use at least 12 characters.').max(128, 'Use at most 128 characters.');
@@ -19,6 +20,8 @@ export type AccountPurpose = 'signup' | 'password_reset';
 export type AccountEmailMessage =
   | { email: string; purpose: AccountPurpose; token: string }
   | { email: string; purpose: 'password_changed' }
+  | { email: string; purpose: 'email_change'; token: string }
+  | { email: string; purpose: 'email_changed'; newEmail: string }
   | { email: string; purpose: 'studio_invitation'; token: string; studioName: string; role: string }
   | { email: string; purpose: 'gallery_invitation'; token: string; galleryId: string; studioName: string; galleryName: string };
 export interface AccountEmailDelivery {
@@ -30,7 +33,7 @@ const tokenHash = (token: string) => createHash('sha256').update(token).digest('
 const invalidLink = () => new NotFoundError('ACCOUNT_LINK_INVALID', 'This link has expired or has already been used. Open the email again or request a new link.');
 
 export class AccountService {
-  constructor(private readonly database: Database, private readonly mail: AccountEmailDelivery, private readonly limits: RateLimitProvider) {}
+  constructor(private readonly database: Database, private readonly mail: AccountEmailDelivery, private readonly limits: RateLimitProvider, private readonly passwords?: PasswordVerifier) {}
 
   async request(email: string, purpose: AccountPurpose) {
     const parsed = accountEmailSchema.safeParse(email);
@@ -60,7 +63,7 @@ export class AccountService {
     return { accepted: true };
   }
 
-  private async action(token: string, purpose: AccountPurpose, queryable: Pick<Database, 'query'> = this.database, lock = false): Promise<ActionRow> {
+  private async action(token: string, purpose: AccountPurpose | 'email_change', queryable: Pick<Database, 'query'> = this.database, lock = false): Promise<ActionRow> {
     if (!accountTokenSchema.safeParse(token).success) throw invalidLink();
     const result = await queryable.query<ActionRow>(
       `SELECT id,email,user_id,expires_at FROM account_action_tokens
@@ -139,6 +142,67 @@ export class AccountService {
     try { await this.mail.send({ email, purpose: 'password_changed' }); notificationSent = true; }
     catch { logger.warn({ event: 'account.password_changed_notification_failed' }, 'Password changed; confirmation email delivery failed.'); }
     return { changed: true, notificationSent };
+  }
+
+  /**
+   * Ask to move the signed-in account to a new address. Needs the current
+   * password. The link goes to the NEW address only, and the response is the
+   * same whether or not that address is already in use, so this cannot be used
+   * to discover which emails have accounts.
+   */
+  async requestEmailChange(user: { userId: string; email: string }, newEmailInput: string, password: string) {
+    const parsed = accountEmailSchema.safeParse(newEmailInput);
+    if (!parsed.success) throw new ValidationError('INVALID_ACCOUNT_DETAILS', 'Enter a valid email address.');
+    if (!this.passwords) throw new UnauthorizedError('Email change is unavailable.');
+    this.mail.assertConfigured();
+    const next = accountEmail(parsed.data);
+    if (next === accountEmail(user.email)) throw new ValidationError('INVALID_ACCOUNT_DETAILS', 'That is already your email address.');
+    await this.limits.assertAllowed(`email-change:${user.userId}`, 'email-change');
+    const verified = await this.passwords.verify(user.email, password);
+    if (!verified || verified.userId !== user.userId) throw new UnauthorizedError('Your password is incorrect.', 'INVALID_CREDENTIALS');
+    const token = randomBytes(32).toString('base64url');
+    const id = randomUUID();
+    const issued = await inTransaction(this.database, async transaction => {
+      await lockAccountIdentity(transaction, next);
+      const taken = await transaction.query('SELECT 1 FROM users WHERE lower(email) = $1', [next]);
+      if (taken.rows[0]) return false;
+      await transaction.query("UPDATE account_action_tokens SET consumed_at = clock_timestamp() WHERE user_id = $1 AND purpose = 'email_change' AND consumed_at IS NULL", [user.userId]);
+      await transaction.query(
+        `INSERT INTO account_action_tokens (id, email, purpose, user_id, token_hash, expires_at)
+         VALUES ($1,$2,'email_change',$3,$4,clock_timestamp() + make_interval(secs => 3600))`,
+        [id, next, user.userId, tokenHash(token)]);
+      return true;
+    });
+    if (issued) {
+      try { await this.mail.send({ email: next, purpose: 'email_change', token }); }
+      catch (error) {
+        await this.database.query('UPDATE account_action_tokens SET consumed_at = clock_timestamp() WHERE id = $1 AND consumed_at IS NULL', [id]);
+        throw error;
+      }
+    }
+    return { accepted: true };
+  }
+
+  /** Apply the change. Only the signed-in user the token was issued to can confirm it. */
+  async confirmEmailChange(userId: string, token: string) {
+    const preliminary = await this.action(token, 'email_change');
+    if (preliminary.user_id !== userId) throw invalidLink();
+    const previous = await inTransaction(this.database, async transaction => {
+      await lockAccountIdentity(transaction, preliminary.email);
+      const action = await this.action(token, 'email_change', transaction, true);
+      if (action.user_id !== userId) throw invalidLink();
+      const taken = await transaction.query('SELECT 1 FROM users WHERE lower(email) = $1 AND id <> $2', [action.email, userId]);
+      if (taken.rows[0]) throw invalidLink();
+      const current = await transaction.query<{ email: string }>('SELECT email FROM users WHERE id = $1 FOR UPDATE', [userId]);
+      if (!current.rows[0]) throw invalidLink();
+      await transaction.query('UPDATE users SET email = $2, email_verified_at = clock_timestamp(), updated_at = NOW() WHERE id = $1', [userId, action.email]);
+      await this.consume(transaction, action.email);
+      return { old: current.rows[0].email, next: action.email };
+    });
+    // Tell the old address, so a hijacked session cannot move the account silently.
+    try { await this.mail.send({ email: previous.old, purpose: 'email_changed', newEmail: previous.next }); }
+    catch { logger.warn({ event: 'account.email_changed_notification_failed' }, 'Email changed; notice to the previous address failed.'); }
+    return { changed: true, email: previous.next };
   }
 
   private async consume(transaction: Transaction, email: string) {

@@ -383,6 +383,30 @@ export async function updateMyDisplayName(
   });
 }
 
+/** Ask to change your sign-in email. The link goes to the new address only. */
+export async function requestEmailChange(
+  newEmail: string,
+  password: string,
+): Promise<{ accepted: boolean }> {
+  return apiRequest<{ accepted: boolean }>("/auth/email/change", {
+    method: "POST",
+    body: JSON.stringify({ newEmail, password }),
+  });
+}
+
+/** Apply the change from the emailed link. Must be signed in as the same user. */
+export async function confirmEmailChange(
+  token: string,
+): Promise<{ changed: boolean; email: string }> {
+  return apiRequest<{ changed: boolean; email: string }>(
+    "/auth/email/confirm",
+    {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    },
+  );
+}
+
 export async function getStudioSummary(): Promise<StudioSummary> {
   return apiRequest<StudioSummary>("/studio");
 }
@@ -951,6 +975,15 @@ export async function revokeReferralLink(
 ): Promise<{ revoked: boolean }> {
   return apiRequest<{ revoked: boolean }>(
     `/referrals/links/${encodeURIComponent(linkId)}`,
+    { method: "DELETE" },
+  );
+}
+
+export async function removeInquiry(
+  inquiryId: string,
+): Promise<{ removed: boolean; clientRemoved: boolean }> {
+  return apiRequest<{ removed: boolean; clientRemoved: boolean }>(
+    `/referrals/inquiries/${encodeURIComponent(inquiryId)}`,
     { method: "DELETE" },
   );
 }

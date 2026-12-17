@@ -44,7 +44,7 @@ export type ApplicationServices = {
 };
 
 export interface RateLimitProvider {
-  assertAllowed(key: string, scope: 'login' | 'client-access' | 'access-reset' | 'download' | 'feedback' | 'account-request' | 'account-email' | 'account-action' | 'public-inquiry' | 'public-inquiry-link' | 'public-inquiry-view'): Promise<void>;
+  assertAllowed(key: string, scope: 'login' | 'client-access' | 'access-reset' | 'download' | 'feedback' | 'account-request' | 'account-email' | 'email-change' | 'account-action' | 'public-inquiry' | 'public-inquiry-link' | 'public-inquiry-view'): Promise<void>;
 }
 
 export type ServiceProviders = {
@@ -60,7 +60,7 @@ export type ServiceProviders = {
 export function createApplicationServices(providers: ServiceProviders): ApplicationServices {
   return {
     auth: new AuthService(providers.database, providers.passwords),
-    accounts: new AccountService(providers.database, providers.accountEmail ?? unavailableAccountEmail(), providers.rateLimits),
+    accounts: new AccountService(providers.database, providers.accountEmail ?? unavailableAccountEmail(), providers.rateLimits, providers.passwords),
     galleries: new GalleryService(providers.database),
     photos: new PhotoService(providers.database, providers.photoStorage, new JobService(providers.database)),
     galleryAccess: new GalleryAccessService(providers.database, providers.accessDelivery, undefined, providers.accountEmail),
@@ -88,7 +88,7 @@ export function createApplicationServices(providers: ServiceProviders): Applicat
 export function unavailableServices(): ApplicationServices {
   const unavailable = async (): Promise<never> => { throw new ServiceUnavailableError(); };
   return {
-    accounts: { request: unavailable, inspect: unavailable, create: unavailable, resetPassword: unavailable } as unknown as AccountService,
+    accounts: { request: unavailable, inspect: unavailable, create: unavailable, resetPassword: unavailable, requestEmailChange: unavailable, confirmEmailChange: unavailable } as unknown as AccountService,
     auth: { login: unavailable, resolve: unavailable, logout: unavailable, updateDisplayName: unavailable } as unknown as PhotographerAuthService,
     galleries: { create: unavailable, get: unavailable, update: unavailable, publish: unavailable, archive: unavailable } as unknown as GalleryService,
     photos: { create: unavailable, get: unavailable, update: unavailable, delete: unavailable, reorder: unavailable, uploadComplete: unavailable, list: unavailable, resolveGalleryId: unavailable } as unknown as PhotoService,
@@ -99,7 +99,7 @@ export function unavailableServices(): ApplicationServices {
     downloads: { create: unavailable } as unknown as DownloadService,
     feedback: { createGalleryFeedback: unavailable, createPhotoFeedback: unavailable, listForStudio: unavailable } as unknown as FeedbackService,
     proofing: { setReview: unavailable, list: unavailable } as unknown as ProofingService,
-    referrals: { createLink: unavailable, listLinks: unavailable, revokeLink: unavailable, listInquiries: unavailable, analytics: unavailable, inspect: unavailable, submit: unavailable } as unknown as ReferralService,
+    referrals: { createLink: unavailable, listLinks: unavailable, revokeLink: unavailable, listInquiries: unavailable, removeInquiry: unavailable, analytics: unavailable, inspect: unavailable, submit: unavailable } as unknown as ReferralService,
     portfolioConsent: { listForClient: unavailable, setForClient: unavailable, listForStudio: unavailable, withdrawForStudio: unavailable } as unknown as PortfolioConsentService,
     delivery: { getDelivery: unavailable, prepareDelivery: unavailable, releaseDelivery: unavailable } as unknown as DeliveryService,
     catalog: { listClients: unavailable, getClient: unavailable, getClientHistory: unavailable, createClient: unavailable, updateClient: unavailable, listGalleries: unavailable, listPhotos: unavailable, getClientGallery: unavailable, listClientPhotos: unavailable, getStudioSummary: unavailable, listStudioMembers: unavailable } as unknown as CatalogService,
