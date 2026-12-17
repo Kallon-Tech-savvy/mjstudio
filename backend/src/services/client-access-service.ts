@@ -142,6 +142,23 @@ export class GalleryAccessService {
     return result.rows;
   }
 
+  /**
+   * How much of the gallery the client has downloaded. Counts only, never who or which
+   * device. Same authority as the access history, so a studio sees it only for its own gallery.
+   */
+  async downloadSummary(actor: PhotographerContext, galleryId: string) {
+    const membership = await resolveGalleryMembership(this.database, actor, galleryId);
+    ensureGalleryPermission(actor, membership, membership.galleryRole, 'gallery.access.view');
+    const result = await this.database.query<{ total: string; distinct_photos: string; last_24h: string; last_at: Date | null; photo_count: string }>(
+      `SELECT (SELECT count(*) FROM photo_downloads pd JOIN gallery_access ga ON ga.id = pd.gallery_access_id WHERE ga.gallery_id = $1) AS total,
+              (SELECT count(DISTINCT pd.photo_id) FROM photo_downloads pd JOIN gallery_access ga ON ga.id = pd.gallery_access_id WHERE ga.gallery_id = $1) AS distinct_photos,
+              (SELECT count(*) FROM photo_downloads pd JOIN gallery_access ga ON ga.id = pd.gallery_access_id WHERE ga.gallery_id = $1 AND pd.created_at > NOW() - interval '24 hours') AS last_24h,
+              (SELECT max(pd.created_at) FROM photo_downloads pd JOIN gallery_access ga ON ga.id = pd.gallery_access_id WHERE ga.gallery_id = $1) AS last_at,
+              (SELECT count(*) FROM photos WHERE gallery_id = $1 AND deleted_at IS NULL AND status = 'active') AS photo_count`, [galleryId]);
+    const row = result.rows[0];
+    return { totalDownloads: Number(row.total), distinctPhotos: Number(row.distinct_photos), downloadsLast24Hours: Number(row.last_24h), lastDownloadedAt: row.last_at, photoCount: Number(row.photo_count) };
+  }
+
   private async recordEvent(transaction: Transaction, actor: PhotographerContext, galleryId: string, eventType: string, details: Record<string, unknown>, bySystem = false) {
     // Hashes, tokens and PINs never go in the log: only ids, permission and dates.
     await transaction.query(

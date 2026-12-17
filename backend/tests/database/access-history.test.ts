@@ -97,4 +97,35 @@ describe('client access history', () => {
     await expect(sessions.create(grant.secretToken, grant.pin, randomUUID())).rejects.toMatchObject({ code: 'INVALID_GALLERY_ACCESS' });
     expect(await kinds(owner.actor, galleryId)).toEqual(['client_access_issued', 'client_access_revoked']);
   });
+
+  it('summarises downloads as counts only, for the owning studio and nobody else', async () => {
+    const { studioId, owner, galleryId } = await setup();
+    const photoIds = [randomUUID(), randomUUID(), randomUUID()];
+    for (const [index, id] of photoIds.entries()) {
+      await pool.query("INSERT INTO photos (id, gallery_id, filename, position, status) VALUES ($1,$2,$3,$4,'active')", [id, galleryId, `p${index}.jpg`, index]);
+      for (const type of ['original', 'preview', 'thumbnail'])
+        await pool.query(`INSERT INTO photo_assets (id, photo_id, type, state, storage_key, mime_type, upload_status, processing_status)
+          VALUES ($1,$2,$3,'current',$4,'image/jpeg','uploaded',$5)`, [randomUUID(), id, type, `sum/${id}/${type}`, type === 'original' ? 'not_required' : 'ready']);
+    }
+    const grant = await access.create(owner.actor, galleryId, { permission: 'view_download' });
+    await galleries.publish(owner.actor, galleryId);
+    const session = await sessions.create(grant.secretToken, grant.pin, randomUUID());
+    expect(await access.downloadSummary(owner.actor, galleryId)).toEqual({ totalDownloads: 0, distinctPhotos: 0, downloadsLast24Hours: 0, lastDownloadedAt: null, photoCount: 3 });
+    const grantId = (await pool.query('SELECT id FROM gallery_access WHERE gallery_id=$1', [galleryId])).rows[0].id;
+    const sessionId = (await pool.query('SELECT id FROM client_sessions WHERE gallery_access_id=$1', [grantId])).rows[0].id;
+    expect(session.sessionToken).toBeTruthy();
+    for (const photoId of [photoIds[0], photoIds[0], photoIds[1]])
+      await pool.query('INSERT INTO photo_downloads (id, gallery_access_id, client_session_id, photo_id) VALUES ($1,$2,$3,$4)', [randomUUID(), grantId, sessionId, photoId]);
+    await pool.query("UPDATE photo_downloads SET created_at = now() - interval '3 days' WHERE photo_id=$1", [photoIds[1]]);
+    const summary = await access.downloadSummary(owner.actor, galleryId);
+    expect(summary).toMatchObject({ totalDownloads: 3, distinctPhotos: 2, downloadsLast24Hours: 2, photoCount: 3 });
+    expect(summary.lastDownloadedAt).toBeInstanceOf(Date);
+    expect(Object.keys(summary).sort()).toEqual(['distinctPhotos', 'downloadsLast24Hours', 'lastDownloadedAt', 'photoCount', 'totalDownloads']);
+
+    const editor = await person(studioId, 'photographer', 'Eddie Editor');
+    await members.grant(owner.actor, galleryId, { userId: editor.userId, role: 'collaborator' });
+    await expect(access.downloadSummary(editor.actor, galleryId)).rejects.toMatchObject({ statusCode: 403 });
+    const other = await setup();
+    await expect(access.downloadSummary(other.owner.actor, galleryId)).rejects.toMatchObject({ code: 'GALLERY_NOT_FOUND' });
+  });
 });
