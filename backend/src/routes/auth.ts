@@ -125,6 +125,27 @@ export function authRouter(services: ApplicationServices) {
     } catch (error) { next(error); }
   });
 
+  // Email change: needs a session. The link is sent to the NEW address only.
+  router.post('/email/change', async (req, res, next) => {
+    try {
+      const token = req.cookies?.[PHOTOGRAPHER_COOKIE];
+      if (!token) throw new UnauthorizedError();
+      const { newEmail, password } = parseInput(z.object({ newEmail: accountEmailSchema, password: z.string().min(1).max(128) }).strict(), req.body, 'INVALID_ACCOUNT_DETAILS');
+      const state = await services.auth.resolveSession(token);
+      res.status(202).json(successEnvelope(await services.accounts.requestEmailChange({ userId: state.userId, email: state.email }, newEmail, password)));
+    } catch (error) { next(error); }
+  });
+  router.post('/email/confirm', async (req, res, next) => {
+    try {
+      const sessionToken = req.cookies?.[PHOTOGRAPHER_COOKIE];
+      if (!sessionToken) throw new UnauthorizedError();
+      const { token } = parseInput(z.object({ token: accountTokenSchema }).strict(), req.body, 'ACCOUNT_LINK_INVALID');
+      await services.rateLimits.assertAllowed(`account-action:${req.ip}`, 'account-action');
+      const state = await services.auth.resolveSession(sessionToken);
+      res.json(successEnvelope(await services.accounts.confirmEmailChange(state.userId, token)));
+    } catch (error) { next(error); }
+  });
+
   router.get('/studios', async (req, res, next) => {
     try {
       const token = req.cookies?.[PHOTOGRAPHER_COOKIE];

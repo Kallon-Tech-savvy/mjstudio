@@ -24,6 +24,15 @@ export class ResendAccountEmail implements AccountEmailDelivery {
     if (message.purpose === 'password_changed') {
       subject = 'Your MJ Studio password was changed';
       text = `Your password was changed and previous photographer sign-ins were ended.\n\nIf you did not do this, request recovery immediately: ${this.origin}/photographer/recover\n\nMJ Studio`;
+    } else if (message.purpose === 'email_change') {
+      const url = new URL('/photographer/confirm-email', this.origin);
+      url.hash = new URLSearchParams({ token: message.token }).toString();
+      subject = 'Confirm your new MJ Studio email address';
+      text = `Confirm that this address should be your MJ Studio sign-in:\n\n${url.toString()}\n\nOpen the link while signed in to MJ Studio. It expires in 1 hour and can be used once. If you did not ask for this, ignore this email; nothing will change.\n\nMJ Studio`;
+    } else if (message.purpose === 'email_changed') {
+      subject = 'Your MJ Studio email address was changed';
+      const masked = message.newEmail.replace(/^(.).*(@.*)$/, '$1***$2');
+      text = `The email address for your MJ Studio account was changed to ${masked}.\n\nIf you did not do this, secure your account immediately: ${this.origin}/photographer/recover\n\nMJ Studio`;
     } else if (message.purpose === 'gallery_invitation') {
       const url = new URL('/client/access', this.origin);
       url.searchParams.set('galleryId', message.galleryId);
