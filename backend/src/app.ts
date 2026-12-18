@@ -49,6 +49,11 @@ export function createApp(
     });
     next();
   });
+  app.use((_req, res, next) => {
+    // The product never needs device sensors or payments; deny them if a page is ever compromised.
+    res.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()');
+    next();
+  });
   app.use(helmet({
     // contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], frameAncestors: ["'none'"], baseUri: ["'self'"], formAction: ["'self'"] } },
      contentSecurityPolicy: {

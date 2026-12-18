@@ -142,7 +142,7 @@ export function authRouter(services: ApplicationServices) {
       const { token } = parseInput(z.object({ token: accountTokenSchema }).strict(), req.body, 'ACCOUNT_LINK_INVALID');
       await services.rateLimits.assertAllowed(`account-action:${req.ip}`, 'account-action');
       const state = await services.auth.resolveSession(sessionToken);
-      res.json(successEnvelope(await services.accounts.confirmEmailChange(state.userId, token)));
+      res.json(successEnvelope(await services.accounts.confirmEmailChange(state.userId, token, sessionToken)));
     } catch (error) { next(error); }
   });
 

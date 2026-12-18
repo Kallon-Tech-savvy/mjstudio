@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import {
   type AccessHistoryEvent,
   ApiError,
+  type GalleryDownloadSummary,
+  getGalleryDownloadSummary,
   listAccessHistory,
 } from "@/lib/api";
 
@@ -53,6 +55,24 @@ export function describeAccessEvent(event: AccessHistoryEvent): string {
   }
 }
 
+/** One plain sentence about downloads. Counts only; never who or which device. */
+export function describeDownloads(summary: GalleryDownloadSummary): string {
+  if (summary.totalDownloads === 0) return "Nothing has been downloaded yet.";
+  const photos = `${summary.distinctPhotos} of ${summary.photoCount} photo${summary.photoCount === 1 ? "" : "s"}`;
+  const recent =
+    summary.downloadsLast24Hours > 0
+      ? ` ${summary.downloadsLast24Hours} download${summary.downloadsLast24Hours === 1 ? "" : "s"} in the last 24 hours.`
+      : "";
+  return `The client has downloaded ${photos}.${recent}`;
+}
+
+const isSummary = (value: unknown): value is GalleryDownloadSummary =>
+  typeof value === "object" &&
+  value !== null &&
+  typeof (value as GalleryDownloadSummary).totalDownloads === "number" &&
+  typeof (value as GalleryDownloadSummary).distinctPhotos === "number" &&
+  typeof (value as GalleryDownloadSummary).photoCount === "number";
+
 const when = (value: string) =>
   new Date(value).toLocaleString(undefined, {
     day: "numeric",
@@ -74,6 +94,9 @@ export function GalleryAccessHistory({
 }) {
   const [events, setEvents] = useState<AccessHistoryEvent[] | null>(null);
   const [error, setError] = useState("");
+  const [downloads, setDownloads] = useState<GalleryDownloadSummary | null>(
+    null,
+  );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: refreshKey reloads after access changes.
   useEffect(() => {
@@ -91,6 +114,12 @@ export function GalleryAccessHistory({
         }
         setError("Access history could not be loaded.");
       });
+    // Optional extra: a failure here never hides the history.
+    getGalleryDownloadSummary(galleryId)
+      .then((summary) => {
+        if (active && isSummary(summary)) setDownloads(summary);
+      })
+      .catch(() => undefined);
     return () => {
       active = false;
     };
@@ -106,6 +135,14 @@ export function GalleryAccessHistory({
     >
       <p className="eyebrow">History</p>
       <h2 id="access-history-heading">Who changed access</h2>
+      {downloads ? (
+        <p className="muted" data-testid="download-summary">
+          {describeDownloads(downloads)}
+          {downloads.lastDownloadedAt
+            ? ` Last download ${when(downloads.lastDownloadedAt)}.`
+            : ""}
+        </p>
+      ) : null}
       {error ? (
         <output className="muted">{error}</output>
       ) : events && events.length === 0 ? (
