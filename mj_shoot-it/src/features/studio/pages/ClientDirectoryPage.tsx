@@ -3,18 +3,13 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { StudioShell } from "@/components/StudioShell";
 import {
   ApiError,
   type ClientRecord,
   getPhotographerMe,
-  type InquirySource,
-  inquirySourceLabels,
-  type PhotographerUser,
   updateClient,
 } from "@/lib/api";
 import { loadStudioClients } from "@/lib/load-studio-clients";
@@ -25,10 +20,8 @@ type ConsentStatus = "unknown" | "opted_in" | "opted_out";
 
 export default function ClientDirectoryPage() {
   const navigate = useNavigate();
-  const [user, setUser] = useState<PhotographerUser | null>(null);
   const [clients, setClients] = useState<ClientRecord[]>([]);
   const [selectedId, setSelectedId] = useState("");
-  const detailHeading = useRef<HTMLHeadingElement>(null);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -42,8 +35,6 @@ export default function ClientDirectoryPage() {
   const [channel, setChannel] = useState<ContactChannel>("none");
   const [consent, setConsent] = useState<ConsentStatus>("unknown");
   const [consentSource, setConsentSource] = useState("");
-  const [source, setSource] = useState<InquirySource | "">("");
-  const [sourceDirty, setSourceDirty] = useState(false);
 
   const selected =
     clients.find((client) => client.clientId === selectedId) ?? null;
@@ -72,7 +63,6 @@ export default function ClientDirectoryPage() {
         navigate("/photographer/select-studio", { replace: true });
         return;
       }
-      setUser(me.user);
       setCanEdit(me.user.role === "owner" || me.user.role === "admin");
       const roster = await loadStudioClients();
       setClients(roster);
@@ -103,8 +93,6 @@ export default function ClientDirectoryPage() {
     setChannel(selected.preferredContactChannel ?? "none");
     setConsent(selected.contactConsentStatus ?? "unknown");
     setConsentSource(selected.contactConsentSource ?? "");
-    setSource(selected.inquirySource ?? "");
-    setSourceDirty(false);
   }, [selected]);
 
   const optedInNeedsDetail =
@@ -127,7 +115,6 @@ export default function ClientDirectoryPage() {
         preferredContactChannel: channel,
         contactConsentStatus: consent,
         contactConsentSource: consentSource.trim() || null,
-        ...(sourceDirty ? { inquirySource: source || null } : {}),
       });
       setClients((current) =>
         current.map((client) =>
@@ -147,7 +134,21 @@ export default function ClientDirectoryPage() {
   };
 
   return (
-    <StudioShell user={user} mainClassName="page-shell studio-library">
+    <main className="page-shell studio-library">
+      <nav className="studio-masthead" aria-label="Studio navigation">
+        <Link to="/photographer/dashboard" className="studio-wordmark">
+          mj<span>studio / workspace</span>
+        </Link>
+        <div className="flex flex-wrap items-center gap-4">
+          <Link to="/photographer/galleries" className="tiny-link">
+            Galleries
+          </Link>
+          <Link to="/photographer/dashboard" className="tiny-link">
+            ← Dashboard
+          </Link>
+        </div>
+      </nav>
+
       <header className="library-heading">
         <div>
           <p className="eyebrow">The studio / Clients</p>
@@ -156,9 +157,7 @@ export default function ClientDirectoryPage() {
             Keep client details and contact preferences accurate.
           </p>
         </div>
-        <span className="library-count">
-          {clients.length} {clients.length === 1 ? "client" : "clients"}
-        </span>
+        <span className="library-count">{clients.length} clients</span>
       </header>
 
       {error ? (
@@ -185,9 +184,8 @@ export default function ClientDirectoryPage() {
                 autoComplete="off"
               />
             </label>
-            <p className="my-3 text-sm text-ma-muted">
-              {filtered.length} matching{" "}
-              {filtered.length === 1 ? "client" : "clients"}
+            <p className="my-3 text-sm opacity-60">
+              {filtered.length} matching clients
             </p>
             {filtered.length ? (
               <ul className="divide-y divide-ma-border">
@@ -199,13 +197,6 @@ export default function ClientDirectoryPage() {
                         setSelectedId(client.clientId);
                         setNotice("");
                         setError("");
-                        // Stacked layout on phones: bring the record into view.
-                        requestAnimationFrame(() => {
-                          detailHeading.current?.scrollIntoView({
-                            block: "start",
-                          });
-                          detailHeading.current?.focus({ preventScroll: true });
-                        });
                       }}
                       aria-pressed={selectedId === client.clientId}
                       className={`w-full rounded-lg px-3 py-3 text-left transition-colors ${
@@ -215,7 +206,7 @@ export default function ClientDirectoryPage() {
                       }`}
                     >
                       <strong className="block truncate">{client.name}</strong>
-                      <span className="block truncate text-sm text-ma-muted">
+                      <span className="block truncate text-sm opacity-60">
                         {client.email || client.phone || "No contact details"}
                       </span>
                     </button>
@@ -223,7 +214,7 @@ export default function ClientDirectoryPage() {
                 ))}
               </ul>
             ) : (
-              <p className="py-8 text-center text-sm text-ma-muted">
+              <p className="py-8 text-center text-sm opacity-60">
                 {clients.length
                   ? "No clients match this search."
                   : "No clients have been added yet."}
@@ -240,26 +231,10 @@ export default function ClientDirectoryPage() {
                 <form className="space-y-5" onSubmit={save}>
                   <div>
                     <p className="eyebrow">Client record</p>
-                    <h2
-                      ref={detailHeading}
-                      tabIndex={-1}
-                      className="text-xl font-semibold"
-                    >
-                      {selected.name}
-                    </h2>
-                    <p className="mt-1 text-sm text-ma-muted">
+                    <h2 className="text-xl font-semibold">{selected.name}</h2>
+                    <p className="mt-1 text-sm opacity-60">
                       Contact details and consent record
                     </p>
-                    {canEdit ? (
-                      <p className="mt-3">
-                        <Link
-                          className="primary-button"
-                          to={`/photographer/galleries?client=${encodeURIComponent(selected.clientId)}`}
-                        >
-                          Create gallery for {selected.name}
-                        </Link>
-                      </p>
-                    ) : null}
                   </div>
 
                   <fieldset disabled={!canEdit || saving} className="space-y-4">
@@ -337,25 +312,6 @@ export default function ClientDirectoryPage() {
                         placeholder="e.g. Verbal confirmation at booking"
                       />
                     </label>
-                    <label className="field block">
-                      <span>How did this client find you? (optional)</span>
-                      <select
-                        value={source}
-                        onChange={(event) => {
-                          setSource(event.target.value as InquirySource | "");
-                          setSourceDirty(true);
-                        }}
-                      >
-                        <option value="">Not recorded</option>
-                        {Object.entries(inquirySourceLabels).map(
-                          ([value, label]) => (
-                            <option key={value} value={value}>
-                              {label}
-                            </option>
-                          ),
-                        )}
-                      </select>
-                    </label>
                   </fieldset>
 
                   {optedInNeedsDetail ? (
@@ -364,12 +320,12 @@ export default function ClientDirectoryPage() {
                       matching email or phone number.
                     </p>
                   ) : null}
-                  <p className="text-sm leading-relaxed text-ma-muted">
+                  <p className="text-sm leading-relaxed opacity-60">
                     This records the client’s stated preference only. It does
                     not send WhatsApp or email messages.
                   </p>
                   {selected.contactConsentRecordedAt ? (
-                    <p className="text-xs text-ma-muted">
+                    <p className="text-xs opacity-50">
                       Consent status last recorded:{" "}
                       {new Date(
                         selected.contactConsentRecordedAt,
@@ -377,7 +333,7 @@ export default function ClientDirectoryPage() {
                     </p>
                   ) : null}
                   {!canEdit ? (
-                    <p className="text-sm text-ma-muted">
+                    <p className="text-sm opacity-60">
                       You can view client records. Only studio owners and admins
                       can edit them.
                     </p>
@@ -394,13 +350,13 @@ export default function ClientDirectoryPage() {
                 <ClientRelationshipHistory clientId={selected.clientId} />
               </>
             ) : (
-              <div className="py-12 text-center text-sm text-ma-muted">
+              <div className="py-12 text-center text-sm opacity-60">
                 Select a client to view their details.
               </div>
             )}
           </section>
         </div>
       )}
-    </StudioShell>
+    </main>
   );
 }
