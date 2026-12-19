@@ -297,6 +297,7 @@ function PhotographerGalleryWorkspace() {
   const navigate = useNavigate();
   const [gallery, setGallery] = useState<GalleryDetail | null>(null);
   const [settingsName, setSettingsName] = useState("");
+
   const [selectionEnabled, setSelectionEnabled] = useState(true);
   const [downloadsEnabled, setDownloadsEnabled] = useState(true);
   const [galleryExpiry, setGalleryExpiry] = useState("");
@@ -326,6 +327,14 @@ function PhotographerGalleryWorkspace() {
   const [feedbackRefreshError, setFeedbackRefreshError] = useState("");
   const [feedbackRefreshStatus, setFeedbackRefreshStatus] = useState("");
   const feedbackRefreshLock = useRef(false);
+  // Filters, refresh and paging act on a list, so they appear only once there is
+  // a list (or an active filter that may have emptied it).
+  const hasSavedPhotoView =
+    photos.length > 0 ||
+    photoTotal > 0 ||
+    Boolean(photoFilters.q) ||
+    Boolean(photoFilters.status && photoFilters.status !== "all");
+
   async function refreshClientFeedback() {
     if (!galleryId || feedbackRefreshLock.current) return;
     feedbackRefreshLock.current = true;
@@ -1317,6 +1326,7 @@ function PhotographerGalleryWorkspace() {
           ) : (
             <a href="#gallery-publication">Publish</a>
           )}
+          <a href="#gallery-admin">Team and settings</a>
         </nav>
 
         <GalleryWorkflowOverview
@@ -1336,131 +1346,6 @@ function PhotographerGalleryWorkspace() {
           hasFreshInvitation={Boolean(accessCredentials)}
         />
 
-        <details className="panel gallery-settings-panel">
-          <summary className="gallery-settings-summary">
-            <span>
-              <span className="eyebrow">Gallery settings</span>
-              <span className="muted">Name and gallery-wide access expiry</span>
-            </span>
-          </summary>
-          <form
-            className="gallery-settings-form"
-            onChange={() => {
-              settingsFeedback.reset();
-              setSettingsStatus("");
-            }}
-            onSubmit={(event) => void handleSaveSettings(event)}
-          >
-            <div className="settings-group">
-              <h3 className="settings-group-title">Details</h3>
-              <label className="field">
-                <span>Gallery name</span>
-                <input
-                  value={settingsName}
-                  onChange={(event) => setSettingsName(event.target.value)}
-                  maxLength={200}
-                  required
-                  disabled={Boolean(gallery?.archivedAt)}
-                />
-              </label>
-              <label className="field">
-                <span>Gallery expires (optional)</span>
-                <input
-                  type="datetime-local"
-                  value={galleryExpiry}
-                  onChange={(event) => setGalleryExpiry(event.target.value)}
-                  disabled={Boolean(gallery?.archivedAt)}
-                />
-                <small className="muted">
-                  After this time the client cannot open the gallery, even with
-                  a link. Leave blank for no expiry.
-                </small>
-              </label>
-            </div>
-            <fieldset
-              className="settings-group gallery-controls"
-              disabled={isSavingSettings || Boolean(gallery?.archivedAt)}
-            >
-              <legend className="settings-group-title">Client actions</legend>
-              <div className="settings-choice">
-                <input
-                  id="setting-selection"
-                  type="checkbox"
-                  aria-describedby="setting-selection-help"
-                  checked={selectionEnabled}
-                  onChange={(event) =>
-                    setSelectionEnabled(event.target.checked)
-                  }
-                />
-                <div className="settings-choice-text">
-                  <label
-                    htmlFor="setting-selection"
-                    className="settings-choice-label"
-                  >
-                    Allow photo selection
-                  </label>
-                  <small id="setting-selection-help" className="muted">
-                    Off closes selection. Saved choices are kept, and clients
-                    can still send notes.
-                  </small>
-                </div>
-              </div>
-              <div className="settings-choice">
-                <input
-                  id="setting-downloads"
-                  type="checkbox"
-                  aria-describedby="setting-downloads-help"
-                  checked={downloadsEnabled}
-                  onChange={(event) =>
-                    setDownloadsEnabled(event.target.checked)
-                  }
-                />
-                <div className="settings-choice-text">
-                  <label
-                    htmlFor="setting-downloads"
-                    className="settings-choice-label"
-                  >
-                    Allow downloads
-                  </label>
-                  <small id="setting-downloads-help" className="muted">
-                    Off blocks new download links. Links already issued work for
-                    up to two minutes.
-                  </small>
-                </div>
-              </div>
-            </fieldset>
-            {settingsError ? (
-              <div className="error-box" role="alert">
-                {settingsError}
-              </div>
-            ) : null}
-            {settingsStatus ? (
-              <output className="muted" aria-live="polite">
-                {settingsStatus}
-              </output>
-            ) : null}
-            <div className="settings-actions">
-              {!gallery?.archivedAt ? (
-                <ActionButton
-                  busy={isSavingSettings}
-                  confirmed={settingsFeedback.confirmed === true}
-                  successLabel="Settings saved"
-                  type="submit"
-                  className="primary-button"
-                  disabled={isSavingSettings || !settingsName.trim()}
-                >
-                  {isSavingSettings ? "Saving settings…" : "Save settings"}
-                </ActionButton>
-              ) : (
-                <p className="muted">Archived galleries cannot be edited.</p>
-              )}
-              <small className="muted">
-                Clients see changes the next time they open the gallery.
-              </small>
-            </div>
-          </form>
-        </details>
-
         <section
           id="photo-upload"
           className="photo-upload panel"
@@ -1468,7 +1353,6 @@ function PhotographerGalleryWorkspace() {
         >
           <div className="panel-header compact-header">
             <div>
-              <p className="eyebrow">Gallery photos</p>
               <h2 id="photo-upload-heading" tabIndex={-1}>
                 Add photographs
               </h2>
@@ -1583,34 +1467,40 @@ function PhotographerGalleryWorkspace() {
           aria-busy={Boolean(checkingUploadId)}
         >
           <h2>Saved photographs</h2>
-          <CollectionControls
-            kind="studioPhotos"
-            value={photoFilters}
-            busy={
-              isUploadingPhotos || isPublishing || Boolean(checkingUploadId)
-            }
-            onApply={(filters) => void applyPhotoFilters(filters)}
-          />
-          {photoFilters.q ||
-          (photoFilters.status && photoFilters.status !== "all") ? (
-            <output className="muted" aria-live="polite">
-              {photoTotal}{" "}
-              {photoTotal === 1 ? "photograph matches" : "photographs match"}{" "}
-              the current filters.
-            </output>
+          {hasSavedPhotoView ? (
+            <>
+              <CollectionControls
+                kind="studioPhotos"
+                value={photoFilters}
+                busy={
+                  isUploadingPhotos || isPublishing || Boolean(checkingUploadId)
+                }
+                onApply={(filters) => void applyPhotoFilters(filters)}
+              />
+              {photoFilters.q ||
+              (photoFilters.status && photoFilters.status !== "all") ? (
+                <output className="muted" aria-live="polite">
+                  {photoTotal}{" "}
+                  {photoTotal === 1
+                    ? "photograph matches"
+                    : "photographs match"}{" "}
+                  the current filters.
+                </output>
+              ) : null}
+              {photos.length === 0 &&
+              (photoFilters.q ||
+                (photoFilters.status && photoFilters.status !== "all")) ? (
+                <p className="muted">
+                  No photographs match these filters. Clear filters to see all
+                  saved photos.
+                </p>
+              ) : null}
+              <p className="muted">
+                These uploads are saved to this gallery. Check unfinished
+                photographs before choosing the files again.
+              </p>
+            </>
           ) : null}
-          {photos.length === 0 &&
-          (photoFilters.q ||
-            (photoFilters.status && photoFilters.status !== "all")) ? (
-            <p className="muted">
-              No photographs match these filters. Clear filters to see all saved
-              photos.
-            </p>
-          ) : null}
-          <p className="muted">
-            These uploads are saved to this gallery. Check unfinished
-            photographs before choosing the files again.
-          </p>
           {photoLibraryError ? (
             <p className="error-box" role="alert">
               {photoLibraryError}
@@ -1628,58 +1518,59 @@ function PhotographerGalleryWorkspace() {
               void manageSavedPhotos(photoPage, { photo, kind: "remove" })
             }
           />
-          <button
-            className="secondary-button"
-            type="button"
-            disabled={
-              isUploadingPhotos || isPublishing || Boolean(checkingUploadId)
-            }
-            onClick={() => void manageSavedPhotos(photoPage)}
-          >
-            Refresh photographs
-          </button>
-          <nav
-            className="photo-library-pagination"
-            aria-label="Photograph pages"
-          >
-            <button
-              className="secondary-button"
-              type="button"
-              disabled={
-                photoPage <= 1 ||
-                isUploadingPhotos ||
-                isPublishing ||
-                Boolean(checkingUploadId)
-              }
-              onClick={() => void manageSavedPhotos(photoPage - 1)}
-            >
-              Previous photographs
-            </button>
-            <output>
-              Page {photoPage} of {Math.max(1, Math.ceil(photoTotal / 20))}
-            </output>
-            <button
-              className="secondary-button"
-              type="button"
-              disabled={
-                photoPage * 20 >= photoTotal ||
-                isUploadingPhotos ||
-                isPublishing ||
-                Boolean(checkingUploadId)
-              }
-              onClick={() => void manageSavedPhotos(photoPage + 1)}
-            >
-              Next photographs
-            </button>
-          </nav>
+          {hasSavedPhotoView ? (
+            <>
+              <button
+                className="secondary-button"
+                type="button"
+                disabled={
+                  isUploadingPhotos || isPublishing || Boolean(checkingUploadId)
+                }
+                onClick={() => void manageSavedPhotos(photoPage)}
+              >
+                Refresh photographs
+              </button>
+              <nav
+                className="photo-library-pagination"
+                aria-label="Photograph pages"
+              >
+                <button
+                  className="secondary-button"
+                  type="button"
+                  disabled={
+                    photoPage <= 1 ||
+                    isUploadingPhotos ||
+                    isPublishing ||
+                    Boolean(checkingUploadId)
+                  }
+                  onClick={() => void manageSavedPhotos(photoPage - 1)}
+                >
+                  Previous photographs
+                </button>
+                <output>
+                  Page {photoPage} of {Math.max(1, Math.ceil(photoTotal / 20))}
+                </output>
+                <button
+                  className="secondary-button"
+                  type="button"
+                  disabled={
+                    photoPage * 20 >= photoTotal ||
+                    isUploadingPhotos ||
+                    isPublishing ||
+                    Boolean(checkingUploadId)
+                  }
+                  onClick={() => void manageSavedPhotos(photoPage + 1)}
+                >
+                  Next photographs
+                </button>
+              </nav>
+            </>
+          ) : null}
         </section>
-
-        <GalleryTeamAccess galleryId={galleryId} />
 
         <section id="client-access" aria-label="Client access">
           <div className="panel-header compact-header">
             <div>
-              <p className="eyebrow">Client access</p>
               <h2>Share this gallery</h2>
             </div>
           </div>
@@ -2025,6 +1916,141 @@ function PhotographerGalleryWorkspace() {
             status={feedbackRefreshStatus}
           />
         </div>
+
+        <section
+          id="gallery-admin"
+          className="gallery-admin"
+          aria-labelledby="gallery-admin-title"
+        >
+          <h2 id="gallery-admin-title">Team and settings</h2>
+          <GalleryTeamAccess galleryId={galleryId} />
+          <details className="panel gallery-settings-panel">
+            <summary className="gallery-settings-summary">
+              <span>
+                <span className="eyebrow">Gallery settings</span>
+                <span className="muted">
+                  Name and gallery-wide access expiry
+                </span>
+              </span>
+            </summary>
+            <form
+              className="gallery-settings-form"
+              onChange={() => {
+                settingsFeedback.reset();
+                setSettingsStatus("");
+              }}
+              onSubmit={(event) => void handleSaveSettings(event)}
+            >
+              <div className="settings-group">
+                <h3 className="settings-group-title">Details</h3>
+                <label className="field">
+                  <span>Gallery name</span>
+                  <input
+                    value={settingsName}
+                    onChange={(event) => setSettingsName(event.target.value)}
+                    maxLength={200}
+                    required
+                    disabled={Boolean(gallery?.archivedAt)}
+                  />
+                </label>
+                <label className="field">
+                  <span>Gallery expires (optional)</span>
+                  <input
+                    type="datetime-local"
+                    value={galleryExpiry}
+                    onChange={(event) => setGalleryExpiry(event.target.value)}
+                    disabled={Boolean(gallery?.archivedAt)}
+                  />
+                  <small className="muted">
+                    After this time the client cannot open the gallery, even
+                    with a link. Leave blank for no expiry.
+                  </small>
+                </label>
+              </div>
+              <fieldset
+                className="settings-group gallery-controls"
+                disabled={isSavingSettings || Boolean(gallery?.archivedAt)}
+              >
+                <legend className="settings-group-title">Client actions</legend>
+                <div className="settings-choice">
+                  <input
+                    id="setting-selection"
+                    type="checkbox"
+                    aria-describedby="setting-selection-help"
+                    checked={selectionEnabled}
+                    onChange={(event) =>
+                      setSelectionEnabled(event.target.checked)
+                    }
+                  />
+                  <div className="settings-choice-text">
+                    <label
+                      htmlFor="setting-selection"
+                      className="settings-choice-label"
+                    >
+                      Allow photo selection
+                    </label>
+                    <small id="setting-selection-help" className="muted">
+                      Off closes selection. Saved choices are kept, and clients
+                      can still send notes.
+                    </small>
+                  </div>
+                </div>
+                <div className="settings-choice">
+                  <input
+                    id="setting-downloads"
+                    type="checkbox"
+                    aria-describedby="setting-downloads-help"
+                    checked={downloadsEnabled}
+                    onChange={(event) =>
+                      setDownloadsEnabled(event.target.checked)
+                    }
+                  />
+                  <div className="settings-choice-text">
+                    <label
+                      htmlFor="setting-downloads"
+                      className="settings-choice-label"
+                    >
+                      Allow downloads
+                    </label>
+                    <small id="setting-downloads-help" className="muted">
+                      Off blocks new download links. Links already issued work
+                      for up to two minutes.
+                    </small>
+                  </div>
+                </div>
+              </fieldset>
+              {settingsError ? (
+                <div className="error-box" role="alert">
+                  {settingsError}
+                </div>
+              ) : null}
+              {settingsStatus ? (
+                <output className="muted" aria-live="polite">
+                  {settingsStatus}
+                </output>
+              ) : null}
+              <div className="settings-actions">
+                {!gallery?.archivedAt ? (
+                  <ActionButton
+                    busy={isSavingSettings}
+                    confirmed={settingsFeedback.confirmed === true}
+                    successLabel="Settings saved"
+                    type="submit"
+                    className="primary-button"
+                    disabled={isSavingSettings || !settingsName.trim()}
+                  >
+                    {isSavingSettings ? "Saving settings…" : "Save settings"}
+                  </ActionButton>
+                ) : (
+                  <p className="muted">Archived galleries cannot be edited.</p>
+                )}
+                <small className="muted">
+                  Clients see changes the next time they open the gallery.
+                </small>
+              </div>
+            </form>
+          </details>
+        </section>
 
         {selectedPhoto ? (
           <StudioPhotoViewerModal

@@ -519,3 +519,56 @@ for (const width of [320, 1280]) {
     ).toBe(true);
   });
 }
+
+test("an empty gallery shows no list controls, and team and settings come last", async ({
+  page,
+}) => {
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const ok = (data: unknown) => route.fulfill({ json: { data } });
+    if (path === "/api/auth/me")
+      return ok({ user: { userId: "owner", studioId: "studio" } });
+    if (path.endsWith("/delivery"))
+      return ok({
+        status: "pending",
+        items: [],
+        canPrepare: false,
+        approvedCount: 0,
+        totalSelectedCount: 0,
+      });
+    if (
+      ["/selected-photos", "/photos", "/access", "/feedback"].some((s) =>
+        path.endsWith(s),
+      )
+    )
+      return ok([]);
+    return ok({
+      id: "empty",
+      name: "Portraits",
+      publicationStatus: "published",
+      selectionEnabled: true,
+      downloadsEnabled: true,
+    });
+  });
+  await page.goto("/photographer/galleries/empty");
+  await expect(
+    page.getByText("No photos have been added to this gallery yet."),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Refresh photographs" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("navigation", { name: "Photograph pages" }),
+  ).toHaveCount(0);
+  const notes = await page
+    .getByRole("heading", { name: "Notes from the client" })
+    .boundingBox();
+  const admin = await page
+    .getByRole("heading", { name: "Team and settings" })
+    .boundingBox();
+  const settings = await page
+    .getByText("Gallery settings", { exact: true })
+    .boundingBox();
+  expect(admin?.y ?? 0).toBeGreaterThan(notes?.y ?? 0);
+  expect(settings?.y ?? 0).toBeGreaterThan(admin?.y ?? 0);
+});

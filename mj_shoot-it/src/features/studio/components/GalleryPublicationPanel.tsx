@@ -23,7 +23,6 @@ export function GalleryPublicationPanel({
       aria-labelledby="publication-title"
       aria-busy={busy}
     >
-      <p className="eyebrow">Client review</p>
       <h2 id="publication-title">
         {published ? "Open for client review" : "Prepare, then invite them in."}
       </h2>

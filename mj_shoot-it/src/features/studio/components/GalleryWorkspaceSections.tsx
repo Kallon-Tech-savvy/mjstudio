@@ -249,7 +249,6 @@ export function StudioFeedbackReview({
     <section className="studio-feedback-review" aria-label="Client feedback">
       <div className="panel-header compact-header">
         <div>
-          <p className="eyebrow">Client feedback</p>
           <h2>Notes from the client</h2>
           <p className="muted">
             Review these notes alongside the selected photographs before

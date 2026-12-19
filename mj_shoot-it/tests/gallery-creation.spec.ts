@@ -266,6 +266,7 @@ test("recent galleries: filter, empty results, and focus the new gallery form", 
   await expect(
     page.getByRole("link", { name: /Augusta · Portraits/ }),
   ).toBeVisible();
+  await page.getByText("Filter and sort galleries", { exact: true }).click();
   await page.getByRole("searchbox").fill("Paul");
   await page
     .getByRole("button", { name: "Apply filters", exact: true })
