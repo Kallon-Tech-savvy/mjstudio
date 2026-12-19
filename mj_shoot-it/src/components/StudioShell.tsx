@@ -237,24 +237,28 @@ export function StudioShell({
                 role="menu"
                 aria-label="Account and role menu"
               >
-                <div className="studio-user-dropdown-header">
-                  <div>
-                    <strong>{user?.displayName ?? "Studio account"}</strong>
-                    {user?.email ? <small>{user.email}</small> : null}
-                  </div>
-                  <span className={`role-badge role-badge-${roleMeta.tone}`}>
-                    <Icon icon={Shield} size="xs" />
-                    {roleMeta.label}
+                <div className="studio-user-card">
+                  <span className="studio-user-avatar" aria-hidden="true">
+                    {initialsFor(user?.displayName)}
                   </span>
+                  <div className="studio-user-card-text">
+                    <strong>{user?.displayName ?? "Studio account"}</strong>
+                    {user?.email ? (
+                      <span className="studio-user-card-email">
+                        {user.email}
+                      </span>
+                    ) : null}
+                    <span className="studio-user-card-meta">
+                      <span
+                        className={`role-badge role-badge-${roleMeta.tone}`}
+                        title={roleMeta.summary}
+                      >
+                        {roleMeta.label}
+                      </span>
+                      {studioName ? <span>{studioName}</span> : null}
+                    </span>
+                  </div>
                 </div>
-                {studioName ? (
-                  <p className="studio-user-dropdown-studio">
-                    Workspace: <strong>{studioName}</strong>
-                  </p>
-                ) : null}
-                <p className="studio-user-dropdown-summary">
-                  {roleMeta.summary}
-                </p>
                 <div className="studio-user-dropdown-links">
                   <Link
                     to="/photographer/profile"

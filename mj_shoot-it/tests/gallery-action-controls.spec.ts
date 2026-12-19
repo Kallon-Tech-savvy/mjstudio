@@ -451,3 +451,71 @@ test("download confirmation means browser handoff and respects reduced motion", 
   await expect(button).toHaveAttribute("data-feedback", "success");
   await expect(button).toHaveCSS("animation-name", "action-confirm");
 });
+
+for (const width of [320, 1280]) {
+  test(`gallery settings read as one grouped column (${width}px)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.route("**/api/**", (route) => {
+      const path = new URL(route.request().url()).pathname;
+      const ok = (data: unknown) => route.fulfill({ json: { data } });
+      if (path === "/api/auth/me")
+        return ok({ user: { userId: "owner", studioId: "studio" } });
+      if (path.endsWith("/delivery"))
+        return ok({
+          status: "pending",
+          items: [],
+          canPrepare: false,
+          approvedCount: 0,
+          totalSelectedCount: 0,
+        });
+      if (
+        ["/selected-photos", "/photos", "/access", "/feedback"].some((s) =>
+          path.endsWith(s),
+        )
+      )
+        return ok([]);
+      return ok({
+        id: "layout",
+        name: "Portraits",
+        publicationStatus: "published",
+        selectionEnabled: true,
+        downloadsEnabled: true,
+      });
+    });
+    await page.goto("/photographer/galleries/layout");
+    await page.getByText("Gallery settings", { exact: true }).click();
+    const name = page.getByRole("textbox", {
+      name: "Gallery name",
+      exact: true,
+    });
+    const downloads = page.getByRole("checkbox", {
+      name: "Allow downloads",
+      exact: true,
+    });
+    const save = page.getByRole("button", {
+      name: "Save settings",
+      exact: true,
+    });
+    const [nameBox, downloadsBox, saveBox] = await Promise.all([
+      name.boundingBox(),
+      downloads.boundingBox(),
+      save.boundingBox(),
+    ]);
+    // Reading order is top to bottom: name, then choices, then Save.
+    expect(downloadsBox?.y ?? 0).toBeGreaterThan(
+      (nameBox?.y ?? 0) + (nameBox?.height ?? 0),
+    );
+    expect(saveBox?.y ?? 0).toBeGreaterThan(downloadsBox?.y ?? 0);
+    // Each choice keeps its help text attached for screen readers.
+    await expect(downloads).toHaveAccessibleDescription(
+      /blocks new download links/,
+    );
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+  });
+}
