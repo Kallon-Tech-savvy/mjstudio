@@ -133,7 +133,6 @@ export function GalleryAccessHistory({
       className="panel"
       aria-labelledby="access-history-heading"
     >
-      <p className="eyebrow">History</p>
       <h2 id="access-history-heading">Who changed access</h2>
       {downloads ? (
         <p className="muted" data-testid="download-summary">

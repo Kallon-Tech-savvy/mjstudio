@@ -104,7 +104,6 @@ export function GalleryTeamAccess({ galleryId }: { galleryId?: string }) {
     >
       <div className="panel-header compact-header">
         <div>
-          <p className="eyebrow">Team access</p>
           <h2 id="team-access-heading">Who can work on this gallery</h2>
           <p className="field-help">
             Studio members only see a gallery after you add them here. This is

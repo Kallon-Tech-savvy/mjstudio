@@ -7,6 +7,7 @@ import { AuthLayout } from "@/components/AuthLayout";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { PasswordField } from "@/components/PasswordField";
 import { PublicInformationLinks } from "@/components/PublicInformationLinks";
+import { StatusBadge } from "@/components/StatusBadge";
 import { StudioShell } from "@/components/StudioShell";
 import { ButtonLink } from "@/design-system/Button";
 import { Icon } from "@/design-system/Icon";
@@ -378,7 +379,8 @@ function PhotographerDashboardPage() {
   const navigate = useNavigate();
   const [user, setUser] = useState<PhotographerUser | null>(null);
   const [studio, setStudio] = useState<Record<string, unknown> | null>(null);
-  const [clients, setClients] = useState<ClientRecord[]>([]);
+  const [clientTotal, setClientTotal] = useState(0);
+  const [galleryTotal, setGalleryTotal] = useState(0);
   const [galleries, setGalleries] = useState<GalleryRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -404,7 +406,9 @@ function PhotographerDashboardPage() {
 
         setUser(meResponse.user);
         setStudio(studioSummary);
-        setClients(clientList.items ?? []);
+        // Totals come from the server; a page holds at most 10 rows.
+        setClientTotal(clientList.total ?? clientList.items?.length ?? 0);
+        setGalleryTotal(galleryList.total ?? galleryList.items?.length ?? 0);
         setGalleries(galleryList.items ?? []);
       } catch (caughtError) {
         setError(
@@ -452,8 +456,13 @@ function PhotographerDashboardPage() {
     >
       <header className="dashboard-header panel">
         <div>
-          <p className="eyebrow">Studio overview</p>
-          <h1>{user?.displayName ?? "Photographer"}</h1>
+          <p className="eyebrow">
+            {studio?.name ? String(studio.name) : "Studio overview"}
+          </p>
+          <h1>
+            Welcome back
+            {user?.displayName ? `, ${user.displayName.split(" ")[0]}` : ""}
+          </h1>
         </div>
         <div className="header-actions">
           <Link to="/photographer/galleries" className="primary-button">
@@ -471,26 +480,16 @@ function PhotographerDashboardPage() {
       {error ? <div className="error-box">{error}</div> : null}
 
       <section className="stats-grid">
-        <article className="panel metric-card">
-          <span>Studio</span>
-          <strong>{String(studio?.name ?? "MJ Studio")}</strong>
-          <small>Your photography workspace</small>
-        </article>
-        <article className="panel metric-card">
+        <Link to="/photographer/clients" className="panel metric-card">
           <span>Clients</span>
-          <strong>{clients.length}</strong>
-          <small>Studio roster</small>
-        </article>
-        <article className="panel metric-card">
+          <strong>{clientTotal}</strong>
+          <small>View clients</small>
+        </Link>
+        <Link to="/photographer/galleries" className="panel metric-card">
           <span>Galleries</span>
-          <strong>{galleries.length}</strong>
-          <small>Shared with clients</small>
-        </article>
-        <article className="panel metric-card">
-          <span>Role</span>
-          <strong>{user?.role ?? "owner"}</strong>
-          <small>Your studio permissions</small>
-        </article>
+          <strong>{galleryTotal}</strong>
+          <small>View galleries</small>
+        </Link>
       </section>
 
       <section className="two-column-layout">
@@ -574,11 +573,23 @@ function PhotographerDashboardPage() {
                 <li key={gallery.galleryId} className="list-row">
                   <div>
                     <strong>{gallery.name}</strong>
-                    <small>
-                      {gallery.selectionStatus === "submitted"
-                        ? "Selection received"
-                        : (gallery.status ?? "draft")}
-                    </small>
+                    <StatusBadge
+                      tone={
+                        gallery.selectionStatus === "submitted"
+                          ? "warning"
+                          : gallery.status === "published"
+                            ? "success"
+                            : "neutral"
+                      }
+                    >
+                      {gallery.deliveredAt
+                        ? "Delivered"
+                        : gallery.selectionStatus === "submitted"
+                          ? "Selection received"
+                          : gallery.status === "published"
+                            ? "Published"
+                            : "Draft"}
+                    </StatusBadge>
                   </div>
                   <Link
                     to={`/photographer/galleries/${gallery.galleryId}`}
