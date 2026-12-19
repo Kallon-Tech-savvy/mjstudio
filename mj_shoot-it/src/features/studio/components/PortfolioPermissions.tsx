@@ -40,7 +40,10 @@ export function PortfolioPermissions({ galleryId }: { galleryId: string }) {
   };
 
   return (
-    <section className="panel" aria-labelledby="portfolio-permissions-title">
+    <section
+      className="panel portfolio-panel"
+      aria-labelledby="portfolio-permissions-title"
+    >
       <h2 id="portfolio-permissions-title">Portfolio permissions</h2>
       <p className="muted">
         Photographs your client has said you may show in your portfolio. This is

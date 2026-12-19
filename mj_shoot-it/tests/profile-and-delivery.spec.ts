@@ -19,6 +19,8 @@ async function studio(page: Page, role = "owner") {
         studios: [{ studioId: "s1", name: "MJ Studio", role }],
         selectionRequired: false,
       });
+    if (path === "/api/studio")
+      return send({ studioId: "s1", name: "MJ Studio" });
     if (path === "/api/clients") return send([], { total: 0 });
     if (path === "/api/galleries")
       return send(
@@ -254,5 +256,39 @@ for (const width of [320, 1440]) {
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
       .analyze();
     expect(results.violations.map((v) => v.id)).toEqual([]);
+  });
+}
+
+for (const width of [320, 1280]) {
+  test(`the account menu groups identity, destinations and log out without overflow or violations (${width}px)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await studio(page);
+    await page.goto("/photographer/galleries");
+    await page.getByRole("button", { name: /Alhaji Kallon/ }).click();
+    const menu = page.getByRole("menu", { name: "Account and role menu" });
+    const card = menu.locator(".studio-user-card");
+    await expect(card).toContainText("Alhaji Kallon");
+    await expect(card).toContainText("alhaji@example.test");
+    await expect(card).toContainText("Owner");
+    await expect(card).toContainText("MJ Studio");
+    // The long role description lives on the profile page, not in the menu.
+    await expect(menu).not.toContainText("Full control over");
+    const items = menu.getByRole("menuitem");
+    await expect(items).toHaveCount(4);
+    for (const item of await items.all()) {
+      const box = await item.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+    const menuBox = await menu.boundingBox();
+    expect(menuBox?.x ?? -1).toBeGreaterThanOrEqual(0);
+    expect((menuBox?.x ?? 0) + (menuBox?.width ?? 0)).toBeLessThanOrEqual(
+      width,
+    );
+    const results = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+      .analyze();
+    expect(results.violations).toEqual([]);
   });
 }

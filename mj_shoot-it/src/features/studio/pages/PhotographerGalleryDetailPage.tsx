@@ -1344,75 +1344,90 @@ function PhotographerGalleryWorkspace() {
             </span>
           </summary>
           <form
-            className="toolbar-stack gallery-settings-form"
+            className="gallery-settings-form"
             onChange={() => {
               settingsFeedback.reset();
               setSettingsStatus("");
             }}
             onSubmit={(event) => void handleSaveSettings(event)}
           >
-            <label className="field">
-              <span>Gallery name</span>
-              <input
-                value={settingsName}
-                onChange={(event) => setSettingsName(event.target.value)}
-                maxLength={200}
-                required
-                disabled={Boolean(gallery?.archivedAt)}
-              />
-            </label>
-            <label className="field">
-              <span>Gallery expires (optional)</span>
-              <input
-                type="datetime-local"
-                value={galleryExpiry}
-                onChange={(event) => setGalleryExpiry(event.target.value)}
-                disabled={Boolean(gallery?.archivedAt)}
-              />
-              <small className="muted">
-                After this time, the client can no longer access the gallery,
-                even with an active share link. Leave blank for no gallery-wide
-                expiry.
-              </small>
-            </label>
+            <div className="settings-group">
+              <h3 className="settings-group-title">Details</h3>
+              <label className="field">
+                <span>Gallery name</span>
+                <input
+                  value={settingsName}
+                  onChange={(event) => setSettingsName(event.target.value)}
+                  maxLength={200}
+                  required
+                  disabled={Boolean(gallery?.archivedAt)}
+                />
+              </label>
+              <label className="field">
+                <span>Gallery expires (optional)</span>
+                <input
+                  type="datetime-local"
+                  value={galleryExpiry}
+                  onChange={(event) => setGalleryExpiry(event.target.value)}
+                  disabled={Boolean(gallery?.archivedAt)}
+                />
+                <small className="muted">
+                  After this time the client cannot open the gallery, even with
+                  a link. Leave blank for no expiry.
+                </small>
+              </label>
+            </div>
             <fieldset
-              className="gallery-controls"
+              className="settings-group gallery-controls"
               disabled={isSavingSettings || Boolean(gallery?.archivedAt)}
             >
-              <legend>Client actions</legend>
-              <label className="download-choice">
+              <legend className="settings-group-title">Client actions</legend>
+              <div className="settings-choice">
                 <input
+                  id="setting-selection"
                   type="checkbox"
+                  aria-describedby="setting-selection-help"
                   checked={selectionEnabled}
                   onChange={(event) =>
                     setSelectionEnabled(event.target.checked)
                   }
                 />
-                Allow photo selection
-              </label>
-              <p className="field-help">
-                Off closes selection and submission. Saved choices stay intact;
-                clients can still send photo notes or retouch requests.
-              </p>
-              <label className="download-choice">
+                <div className="settings-choice-text">
+                  <label
+                    htmlFor="setting-selection"
+                    className="settings-choice-label"
+                  >
+                    Allow photo selection
+                  </label>
+                  <small id="setting-selection-help" className="muted">
+                    Off closes selection. Saved choices are kept, and clients
+                    can still send notes.
+                  </small>
+                </div>
+              </div>
+              <div className="settings-choice">
                 <input
+                  id="setting-downloads"
                   type="checkbox"
+                  aria-describedby="setting-downloads-help"
                   checked={downloadsEnabled}
                   onChange={(event) =>
                     setDownloadsEnabled(event.target.checked)
                   }
                 />
-                Allow downloads
-              </label>
-              <p className="field-help">
-                Requires a download-enabled invitation too. Off blocks new
-                download links for every invitation. Existing links can remain
-                valid for up to two minutes; saved files cannot be recalled.
-              </p>
-              <p className="field-help">
-                Changes apply after Save settings. Clients see them when they
-                reopen the gallery; the server checks every action.
-              </p>
+                <div className="settings-choice-text">
+                  <label
+                    htmlFor="setting-downloads"
+                    className="settings-choice-label"
+                  >
+                    Allow downloads
+                  </label>
+                  <small id="setting-downloads-help" className="muted">
+                    Off blocks new download links. Links already issued work for
+                    up to two minutes.
+                  </small>
+                </div>
+              </div>
             </fieldset>
             {settingsError ? (
               <div className="error-box" role="alert">
@@ -1424,20 +1439,25 @@ function PhotographerGalleryWorkspace() {
                 {settingsStatus}
               </output>
             ) : null}
-            {!gallery?.archivedAt ? (
-              <ActionButton
-                busy={isSavingSettings}
-                confirmed={settingsFeedback.confirmed === true}
-                successLabel="Settings saved"
-                type="submit"
-                className="secondary-button"
-                disabled={isSavingSettings || !settingsName.trim()}
-              >
-                {isSavingSettings ? "Saving settings…" : "Save settings"}
-              </ActionButton>
-            ) : (
-              <p className="muted">Archived galleries cannot be edited.</p>
-            )}
+            <div className="settings-actions">
+              {!gallery?.archivedAt ? (
+                <ActionButton
+                  busy={isSavingSettings}
+                  confirmed={settingsFeedback.confirmed === true}
+                  successLabel="Settings saved"
+                  type="submit"
+                  className="primary-button"
+                  disabled={isSavingSettings || !settingsName.trim()}
+                >
+                  {isSavingSettings ? "Saving settings…" : "Save settings"}
+                </ActionButton>
+              ) : (
+                <p className="muted">Archived galleries cannot be edited.</p>
+              )}
+              <small className="muted">
+                Clients see changes the next time they open the gallery.
+              </small>
+            </div>
           </form>
         </details>
 

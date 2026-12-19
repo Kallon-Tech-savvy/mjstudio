@@ -968,10 +968,6 @@ textarea:focus-visible {
   overflow-wrap: anywhere;
 }
 
-.studio-gallery-workspace .gallery-settings-form {
-  gap: 18px 24px;
-  margin: 22px 0 0;
-}
 
 /* Client gallery decision surface */
 .client-gallery-shell {
@@ -3643,3 +3639,92 @@ button:enabled:active {
 .review-footer p{max-width:720px;color:var(--color-ink);font-size:.9rem;line-height:1.7}
 @media(max-width:720px){.review-page{width:min(100% - 32px,1120px)}.review-header{align-items:flex-start}.review-header nav{gap:10px}.review-hero{padding:64px 0 44px}.review-capability-grid,.review-role-list{grid-template-columns:1fr}.review-section-heading,.review-footer{align-items:flex-start;flex-direction:column}.review-roadmap-item{grid-template-columns:1fr;gap:8px}}
 @media(prefers-reduced-motion:reduce){.review-page *,.review-page *:before,.review-page *:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* Gallery settings: one column, grouped by purpose, each choice with its own help. */
+.gallery-settings-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6, 24px);
+  max-width: 40rem;
+  margin: var(--space-4) 0 0;
+  align-items: start;
+}
+.settings-group {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.settings-group.gallery-controls {
+  margin: 0;
+  padding: var(--space-5, 20px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.settings-group-title {
+  margin: 0;
+  padding: 0;
+  font-size: 1rem;
+  font-weight: 650;
+}
+.settings-choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+.settings-choice input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.15rem;
+}
+.settings-choice-text {
+  display: grid;
+  gap: 0.25rem;
+}
+.settings-choice-label {
+  font-weight: 600;
+}
+.settings-choice-text small {
+  line-height: 1.5;
+}
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+
+/* Composition fixes: panels keep their content off the border; headers wrap instead of squeezing. */
+.studio-gallery-workspace .portfolio-panel {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5, 20px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.portfolio-panel > h2,
+.portfolio-panel > p {
+  margin: 0;
+}
+.studio-feedback-review .panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3) var(--space-4);
+}
+.studio-feedback-review .panel-header > div {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.studio-gallery-workspace .gallery-settings-summary {
+  display: list-item;
+  margin-inline-start: 1.25rem;
+  list-style-position: outside;
+}
+.studio-gallery-workspace .gallery-settings-summary > span {
+  display: grid;
+  gap: 4px;
+}
