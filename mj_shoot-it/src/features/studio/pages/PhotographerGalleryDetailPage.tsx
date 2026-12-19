@@ -1353,7 +1353,6 @@ function PhotographerGalleryWorkspace() {
         >
           <div className="panel-header compact-header">
             <div>
-              <p className="eyebrow">Gallery photos</p>
               <h2 id="photo-upload-heading" tabIndex={-1}>
                 Add photographs
               </h2>
@@ -1572,7 +1571,6 @@ function PhotographerGalleryWorkspace() {
         <section id="client-access" aria-label="Client access">
           <div className="panel-header compact-header">
             <div>
-              <p className="eyebrow">Client access</p>
               <h2>Share this gallery</h2>
             </div>
           </div>

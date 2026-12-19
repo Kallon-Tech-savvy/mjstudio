@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type {
   ClientPhotoFilters,
   GalleryFilters,
@@ -76,10 +76,18 @@ export function CollectionControls(props: Props) {
         props.value.sort !== (gallery ? "newest" : "position"),
     );
 
+  // Closed until needed: content comes before controls. Opens itself when filters
+  // are active so the person can always see why the list looks the way it does.
+  const [open, setOpen] = useState(hasActiveFilters);
+  useEffect(() => {
+    if (hasActiveFilters) setOpen(true);
+  }, [hasActiveFilters]);
+
   return (
     <details
       className="collection-controls-panel overflow-hidden rounded-[var(--radius-panel)] border border-ma-border bg-ma-panel"
-      open={gallery ? true : undefined}
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-ma-forest outline-none transition-colors hover:bg-ma-stone/40 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ma-earth [&::-webkit-details-marker]:hidden">
         <span>
