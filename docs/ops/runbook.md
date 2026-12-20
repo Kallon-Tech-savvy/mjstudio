@@ -44,9 +44,11 @@ Restore drill, each quarter: restore the latest dump into a scratch project, run
 | Suspected key leak | Rotate the Supabase service key and database password, update Vercel variables, redeploy, then review access events |
 | Site returns 503 | Check `/api/health`, Vercel function logs, and Supabase status; the cause is usually configuration, migration ledger or a paused project |
 | Photos missing | Do not delete anything; compare Storage objects to database rows; restore from the second copy |
-| Spam on the inquiry form | Turn off the studio's inquiry link in the app; the per-studio daily cap is 200 |
+| Spam on the inquiry form | Turn off the flooded referral link in the app. Each link takes 50 messages a day (the studio total is 200), and the owner is emailed when a link pauses |
 
-Known gap: there is no single action to revoke every gallery link at once. Treat that as a follow-up task.
+To stop every client link at once, the owner uses Studio settings, Turn off all client links (it signs every client out and keeps all photos).
+
+For the migration 020–033 cutover, follow `docs/ops/rollout-plan.md`.
 
 ## 6. Contacts and access (fill in, keep offline)
 Supabase project owner login, Vercel team owner, domain registrar, email provider.
