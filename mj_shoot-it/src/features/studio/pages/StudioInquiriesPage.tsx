@@ -357,11 +357,11 @@ export default function StudioInquiriesPage() {
                       </span>
                     </div>
                     {link.paused && !link.revokedAt ? (
-                      <p className="error-box" role="status">
+                      <output className="error-box">
                         This link has reached its daily limit and is paused for
                         up to 24 hours. If the messages look like junk, turn the
                         link off.
-                      </p>
+                      </output>
                     ) : null}
                     {link.revokedAt ? null : (
                       <>
