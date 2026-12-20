@@ -160,3 +160,160 @@
   border-color: var(--color-forest);
   background: var(--color-stone);
 }
+
+/* Photo wall: photos only, true shapes, small round actions over the image. */
+.client-gallery-shell .client-gallery .photo-wall {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.photo-wall:has(.empty-state) {
+  display: block;
+}
+.photo-wall-column {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0;
+  gap: 8px;
+}
+.client-gallery-shell .client-gallery .photo-wall .photo-card {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: none;
+  background: var(--color-stone, #eee);
+}
+.client-gallery-shell .client-gallery .photo-wall .photo-card:hover {
+  box-shadow: none;
+}
+.client-gallery-shell .client-gallery .photo-wall .photo-card.is-selected {
+  box-shadow: 0 0 0 3px var(--color-earth);
+}
+.photo-wall .photo-thumb {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.photo-wall .photo-action-row {
+  position: absolute;
+  inset: auto 6px 6px 6px;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  pointer-events: none;
+}
+.photo-wall .photo-action-row > * {
+  pointer-events: auto;
+}
+.client-gallery-shell
+  .client-gallery
+  .photo-wall
+  .photo-action-row
+  .photo-select-button,
+.client-gallery-shell
+  .client-gallery
+  .photo-wall
+  .photo-action-row
+  .photo-download-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--color-ink);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+.client-gallery-shell
+  .client-gallery
+  .photo-wall
+  .photo-action-row
+  .photo-select-button.is-selected {
+  background: var(--color-earth);
+  color: var(--color-white, #fff);
+}
+.client-gallery-shell
+  .client-gallery
+  .photo-wall
+  .photo-action-row
+  .photo-select-button.is-selected
+  .icon {
+  fill: currentColor;
+  color: currentColor;
+}
+.photo-wall .photo-action-row [disabled]:not([aria-busy="true"]) {
+  opacity: 0.55;
+}
+.photo-wall .photo-recommended {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  margin: 0;
+}
+/* The retouch note lives in the full-screen viewer; on a mouse it also shows on hover or focus. */
+.client-gallery-shell .client-gallery .photo-wall .photo-request-button {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+.photo-wall .photo-card:hover .photo-request-button,
+.photo-wall .photo-card:focus-within .photo-request-button {
+  opacity: 1;
+}
+@media (hover: none) {
+  .photo-wall .photo-request-button {
+    display: none !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .client-gallery-shell .client-gallery .photo-wall .photo-request-button {
+    transition: none;
+  }
+}
+
+/* Light top: the photographs come first. */
+.client-gallery-shell .client-gallery .gallery-header {
+  padding-block: var(--space-4) var(--space-3);
+  border-bottom: 0;
+}
+.client-gallery-shell .client-gallery .gallery-header h1 {
+  font-size: clamp(1.5rem, 5vw, 2.25rem);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.client-gallery-shell .client-gallery .photo-wall + .gallery-load-more,
+.client-gallery-shell .client-gallery .journey-guidance {
+  margin-top: var(--space-6);
+}

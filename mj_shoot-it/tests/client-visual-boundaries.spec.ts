@@ -66,29 +66,37 @@ for (const width of [320, 390, 768, 1440]) {
       await expect(
         page.getByRole("heading", { name, exact: true }),
       ).toBeVisible();
-      const photoCards = page.locator(".client-photo-grid > .photo-card");
+      const photoCards = page.locator(".photo-wall .photo-card");
       await expect(photoCards).toHaveCount(3);
+      // The wall fills columns, so look photos up by their label, not DOM order.
       const imageRatios = await photoCards
         .locator(".photo-thumb")
-        .evaluateAll((buttons) =>
-          buttons.map((button) => {
+        .evaluateAll((buttons) => {
+          const byPosition: number[] = [];
+          for (const button of buttons) {
             const rect = button.getBoundingClientRect();
-            return rect.width / rect.height;
-          }),
-        );
+            const label = button.getAttribute("aria-label") ?? "";
+            const position = Number(label.match(/photograph (\d+)/)?.[1]) - 1;
+            byPosition[position] = rect.width / rect.height;
+          }
+          return byPosition;
+        });
       expect(imageRatios[0]).toBeCloseTo(800 / 600, 1);
       expect(imageRatios[1]).toBeCloseTo(600 / 800, 1);
       expect(imageRatios[2]).toBeCloseTo(1, 1);
       const cardSpacing = await photoCards.first().evaluate((card) => {
-        const grid = card.parentElement;
-        if (!grid) throw new Error("Photo card is missing its gallery grid.");
+        const column = card.parentElement;
+        const wall = column?.parentElement;
+        if (!column || !wall)
+          throw new Error("Photo card is missing its photo wall.");
         return {
-          bottom: Number.parseFloat(getComputedStyle(card).marginBottom),
-          columns: Number.parseFloat(getComputedStyle(grid).columnGap),
+          rows: Number.parseFloat(getComputedStyle(column).rowGap),
+          columns: Number.parseFloat(getComputedStyle(wall).columnGap),
         };
       });
-      expect(cardSpacing.bottom).toBeGreaterThanOrEqual(24);
-      expect(cardSpacing.columns).toBeGreaterThanOrEqual(24);
+      // A tight wall: even gaps of at least 8px between photos.
+      expect(cardSpacing.rows).toBeGreaterThanOrEqual(8);
+      expect(cardSpacing.columns).toBeGreaterThanOrEqual(8);
       if (width >= 768) {
         const columns = await photoCards
           .locator(".photo-thumb")
