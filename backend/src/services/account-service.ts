@@ -23,6 +23,7 @@ export type AccountEmailMessage =
   | { email: string; purpose: 'email_change'; token: string }
   | { email: string; purpose: 'email_changed'; newEmail: string }
   | { email: string; purpose: 'studio_invitation'; token: string; studioName: string; role: string }
+  | { email: string; purpose: 'inquiry_alert'; studioName: string; linkName: string; kind: 'new' | 'paused'; limit?: number }
   | { email: string; purpose: 'gallery_invitation'; token: string; galleryId: string; studioName: string; galleryName: string };
 export interface AccountEmailDelivery {
   assertConfigured(): void;

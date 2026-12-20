@@ -41,6 +41,18 @@ export class ResendAccountEmail implements AccountEmailDelivery {
       const gallery = message.galleryName.replace(/[\r\n]+/g, ' ').slice(0, 200);
       subject = `${studio} shared a private gallery with you`;
       text = `${studio} has shared the gallery "${gallery}" with you.\n\nOpen your private gallery:\n\n${url.toString()}\n\nYou will also need a 6-digit PIN. ${studio} will give it to you separately; it is not in this email.\n\nPlease do not forward this email. If you were not expecting it, ignore it.\n\n${studio} via MJ Studio`;
+    } else if (message.purpose === 'inquiry_alert') {
+      // No client details: names, emails and messages stay inside the studio.
+      const url = new URL('/photographer/inquiries', this.origin).toString();
+      const studio = message.studioName.replace(/[\r\n]+/g, ' ').slice(0, 200);
+      const link = message.linkName.replace(/[\r\n]+/g, ' ').slice(0, 200);
+      if (message.kind === 'paused') {
+        subject = `A referral link is paused: ${link}`;
+        text = `The referral link "${link}" reached its daily limit of ${message.limit ?? 50} messages and is paused for up to 24 hours. Other links keep working.\n\nIf the messages look like junk, turn the link off and share a new one:\n\n${url}\n\n${studio} via MJ Studio`;
+      } else {
+        subject = `New message for ${studio}`;
+        text = `Someone sent a message through the referral link "${link}".\n\nOpen your inquiries:\n\n${url}\n\nTo avoid flooding your inbox, you get at most one of these an hour.\n\n${studio} via MJ Studio`;
+      }
     } else if (message.purpose === 'studio_invitation') {
       const url = new URL('/photographer/join', this.origin);
       url.hash = new URLSearchParams({ token: message.token }).toString();

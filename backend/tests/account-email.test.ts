@@ -29,6 +29,18 @@ describe('private account email delivery', () => {
     expect(payload.text).toContain('7 days');
     expect(payload.text).toContain('does not give you access to any client gallery');
   });
+  it('sends inquiry alerts that link to the inbox and carry no client details or header injection', async () => {
+    const send = vi.fn(async () => new Response(JSON.stringify({ id: 'synthetic-message' }), { status: 200 }));
+    const mail = new ResendAccountEmail('synthetic-key', 'Studio <accounts@example.test>', 'https://studio.example.test', send);
+    await mail.send({ email: 'owner@example.test', purpose: 'inquiry_alert', kind: 'new', studioName: 'Aya\r\nBcc: x@example.test', linkName: 'Bio\r\nBcc: y@example.test' });
+    await mail.send({ email: 'owner@example.test', purpose: 'inquiry_alert', kind: 'paused', studioName: 'Aya', linkName: 'Leaked', limit: 50 });
+    const [fresh, paused] = send.mock.calls.map((call) => JSON.parse(String((call as unknown as [string, RequestInit])[1].body)));
+    expect(fresh.subject).not.toMatch(/[\r\n]/);
+    expect(fresh.text).toContain('https://studio.example.test/photographer/inquiries');
+    expect(fresh.text).toContain('at most one of these an hour');
+    expect(paused.subject).toContain('paused');
+    expect(paused.text).toContain('50 messages');
+  });
   it('fails honestly when unconfigured and never leaks provider failures', async () => {
     expect(() => configuredAccountEmail({}).assertConfigured()).toThrow('Account email delivery is unavailable');
     const send = vi.fn(async () => new Response('provider-private-details', { status: 401 }));
