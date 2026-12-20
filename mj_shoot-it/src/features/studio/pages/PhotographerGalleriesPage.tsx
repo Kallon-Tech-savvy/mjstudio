@@ -120,6 +120,8 @@ export default function PhotographerGalleriesPage() {
       Boolean(repeatClient) ||
       (loaded && collectionEmpty && !hasFilters));
 
+  const hasManyPages = total > 20 || page > 1;
+
   return (
     <StudioShell user={user} mainClassName="page-shell studio-library">
       <header className="library-heading">
@@ -287,27 +289,31 @@ export default function PhotographerGalleriesPage() {
               className="photo-library-pagination"
               aria-label="Gallery pages"
             >
-              <button
-                type="button"
-                className="button-ghost"
-                disabled={loading || Boolean(error) || page <= 1}
-                onClick={() => void load(page - 1)}
-              >
-                Previous page
-              </button>
+              {hasManyPages ? (
+                <button
+                  type="button"
+                  className="button-ghost"
+                  disabled={loading || Boolean(error) || page <= 1}
+                  onClick={() => void load(page - 1)}
+                >
+                  Previous page
+                </button>
+              ) : null}
               <output aria-live="polite">
                 {loading
                   ? "Loading galleries…"
                   : `Page ${page} of ${Math.max(1, Math.ceil(total / 20))} · ${total} ${total === 1 ? "gallery" : "galleries"}`}
               </output>
-              <button
-                type="button"
-                className="button-ghost"
-                disabled={loading || Boolean(error) || page * 20 >= total}
-                onClick={() => void load(page + 1)}
-              >
-                Next page
-              </button>
+              {hasManyPages ? (
+                <button
+                  type="button"
+                  className="button-ghost"
+                  disabled={loading || Boolean(error) || page * 20 >= total}
+                  onClick={() => void load(page + 1)}
+                >
+                  Next page
+                </button>
+              ) : null}
               <button
                 type="button"
                 className="button-ghost"
