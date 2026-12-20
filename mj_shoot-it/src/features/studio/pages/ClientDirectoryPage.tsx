@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { PhoneField } from "@/components/PhoneField";
 import { StudioShell } from "@/components/StudioShell";
 import {
   ApiError,
@@ -18,6 +19,7 @@ import {
   updateClient,
 } from "@/lib/api";
 import { loadStudioClients } from "@/lib/load-studio-clients";
+import { useDefaultDial } from "@/lib/use-default-dial";
 import { ClientRelationshipHistory } from "../components/ClientRelationshipHistory";
 
 type ContactChannel = "none" | "whatsapp" | "email";
@@ -28,6 +30,7 @@ export default function ClientDirectoryPage() {
   const [user, setUser] = useState<PhotographerUser | null>(null);
   const [clients, setClients] = useState<ClientRecord[]>([]);
   const [selectedId, setSelectedId] = useState("");
+  const defaultDial = useDefaultDial();
   const detailHeading = useRef<HTMLHeadingElement>(null);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
@@ -287,22 +290,17 @@ export default function ClientDirectoryPage() {
                           onChange={(event) => setEmail(event.target.value)}
                         />
                       </label>
-                      <label className="field block">
-                        <span>Phone number</span>
-                        <input
-                          type="tel"
-                          placeholder="+232 76 123 456"
-                          autoComplete="tel"
-                          value={phone}
-                          onChange={(event) => {
-                            setPhone(event.target.value);
-                            setPhoneDirty(true);
-                          }}
-                        />
-                        <span className="mt-1 block text-xs text-muted-foreground">
-                          Include the country code, such as +232.
-                        </span>
-                      </label>
+                      <PhoneField
+                        className="field block"
+                        label="Phone number"
+                        value={phone}
+                        defaultDial={defaultDial}
+                        help="Pick the country, then type the number."
+                        onChange={(next) => {
+                          setPhone(next);
+                          setPhoneDirty(true);
+                        }}
+                      />
                     </div>
                     <div className="grid gap-4 sm:grid-cols-2">
                       <label className="field block">

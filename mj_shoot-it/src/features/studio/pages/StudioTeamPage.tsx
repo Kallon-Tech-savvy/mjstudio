@@ -241,17 +241,15 @@ export default function StudioTeamPage() {
                   </div>
                   {invitation.status === "pending" &&
                   (role === "owner" || invitation.role !== "admin") ? (
-                    <>
-                      <button
-                        type="button"
-                        className="button-ghost"
-                        disabled={busy}
-                        aria-label={`Withdraw invitation for ${invitation.email}`}
-                        onClick={() => void withdraw(invitation)}
-                      >
-                        Withdraw
-                      </button>
-                    </>
+                    <button
+                      type="button"
+                      className="button-ghost"
+                      disabled={busy}
+                      aria-label={`Withdraw invitation for ${invitation.email}`}
+                      onClick={() => void withdraw(invitation)}
+                    >
+                      Withdraw
+                    </button>
                   ) : null}
                 </li>
               ))}

@@ -6,11 +6,13 @@ import {
   useRef,
   useState,
 } from "react";
+import { PhoneField } from "@/components/PhoneField";
 import {
   type ClientRecord,
   type InquirySource,
   inquirySourceLabels,
 } from "@/lib/api";
+import { useDefaultDial } from "@/lib/use-default-dial";
 
 /** What the photographer chose: an existing client, or a new one to be created with the gallery. */
 export type ClientChoice =
@@ -41,6 +43,7 @@ type Props = {
  */
 export function ClientPicker({ clients, value, onChange }: Props) {
   const listId = useId();
+  const defaultDial = useDefaultDial();
   const inputRef = useRef<HTMLInputElement>(null);
   const newNameRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -193,13 +196,12 @@ export function ClientPicker({ clients, value, onChange }: Props) {
                 </p>
               ) : null}
             </div>
-            <input
-              className={field}
-              type="tel"
-              aria-label="Phone number (optional)"
+            <PhoneField
+              className="field"
+              label="Phone number (optional)"
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="Phone number (optional)"
+              onChange={setPhone}
+              defaultDial={defaultDial}
             />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">

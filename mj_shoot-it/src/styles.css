@@ -3787,3 +3787,16 @@ a.metric-card small {
 .library-count {
   font-family: inherit;
 }
+
+/* Country code picker beside a number box; stacks on narrow screens. */
+.phone-field {
+  display: grid;
+  grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
+  gap: 8px;
+}
+
+@media (max-width: 30rem) {
+  .phone-field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

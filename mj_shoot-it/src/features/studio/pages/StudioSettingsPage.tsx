@@ -16,6 +16,11 @@ import {
   updateStudioSettings,
 } from "@/lib/api";
 import {
+  COUNTRY_CODES,
+  dialForCountry,
+  primaryCountryForDial,
+} from "@/lib/country-codes";
+import {
   getStudioRoleMeta,
   hasStudioManagerAccess,
   STUDIO_PERMISSION_MATRIX,
@@ -138,6 +143,8 @@ export default function StudioSettingsPage() {
   const [defaultSelectionEnabled, setDefaultSelectionEnabled] = useState(true);
   const [defaultDownloadsEnabled, setDefaultDownloadsEnabled] = useState(true);
   const [defaultLinkExpiryDays, setDefaultLinkExpiryDays] = useState("");
+  // Several countries share a code, so the chosen name is kept as well.
+  const [defaultCountryName, setDefaultCountryName] = useState("");
   const [defaultContactCountryCode, setDefaultContactCountryCode] =
     useState("+232");
 
@@ -170,9 +177,9 @@ export default function StudioSettingsPage() {
           ? String(summary.defaultLinkExpiryDays)
           : "",
       );
-      setDefaultContactCountryCode(
-        String(summary.defaultContactCountryCode ?? "+232"),
-      );
+      const loadedCode = String(summary.defaultContactCountryCode ?? "+232");
+      setDefaultContactCountryCode(loadedCode);
+      setDefaultCountryName(primaryCountryForDial(loadedCode));
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 401) {
         navigate("/photographer/login", { replace: true });
@@ -410,18 +417,25 @@ export default function StudioSettingsPage() {
                     </label>
                     <label className="field" htmlFor="settings-country-code">
                       <span>Default phone country code</span>
-                      <input
+                      <select
                         id="settings-country-code"
-                        value={defaultContactCountryCode}
+                        value={defaultCountryName}
                         onChange={(event) => {
-                          setDefaultContactCountryCode(event.target.value);
+                          setDefaultCountryName(event.target.value);
+                          setDefaultContactCountryCode(
+                            dialForCountry(event.target.value),
+                          );
                           setSaveNotice("");
                           saveFeedback.reset();
                         }}
-                        placeholder="+232"
-                        maxLength={8}
                         required
-                      />
+                      >
+                        {COUNTRY_CODES.map((country) => (
+                          <option key={country.name} value={country.name}>
+                            {country.name} ({country.dial})
+                          </option>
+                        ))}
+                      </select>
                       <small>
                         Used as a reference when recording client WhatsApp or
                         SMS numbers (e.g. +232).
