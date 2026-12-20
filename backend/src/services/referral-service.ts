@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { PhotographerContext } from '../auth/context.js';
 import { ForbiddenError, NotFoundError, RateLimitError, ValidationError } from '../errors.js';
 import { normalizeE164Phone } from '../utils/phone-number.js';
+import type { AccountEmailDelivery } from './account-service.js';
 import { inquirySources, type InquirySource } from './catalog-service.js';
 import { inTransaction, type Database } from './service-common.js';
 
@@ -26,7 +27,7 @@ export const DAILY_INQUIRY_CAP = 200;
 export const DAILY_LINK_INQUIRY_CAP = 50;
 
 export class ReferralService {
-  constructor(private readonly database: Database) {}
+  constructor(private readonly database: Database, private readonly mail?: AccountEmailDelivery) {}
 
   async createLink(actor: PhotographerContext, input: { name: string; source: InquirySource }) {
     assertManager(actor);
@@ -146,6 +147,12 @@ export class ReferralService {
 
   /** Public: records an inquiry as a new client tagged with the link's source. Consent stays 'unknown'. */
   async submit(code: string, input: InquiryInput) {
+    const outcome = await this.record(code, input);
+    if (outcome.alert) await this.notifyOwners(outcome.alert);
+    return { received: true };
+  }
+
+  private async record(code: string, input: InquiryInput): Promise<{ received: true; alert?: InquiryAlert }> {
     const name = input.name.trim();
     const email = input.email?.trim().toLowerCase() || null;
     const phone = normalizeE164Phone(input.phone);
@@ -177,17 +184,39 @@ export class ReferralService {
         const duplicate = await transaction.query(
           `SELECT 1 FROM inquiries WHERE client_id = $1 AND created_at > NOW() - INTERVAL '24 hours'
               AND message IS NOT DISTINCT FROM $2 LIMIT 1`, [clientId, message]);
-        if (duplicate.rows[0]) return { received: true };
+        if (duplicate.rows[0]) return { received: true as const };
       } else {
         clientId = randomUUID();
         await transaction.query(
           `INSERT INTO clients (id, studio_id, name, email, phone, preferred_contact_channel, contact_consent_status, inquiry_source)
            VALUES ($1,$2,$3,$4,$5,'none','unknown',$6)`, [clientId, row.studio_id, name, email, phone, row.source]);
       }
+      // At most one "new message" email an hour per studio, so a flood cannot flood an inbox.
+      const earlierThisHour = await transaction.query<{ n: number }>(
+        "SELECT COUNT(*)::int AS n FROM inquiries WHERE studio_id = $1 AND created_at > NOW() - INTERVAL '1 hour'", [row.studio_id]);
       await transaction.query(
         'INSERT INTO inquiries (id, studio_id, referral_link_id, client_id, message) VALUES ($1,$2,$3,$4,$5)',
         [randomUUID(), row.studio_id, row.id, clientId, message]);
-      return { received: true };
+      const paused = recentOnLink.rows[0].n + 1 >= DAILY_LINK_INQUIRY_CAP;
+      const first = earlierThisHour.rows[0].n === 0;
+      return { received: true as const, alert: paused || first ? { studioId: row.studio_id as string, linkId: row.id as string, kind: paused ? 'paused' as const : 'new' as const } : undefined };
     });
   }
+
+  /** Best effort: a mail problem must never change what the public visitor sees. */
+  private async notifyOwners(alert: InquiryAlert) {
+    if (!this.mail) return;
+    try {
+      const recipients = await this.database.query<{ email: string; studioName: string; linkName: string }>(
+        `SELECT u.email, s.name AS "studioName", l.name AS "linkName"
+           FROM studio_members m JOIN users u ON u.id = m.user_id JOIN studios s ON s.id = m.studio_id
+           JOIN referral_links l ON l.id = $2
+          WHERE m.studio_id = $1 AND m.role = 'owner' AND u.email IS NOT NULL`, [alert.studioId, alert.linkId]);
+      for (const row of recipients.rows) {
+        await this.mail.send({ email: row.email, purpose: 'inquiry_alert', studioName: row.studioName, linkName: row.linkName, kind: alert.kind, limit: DAILY_LINK_INQUIRY_CAP });
+      }
+    } catch { /* ignored on purpose */ }
+  }
 }
+
+type InquiryAlert = { studioId: string; linkId: string; kind: 'new' | 'paused' };

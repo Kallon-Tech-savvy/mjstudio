@@ -71,7 +71,7 @@ export function createApplicationServices(providers: ServiceProviders): Applicat
     feedback: new FeedbackService(providers.database),
     proofing: new ProofingService(providers.database),
     portfolioConsent: new PortfolioConsentService(providers.database),
-    referrals: new ReferralService(providers.database),
+    referrals: new ReferralService(providers.database, providers.accountEmail),
     delivery: new DeliveryService(providers.database),
     catalog: new CatalogService(
       providers.database,

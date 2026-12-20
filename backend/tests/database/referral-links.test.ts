@@ -179,6 +179,39 @@ describe('referral links', () => {
     expect(links.find((l) => l.id === healthy.id)?.paused).toBe(false);
   });
 
+  it('emails the owner once an hour, says when a link is paused, and never breaks the public form', async () => {
+    const sent: Array<Record<string, unknown>> = [];
+    let failing = false;
+    const mailed = new ReferralService(pool, {
+      assertConfigured() {},
+      async send(message) { if (failing) throw new Error('mail down'); sent.push(message as Record<string, unknown>); },
+    });
+    const { studioId, owner } = await setup();
+    const admin = randomUUID();
+    await pool.query("INSERT INTO users (id, email, display_name, auth_provider) VALUES ($1,$2,'Admin','integration-test')", [admin, `admin-${admin}@example.test`]);
+    await pool.query("INSERT INTO studio_members (id, studio_id, user_id, role) VALUES ($1,$2,$3,'admin')", [randomUUID(), studioId, admin]);
+    const link = (await mailed.createLink(owner, { name: 'Bio', source: 'instagram' })) as { id: string; code: string };
+
+    await mailed.submit(link.code, { name: 'Secret Person', email: 'secret.person@example.test', message: 'private words' });
+    await mailed.submit(link.code, { name: 'Second', email: 'second@example.test' });
+    expect(sent).toHaveLength(1); // one an hour
+    expect(sent[0]).toMatchObject({ purpose: 'inquiry_alert', kind: 'new', linkName: 'Bio' });
+    expect(JSON.stringify(sent)).not.toMatch(/Secret Person|secret\.person|private words/);
+    expect(sent.every((m) => m.email === owner.email)).toBe(true);
+
+    // A mail outage never changes what the visitor sees.
+    failing = true;
+    await expect(mailed.submit(link.code, { name: 'Third', email: 'third@example.test' })).resolves.toEqual({ received: true });
+
+    // Reaching the link's limit sends one "paused" alert.
+    failing = false;
+    const client = randomUUID();
+    await pool.query("INSERT INTO clients (id, studio_id, name, email) VALUES ($1,$2,'Bulk','bulk3@example.test')", [client, studioId]);
+    await pool.query('INSERT INTO inquiries (id, studio_id, referral_link_id, client_id) SELECT gen_random_uuid(), $1, $2, $3 FROM generate_series(1, $4)', [studioId, link.id, client, DAILY_LINK_INQUIRY_CAP - 4]);
+    await mailed.submit(link.code, { name: 'Last', email: 'last@example.test' });
+    expect(sent.filter((m) => m.kind === 'paused')).toHaveLength(1);
+  });
+
   it('removing a junk inquiry also removes its client, but never a client with galleries, and only in your own studio', async () => {
     const { studioId, owner } = await setup();
     const other = await setup();
