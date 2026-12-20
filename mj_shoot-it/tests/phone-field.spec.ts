@@ -21,7 +21,7 @@ test("a visitor picks a country and types a local number", async ({ page }) => {
   await page.getByLabel("Your name").fill("Ama Koroma");
   // Sierra Leone is preselected; a leading 0 is the local trunk prefix.
   await expect(page.getByLabel("Country code", { exact: true })).toHaveValue(
-    "+232",
+    "Sierra Leone",
   );
   await page
     .getByLabel("Country code", { exact: true })
@@ -43,7 +43,7 @@ test("typing or pasting a full international number picks the country", async ({
   await number.click();
   await page.keyboard.type("+447911123456");
   await expect(page.getByLabel("Country code", { exact: true })).toHaveValue(
-    "+44",
+    "United Kingdom",
   );
   await expect(number).toHaveValue("7911123456");
   await page.getByRole("button", { name: "Send message" }).click();
@@ -68,3 +68,20 @@ for (const width of [320, 1280]) {
     expect(results.violations).toEqual([]);
   });
 }
+
+test("a chosen country stays chosen when it shares a code, and Italian zeros are kept", async ({
+  page,
+}) => {
+  const posts = await open(page);
+  await page.getByLabel("Your name").fill("Ama Koroma");
+  const country = page.getByLabel("Country code", { exact: true });
+  const number = page.getByLabel("Phone or WhatsApp (with country code)");
+  await country.selectOption({ label: "Canada (+1)" });
+  await number.fill("416 555 0123");
+  await expect(country).toHaveValue("Canada");
+  await country.selectOption({ label: "Italy (+39)" });
+  await number.fill("06 1234 5678");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.getByText("Thank you.")).toBeVisible();
+  expect(posts[0]?.phone).toBe("+390612345678");
+});

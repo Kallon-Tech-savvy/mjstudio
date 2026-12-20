@@ -1,5 +1,9 @@
 import { useEffect, useId, useState } from "react";
-import { COUNTRY_CODES } from "@/lib/country-codes";
+import {
+  COUNTRY_CODES,
+  dialForCountry,
+  primaryCountryForDial,
+} from "@/lib/country-codes";
 import { joinPhone, splitPhone } from "@/lib/phone";
 
 type PhoneFieldProps = {
@@ -36,6 +40,8 @@ export function PhoneField({
   const id = useId();
   const initial = splitPhone(value, defaultDial);
   const [dial, setDial] = useState(initial.dial);
+  // Which country is shown. Several share a code (+1, +44), so it is kept apart.
+  const [country, setCountry] = useState(primaryCountryForDial(initial.dial));
   // What is in the box. It starts with "+" only while someone is still typing
   // a full international number that has not matched a country yet.
   const [text, setText] = useState(initial.national);
@@ -45,10 +51,15 @@ export function PhoneField({
     if (composed(dial, text) === value.replace(/[\s().-]/g, "")) return;
     const next = splitPhone(value, defaultDial);
     setDial(next.dial);
+    setCountry(primaryCountryForDial(next.dial));
     setText(next.national);
   }, [value, defaultDial, dial, text]);
 
-  const update = (nextDial: string, nextText: string) => {
+  const update = (
+    nextDial: string,
+    nextText: string,
+    chosenCountry = country,
+  ) => {
     let finalDial = nextDial;
     let finalText = nextText;
     const compact = nextText.replace(/[\s().-]/g, "");
@@ -61,6 +72,12 @@ export function PhoneField({
       }
     }
     setDial(finalDial);
+    // Keep a chosen country while its code is unchanged (Canada stays Canada).
+    setCountry(
+      dialForCountry(chosenCountry) === finalDial
+        ? chosenCountry
+        : primaryCountryForDial(finalDial),
+    );
     setText(finalText);
     onChange(composed(finalDial, finalText));
   };
@@ -71,16 +88,19 @@ export function PhoneField({
       <div className="phone-field">
         <select
           aria-label="Country code"
-          value={dial}
+          value={country}
           disabled={disabled}
-          onChange={(event) => update(event.target.value, text)}
+          onChange={(event) => {
+            update(
+              dialForCountry(event.target.value),
+              text,
+              event.target.value,
+            );
+          }}
         >
-          {COUNTRY_CODES.map((country) => (
-            <option
-              key={`${country.name}-${country.dial}`}
-              value={country.dial}
-            >
-              {country.name} ({country.dial})
+          {COUNTRY_CODES.map((option) => (
+            <option key={option.name} value={option.name}>
+              {option.name} ({option.dial})
             </option>
           ))}
         </select>

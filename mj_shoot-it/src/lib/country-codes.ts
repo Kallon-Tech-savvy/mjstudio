@@ -239,3 +239,21 @@ export const COUNTRY_CODES: CountryCode[] = [
   { name: "Zambia", dial: "+260" },
   { name: "Zimbabwe", dial: "+263" },
 ];
+
+/** Where a calling code is shared, the country shown when only the number is known. */
+const PRIMARY_BY_DIAL: Record<string, string> = {
+  "+1": "United States",
+  "+7": "Russia",
+  "+44": "United Kingdom",
+  "+262": "Réunion",
+};
+
+export function primaryCountryForDial(dial: string): string {
+  const preferred = PRIMARY_BY_DIAL[dial];
+  if (preferred) return preferred;
+  return COUNTRY_CODES.find((country) => country.dial === dial)?.name ?? "";
+}
+
+export function dialForCountry(name: string): string {
+  return COUNTRY_CODES.find((country) => country.name === name)?.dial ?? "";
+}
