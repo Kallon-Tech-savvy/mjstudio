@@ -45,6 +45,18 @@ export default function ClientDirectoryPage() {
   const [source, setSource] = useState<InquirySource | "">("");
   const [sourceDirty, setSourceDirty] = useState(false);
 
+  const fillForm = (record: (typeof clients)[number]) => {
+    setName(record.name);
+    setEmail(record.email ?? "");
+    setPhone(record.phone ?? "");
+    setPhoneDirty(false);
+    setChannel(record.preferredContactChannel ?? "none");
+    setConsent(record.contactConsentStatus ?? "unknown");
+    setConsentSource(record.contactConsentSource ?? "");
+    setSource(record.inquirySource ?? "");
+    setSourceDirty(false);
+  };
+
   const selected =
     clients.find((client) => client.clientId === selectedId) ?? null;
   const filtered = useMemo(() => {
@@ -94,18 +106,13 @@ export default function ClientDirectoryPage() {
     void load();
   }, [load]);
 
+  // Fill the form when the person picks a client (or the first load lands),
+  // not whenever the roster refreshes — a refresh must not erase edits.
+  const selectedRecordId = selected?.clientId ?? "";
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the client id on purpose
   useEffect(() => {
-    if (!selected) return;
-    setName(selected.name);
-    setEmail(selected.email ?? "");
-    setPhone(selected.phone ?? "");
-    setPhoneDirty(false);
-    setChannel(selected.preferredContactChannel ?? "none");
-    setConsent(selected.contactConsentStatus ?? "unknown");
-    setConsentSource(selected.contactConsentSource ?? "");
-    setSource(selected.inquirySource ?? "");
-    setSourceDirty(false);
-  }, [selected]);
+    if (selected) fillForm(selected);
+  }, [selectedRecordId]);
 
   const optedInNeedsDetail =
     consent === "opted_in" &&
@@ -134,6 +141,7 @@ export default function ClientDirectoryPage() {
           client.clientId === updated.clientId ? updated : client,
         ),
       );
+      fillForm(updated);
       setNotice("Client details saved.");
     } catch (caught) {
       setError(

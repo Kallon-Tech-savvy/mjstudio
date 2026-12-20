@@ -464,7 +464,7 @@ export default function StudioInquiriesPage() {
             </details>
           </section>
 
-          {analytics && (analytics.sources.length > 0 || range) ? (
+          {analytics && ((analytics.sources?.length ?? 0) > 0 || range) ? (
             <section className="panel" aria-labelledby="insights-heading">
               <h2 id="insights-heading">Where your work comes from</h2>
               <p className="muted">
@@ -501,7 +501,7 @@ export default function StudioInquiriesPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {analytics.sources.map((row) => (
+                  {(analytics.sources ?? []).map((row) => (
                     <tr key={row.source}>
                       <th scope="row">
                         {row.source === "unrecorded"
