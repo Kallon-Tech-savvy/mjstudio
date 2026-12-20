@@ -156,6 +156,11 @@ test("gallery search covers later pages, sorts and clears without opening creati
   await page.goto("/photographer/galleries");
   await page.getByRole("button", { name: "Next page", exact: true }).click();
   await expect(page.getByText(/Page 2 of 2/)).toBeVisible();
+  // Filters stay closed until asked for.
+  await expect(
+    page.getByRole("searchbox", { name: "Search galleries" }),
+  ).toBeHidden();
+  await page.getByText("Filter and sort galleries", { exact: true }).click();
   await page
     .getByRole("searchbox", { name: "Search galleries" })
     .fill("Unique recipient");
