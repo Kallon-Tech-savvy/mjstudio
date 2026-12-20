@@ -40,6 +40,7 @@ import { useDeliveryDownloads } from "@/lib/use-delivery-downloads";
 import { useRetryableLoad } from "@/lib/use-retryable-load";
 import { useSuccessFeedback } from "@/lib/use-success-feedback";
 import { PortfolioConsentControl } from "./PortfolioConsentControl";
+import { distributeIntoColumns, useColumnCount } from "./photo-wall";
 
 function ClientAccessPage() {
   useEffect(() => {
@@ -267,7 +268,9 @@ function PhotoDownloadButton({
       aria-describedby="gallery-action-boundary"
     >
       <Icon icon={Download} size="sm" />
-      {busy ? "Preparing…" : "Download"}
+      <span className="visually-hidden">
+        {busy ? "Preparing…" : "Download"}
+      </span>
     </ActionButton>
   );
 }
@@ -1520,6 +1523,8 @@ function ClientGalleryWorkspace() {
   const choiceFeedback = useSuccessFeedback<string>(galleryId);
   const [galleryName, setGalleryName] = useState("Gallery");
   const [photoFilters, setPhotoFilters] = useState<ClientPhotoFilters>({});
+  const [wallElement, setWallElement] = useState<HTMLDivElement | null>(null);
+  const wallColumns = useColumnCount(wallElement);
   const [applyingFilters, setApplyingFilters] = useState(false);
   const browseRequest = useRef(0);
   const browseLocked = useRef(false);
@@ -1892,13 +1897,12 @@ function ClientGalleryWorkspace() {
       <div className="client-gallery">
         <header className="gallery-header">
           <div>
-            <p className="eyebrow">Your photographs</p>
             <h1>{galleryName}</h1>
-            <p className="gallery-intro">
-              {selectionStatus === "submitted"
-                ? "Selection sent. Browse the gallery or leave a note."
-                : "Browse your photographs and choose a next step."}
-            </p>
+            {selectionStatus === "submitted" ? (
+              <p className="gallery-intro">
+                Selection sent. Browse the gallery or leave a note.
+              </p>
+            ) : null}
           </div>
         </header>
 
@@ -1915,6 +1919,193 @@ function ClientGalleryWorkspace() {
           selectionEnabled={selectionEnabled}
           selectionSaving={Boolean(savingPhotoId)}
         />
+        {downloads.error ? (
+          <p className="error-box" role="alert">
+            {downloads.error}
+          </p>
+        ) : null}
+        {downloads.hasAttempted ? (
+          <output className="action-feedback" aria-live="polite">
+            {downloads.completedCount}{" "}
+            {downloads.completedCount === 1 ? "file" : "files"} handed to your
+            browser. Check your browser to confirm they saved.
+          </output>
+        ) : null}
+
+        {error && !viewerPhotoId ? (
+          <div className="error-box" role="alert">
+            {error}
+          </div>
+        ) : null}
+        {feedbackStatus ? (
+          <output className="action-feedback" aria-live="polite">
+            {feedbackStatus}
+          </output>
+        ) : null}
+
+        <div className="gallery-summary" aria-live="polite">
+          <strong>{selectedPhotoIds.size} selected</strong>
+          <span>
+            {totalPhotos} {totalPhotos === 1 ? "photograph" : "photographs"}
+            {photoFilters.q ? " matching your search" : ""}
+          </span>
+        </div>
+
+        <CollectionControls
+          kind="clientPhotos"
+          value={photoFilters}
+          busy={applyingFilters || isLoadingMore || Boolean(savingPhotoId)}
+          onApply={(filters) => void applyPhotoFilters(filters)}
+        />
+        <div
+          id="gallery-photos"
+          ref={setWallElement}
+          tabIndex={-1}
+          className="photo-grid client-photo-grid photo-wall"
+        >
+          {photos.length === 0 && photoFilters.q ? (
+            <div className="empty-state">
+              <h2>No matching photographs</h2>
+              <p>Clear filters to return to all photographs in this gallery.</p>
+            </div>
+          ) : photos.length === 0 ? (
+            <div className="empty-state">
+              <strong>Your gallery is taking shape.</strong>
+              <span>
+                There are no photographs to review just yet. Check back soon or
+                contact the studio for an update.
+              </span>
+            </div>
+          ) : (
+            distributeIntoColumns(photos, wallColumns, (photo) =>
+              photo.thumbnail.width > 0 && photo.thumbnail.height > 0
+                ? photo.thumbnail.width / photo.thumbnail.height
+                : 4 / 3,
+            ).map((column, columnIndex) => (
+              <div
+                // biome-ignore lint/suspicious/noArrayIndexKey: columns are positional by design
+                key={columnIndex}
+                className="photo-wall-column"
+              >
+                {column.map((photo) => {
+                  const selected = selectedPhotoIds.has(photo.photoId);
+                  const thumbnailAspect =
+                    photo.thumbnail.width > 0 && photo.thumbnail.height > 0
+                      ? `${photo.thumbnail.width} / ${photo.thumbnail.height}`
+                      : "4 / 3";
+                  return (
+                    <article
+                      key={photo.photoId}
+                      className={`photo-card panel ${selected ? "is-selected" : ""}`}
+                    >
+                      <button
+                        type="button"
+                        className="photo-thumb"
+                        style={{ aspectRatio: thumbnailAspect }}
+                        onClick={() => {
+                          setError("");
+                          setRequestChanges(false);
+                          setViewerPhotoId(photo.photoId);
+                        }}
+                        aria-label={`Open photograph ${photo.position + 1}${selected ? ", selected" : ""}`}
+                      >
+                        <ClientPhotoImage
+                          key={`${galleryId}:${photo.photoId}:${photo.thumbnail.url}`}
+                          galleryId={galleryId}
+                          photoId={photo.photoId}
+                          representation={photo.thumbnail}
+                          variant="thumbnail"
+                          insideButton
+                          alt={`Photograph ${photo.position + 1} from this gallery`}
+                          loading="lazy"
+                        />
+                      </button>
+
+                      {photo.recommended ? (
+                        <span className="photo-recommended tag">
+                          Recommended
+                        </span>
+                      ) : null}
+
+                      <div className="photo-action-row">
+                        <ActionButton
+                          busy={savingPhotoId === photo.photoId}
+                          confirmed={choiceFeedback.confirmed === photo.photoId}
+                          type="button"
+                          className={`photo-select-button ${selected ? "is-selected" : ""}`}
+                          onClick={() =>
+                            void handleSelectionToggle(photo.photoId)
+                          }
+                          disabled={
+                            Boolean(savingPhotoId) ||
+                            selectionStatus === "submitted" ||
+                            !selectionEnabled
+                          }
+                          aria-pressed={selected}
+                          aria-label={`${selected ? "Selected" : "Select"} photograph ${photo.position + 1}`}
+                        >
+                          <Icon icon={Heart} size="sm" />
+                          <span className="visually-hidden">
+                            {savingPhotoId === photo.photoId
+                              ? "Saving…"
+                              : selected
+                                ? "Selected"
+                                : !selectionEnabled
+                                  ? "Selection closed"
+                                  : "Select"}
+                          </span>
+                        </ActionButton>
+                        <PhotoDownloadButton
+                          position={photo.position}
+                          disabled={
+                            !canDownload ||
+                            downloads.busy ||
+                            downloads.blocked ||
+                            downloads.secondsUntilRetry > 0
+                          }
+                          busy={downloads.downloadingPhotoId === photo.photoId}
+                          confirmed={
+                            downloads.recentlyHandedPhotoId === photo.photoId
+                          }
+                          onClick={() =>
+                            void downloads.downloadSingle(photo.photoId)
+                          }
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        className="button-ghost photo-request-button"
+                        onClick={() => {
+                          setError("");
+                          setRequestChanges(true);
+                          setViewerPhotoId(photo.photoId);
+                        }}
+                        aria-label={`Request retouch for photograph ${photo.position + 1}`}
+                      >
+                        <Icon icon={MessageSquare} size="xs" />
+                        <span className="visually-hidden">Request retouch</span>
+                      </button>
+                    </article>
+                  );
+                })}
+              </div>
+            ))
+          )}
+        </div>
+
+        {hasMorePhotos ? (
+          <div className="gallery-load-more">
+            <button
+              type="button"
+              className="button-ghost"
+              onClick={() => void handleLoadMore()}
+              disabled={isLoadingMore || applyingFilters}
+            >
+              {isLoadingMore ? "Loading…" : "Load more photographs"}
+            </button>
+          </div>
+        ) : null}
+
         <section className="journey-guidance" aria-label="Selection guidance">
           <details className="session-guidance-details">
             <summary>Selection and retouch guidance</summary>
@@ -1957,181 +2148,6 @@ function ClientGalleryWorkspace() {
             ) : null}
           </details>
         </section>
-        {downloads.error ? (
-          <p className="error-box" role="alert">
-            {downloads.error}
-          </p>
-        ) : null}
-        {downloads.hasAttempted ? (
-          <output className="action-feedback" aria-live="polite">
-            {downloads.completedCount}{" "}
-            {downloads.completedCount === 1 ? "file" : "files"} handed to your
-            browser. Check your browser to confirm they saved.
-          </output>
-        ) : null}
-
-        {error && !viewerPhotoId ? (
-          <div className="error-box" role="alert">
-            {error}
-          </div>
-        ) : null}
-        {feedbackStatus ? (
-          <output className="action-feedback" aria-live="polite">
-            {feedbackStatus}
-          </output>
-        ) : null}
-
-        <div className="gallery-summary" aria-live="polite">
-          <strong>{selectedPhotoIds.size} selected</strong>
-          <span>
-            {totalPhotos} {totalPhotos === 1 ? "photograph" : "photographs"}
-            {photoFilters.q ? " matching your search" : ""}
-          </span>
-        </div>
-
-        <CollectionControls
-          kind="clientPhotos"
-          value={photoFilters}
-          busy={applyingFilters || isLoadingMore || Boolean(savingPhotoId)}
-          onApply={(filters) => void applyPhotoFilters(filters)}
-        />
-        <div
-          id="gallery-photos"
-          tabIndex={-1}
-          className="photo-grid client-photo-grid"
-        >
-          {photos.length === 0 && photoFilters.q ? (
-            <div className="empty-state">
-              <h2>No matching photographs</h2>
-              <p>Clear filters to return to all photographs in this gallery.</p>
-            </div>
-          ) : photos.length === 0 ? (
-            <div className="empty-state">
-              <strong>Your gallery is taking shape.</strong>
-              <span>
-                There are no photographs to review just yet. Check back soon or
-                contact the studio for an update.
-              </span>
-            </div>
-          ) : (
-            photos.map((photo) => {
-              const selected = selectedPhotoIds.has(photo.photoId);
-              const thumbnailAspect =
-                photo.thumbnail.width > 0 && photo.thumbnail.height > 0
-                  ? `${photo.thumbnail.width} / ${photo.thumbnail.height}`
-                  : "4 / 3";
-              return (
-                <article
-                  key={photo.photoId}
-                  className={`photo-card panel ${selected ? "is-selected" : ""}`}
-                >
-                  <button
-                    type="button"
-                    className="photo-thumb"
-                    style={{ aspectRatio: thumbnailAspect }}
-                    onClick={() => {
-                      setError("");
-                      setRequestChanges(false);
-                      setViewerPhotoId(photo.photoId);
-                    }}
-                    aria-label={`Open photograph ${photo.position + 1}${selected ? ", selected" : ""}`}
-                  >
-                    <ClientPhotoImage
-                      key={`${galleryId}:${photo.photoId}:${photo.thumbnail.url}`}
-                      galleryId={galleryId}
-                      photoId={photo.photoId}
-                      representation={photo.thumbnail}
-                      variant="thumbnail"
-                      insideButton
-                      alt={`Photograph ${photo.position + 1} from this gallery`}
-                      loading="lazy"
-                    />
-                    {selected ? (
-                      <span className="photo-selected-badge">Selected</span>
-                    ) : null}
-                  </button>
-
-                  <div className="photo-meta">
-                    <span className="photo-position">
-                      Photograph {photo.position + 1}
-                    </span>
-                    {photo.recommended ? (
-                      <span className="tag">Recommended</span>
-                    ) : null}
-                  </div>
-
-                  <div className="photo-action-row">
-                    <ActionButton
-                      busy={savingPhotoId === photo.photoId}
-                      confirmed={choiceFeedback.confirmed === photo.photoId}
-                      type="button"
-                      className={`photo-select-button ${selected ? "is-selected" : ""}`}
-                      onClick={() => void handleSelectionToggle(photo.photoId)}
-                      disabled={
-                        Boolean(savingPhotoId) ||
-                        selectionStatus === "submitted" ||
-                        !selectionEnabled
-                      }
-                      aria-pressed={selected}
-                      aria-label={`${selected ? "Selected" : "Select"} photograph ${photo.position + 1}`}
-                    >
-                      <Icon icon={Heart} size="sm" />
-                      {savingPhotoId === photo.photoId
-                        ? "Saving…"
-                        : selected
-                          ? "Selected"
-                          : !selectionEnabled
-                            ? "Selection closed"
-                            : "Select"}
-                    </ActionButton>
-                    <PhotoDownloadButton
-                      position={photo.position}
-                      disabled={
-                        !canDownload ||
-                        downloads.busy ||
-                        downloads.blocked ||
-                        downloads.secondsUntilRetry > 0
-                      }
-                      busy={downloads.downloadingPhotoId === photo.photoId}
-                      confirmed={
-                        downloads.recentlyHandedPhotoId === photo.photoId
-                      }
-                      onClick={() =>
-                        void downloads.downloadSingle(photo.photoId)
-                      }
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    className="button-ghost photo-request-button"
-                    onClick={() => {
-                      setError("");
-                      setRequestChanges(true);
-                      setViewerPhotoId(photo.photoId);
-                    }}
-                    aria-label={`Request retouch for photograph ${photo.position + 1}`}
-                  >
-                    <Icon icon={MessageSquare} size="xs" />
-                    Request retouch
-                  </button>
-                </article>
-              );
-            })
-          )}
-        </div>
-
-        {hasMorePhotos ? (
-          <div className="gallery-load-more">
-            <button
-              type="button"
-              className="button-ghost"
-              onClick={() => void handleLoadMore()}
-              disabled={isLoadingMore || applyingFilters}
-            >
-              {isLoadingMore ? "Loading…" : "Load more photographs"}
-            </button>
-          </div>
-        ) : null}
 
         {deliveryIsReleased &&
         !deliveryLoading &&
