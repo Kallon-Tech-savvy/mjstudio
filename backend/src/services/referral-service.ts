@@ -18,6 +18,12 @@ function assertManager(actor: PhotographerContext) {
  */
 /** New inquiries a single studio accepts in 24 hours; bounds junk from a distributed flood. */
 export const DAILY_INQUIRY_CAP = 200;
+/**
+ * New inquiries one link accepts in 24 hours. A flood through one leaked or
+ * abused link stops there, so the studio's other links keep working for real
+ * clients, and the studio can see which link is paused and turn it off.
+ */
+export const DAILY_LINK_INQUIRY_CAP = 50;
 
 export class ReferralService {
   constructor(private readonly database: Database) {}
@@ -32,14 +38,15 @@ export class ReferralService {
       `INSERT INTO referral_links (id, studio_id, created_by, code, name, source) VALUES ($1,$2,$3,$4,$5,$6)
        RETURNING id, code, name, source, created_at AS "createdAt", revoked_at AS "revokedAt"`,
       [randomUUID(), actor.studioId, actor.userId, code, name, input.source]);
-    return { ...result.rows[0], inquiryCount: 0 };
+    return { ...result.rows[0], inquiryCount: 0, paused: false };
   }
 
   async listLinks(actor: PhotographerContext) {
     assertManager(actor);
     const result = await this.database.query(
       `SELECT l.id, l.code, l.name, l.source, l.created_at AS "createdAt", l.revoked_at AS "revokedAt",
-              (SELECT COUNT(*)::int FROM inquiries i WHERE i.referral_link_id = l.id) AS "inquiryCount"
+              (SELECT COUNT(*)::int FROM inquiries i WHERE i.referral_link_id = l.id) AS "inquiryCount",
+              (SELECT COUNT(*)::int FROM inquiries i WHERE i.referral_link_id = l.id AND i.created_at > NOW() - INTERVAL '24 hours') >= ${DAILY_LINK_INQUIRY_CAP} AS "paused"
          FROM referral_links l WHERE l.studio_id = $1 ORDER BY l.created_at DESC, l.id LIMIT 200`, [actor.studioId]);
     return result.rows;
   }
@@ -154,6 +161,9 @@ export class ReferralService {
       // One studio can only be flooded so far: a generic answer, nothing about why.
       const recent = await transaction.query<{ n: number }>(
         "SELECT COUNT(*)::int AS n FROM inquiries WHERE studio_id = $1 AND created_at > NOW() - INTERVAL '24 hours'", [row.studio_id]);
+      const recentOnLink = await transaction.query<{ n: number }>(
+        "SELECT COUNT(*)::int AS n FROM inquiries WHERE referral_link_id = $1 AND created_at > NOW() - INTERVAL '24 hours'", [row.id]);
+      if (recentOnLink.rows[0].n >= DAILY_LINK_INQUIRY_CAP) throw new RateLimitError('This studio cannot take new messages right now. Please try again later.');
       if (recent.rows[0].n >= DAILY_INQUIRY_CAP) throw new RateLimitError('This studio cannot take new messages right now. Please try again later.');
       // The same email or phone is the same person: reuse the client instead of
       // creating another one. Their existing details and consent are never

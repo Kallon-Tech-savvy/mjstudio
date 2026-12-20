@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { buildPhotographerContext } from '../../src/auth/context.js';
-import { DAILY_INQUIRY_CAP, ReferralService } from '../../src/services/referral-service.js';
+import { DAILY_INQUIRY_CAP, DAILY_LINK_INQUIRY_CAP, ReferralService } from '../../src/services/referral-service.js';
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url || !new URL(url).pathname.endsWith('_test')) {
@@ -161,6 +161,22 @@ describe('referral links', () => {
     await pool.query('INSERT INTO inquiries (id, studio_id, referral_link_id, client_id) SELECT gen_random_uuid(), $1, $2, $3 FROM generate_series(1, $4)', [studioId, id, client, DAILY_INQUIRY_CAP]);
     await expect(referrals.submit(code, { name: 'Late', email: 'late@example.test' })).rejects.toMatchObject({ statusCode: 429 });
     expect((await pool.query("SELECT 1 FROM clients WHERE email = 'late@example.test'")).rows).toHaveLength(0);
+  });
+
+  it('a flood through one link pauses only that link, and the studio can see which', async () => {
+    const { studioId, owner } = await setup();
+    const flooded = (await referrals.createLink(owner, { name: 'Leaked', source: 'other' })) as { id: string; code: string };
+    const healthy = (await referrals.createLink(owner, { name: 'Bio', source: 'website' })) as { id: string; code: string };
+    const client = randomUUID();
+    await pool.query("INSERT INTO clients (id, studio_id, name, email) VALUES ($1,$2,'Bulk','bulk2@example.test')", [client, studioId]);
+    await pool.query('INSERT INTO inquiries (id, studio_id, referral_link_id, client_id) SELECT gen_random_uuid(), $1, $2, $3 FROM generate_series(1, $4)', [studioId, flooded.id, client, DAILY_LINK_INQUIRY_CAP]);
+
+    await expect(referrals.submit(flooded.code, { name: 'Late', email: 'late2@example.test' })).rejects.toMatchObject({ statusCode: 429 });
+    await expect(referrals.submit(healthy.code, { name: 'Real', email: 'real2@example.test' })).resolves.toEqual({ received: true });
+
+    const links = (await referrals.listLinks(owner)) as Array<{ id: string; paused: boolean }>;
+    expect(links.find((l) => l.id === flooded.id)?.paused).toBe(true);
+    expect(links.find((l) => l.id === healthy.id)?.paused).toBe(false);
   });
 
   it('removing a junk inquiry also removes its client, but never a client with galleries, and only in your own studio', async () => {

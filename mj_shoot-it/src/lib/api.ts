@@ -951,6 +951,8 @@ export type ReferralLink = {
   createdAt: string;
   revokedAt: string | null;
   inquiryCount: number;
+  /** True while this link has hit its 24-hour limit and is not taking new messages. */
+  paused?: boolean;
 };
 
 export type InquiryRecord = {
