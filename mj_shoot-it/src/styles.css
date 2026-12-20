@@ -3728,3 +3728,21 @@ button:enabled:active {
   display: grid;
   gap: 4px;
 }
+
+/* Rarely used controls (team, name, expiry, switches) sit last, clearly set apart. */
+.gallery-admin {
+  display: grid;
+  gap: var(--space-5, 20px);
+  margin-top: var(--space-8, 48px);
+  padding-top: var(--space-6, 24px);
+  border-top: 1px solid var(--line);
+  scroll-margin-top: 72px;
+}
+.gallery-admin > h2 {
+  margin: 0;
+}
+.gallery-section-nav a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
