@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
+import { PhoneField } from "@/components/PhoneField";
 import { getInquiryForm, submitInquiry } from "@/lib/api";
 import { errorMessage, Failure } from "./AccountPages";
 import { ActionButton } from "./ActionButton";
@@ -119,19 +120,12 @@ export function PublicInquiryPage() {
               onChange={(event) => setEmail(event.target.value)}
             />
           </label>
-          <label className="field" htmlFor="inquiry-phone">
-            Phone or WhatsApp (with country code)
-            <input
-              id="inquiry-phone"
-              type="tel"
-              autoComplete="tel"
-              maxLength={40}
-              placeholder="+232…"
-              value={phone}
-              disabled={busy}
-              onChange={(event) => setPhone(event.target.value)}
-            />
-          </label>
+          <PhoneField
+            label="Phone or WhatsApp (with country code)"
+            value={phone}
+            disabled={busy}
+            onChange={setPhone}
+          />
           <p className="field-help">Give at least one way to reach you.</p>
           <label className="field" htmlFor="inquiry-message">
             What are you looking for? (optional)

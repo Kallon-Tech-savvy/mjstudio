@@ -14,6 +14,7 @@ import {
   type StudioSummary,
   updateStudioSettings,
 } from "@/lib/api";
+import { COUNTRY_CODES } from "@/lib/country-codes";
 import {
   getStudioRoleMeta,
   hasStudioManagerAccess,
@@ -332,7 +333,7 @@ export default function StudioSettingsPage() {
                     </label>
                     <label className="field" htmlFor="settings-country-code">
                       <span>Default phone country code</span>
-                      <input
+                      <select
                         id="settings-country-code"
                         value={defaultContactCountryCode}
                         onChange={(event) => {
@@ -340,10 +341,17 @@ export default function StudioSettingsPage() {
                           setSaveNotice("");
                           saveFeedback.reset();
                         }}
-                        placeholder="+232"
-                        maxLength={8}
                         required
-                      />
+                      >
+                        {COUNTRY_CODES.map((country) => (
+                          <option
+                            key={`${country.name}-${country.dial}`}
+                            value={country.dial}
+                          >
+                            {country.name} ({country.dial})
+                          </option>
+                        ))}
+                      </select>
                       <small>
                         Used as a reference when recording client WhatsApp or
                         SMS numbers (e.g. +232).
