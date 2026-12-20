@@ -74,6 +74,32 @@ export class GalleryAccessService {
   }
 
   /**
+   * Emergency stop: turn off every active client link and live client session
+   * in the studio. Owner-only, because it affects every client at once. It
+   * changes nothing else (galleries, photographs and downloads' history stay).
+   * One history entry is written per gallery so each gallery's own history shows it.
+   */
+  async revokeAllForStudio(actor: PhotographerContext) {
+    if (actor.role !== 'owner') throw new ForbiddenError('Only the studio owner can turn off every client link.');
+    return inTransaction(this.database, async (transaction) => {
+      const active = await transaction.query(
+        `SELECT ga.id, ga.gallery_id AS "galleryId"
+           FROM gallery_access ga JOIN galleries g ON g.id = ga.gallery_id
+          WHERE g.studio_id = $1 AND ga.revoked_at IS NULL
+          ORDER BY ga.id FOR UPDATE OF ga`, [actor.studioId]);
+      const ids = active.rows.map((row: { id: string }) => row.id);
+      if (ids.length > 0) {
+        await transaction.query('UPDATE gallery_access SET revoked_at = NOW(), updated_at = NOW() WHERE id = ANY($1::uuid[])', [ids]);
+        await transaction.query('UPDATE client_sessions SET revoked_at = NOW(), updated_at = NOW() WHERE gallery_access_id = ANY($1::uuid[]) AND revoked_at IS NULL', [ids]);
+        for (const row of active.rows as { id: string; galleryId: string }[]) {
+          await this.recordEvent(transaction, actor, row.galleryId, 'client_access_revoked', { accessId: row.id, scope: 'studio' });
+        }
+      }
+      return { revokedLinks: ids.length };
+    });
+  }
+
+  /**
    * Email the client their private link. Credentials cannot be recovered from
    * their hashes, so this issues a fresh link and PIN (the old ones stop working
    * only if the email was handed to the provider). The PIN is returned to the
