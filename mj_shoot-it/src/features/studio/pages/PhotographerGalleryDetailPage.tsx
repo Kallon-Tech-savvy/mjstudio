@@ -1534,35 +1534,39 @@ function PhotographerGalleryWorkspace() {
                 className="photo-library-pagination"
                 aria-label="Photograph pages"
               >
-                <button
-                  className="secondary-button"
-                  type="button"
-                  disabled={
-                    photoPage <= 1 ||
-                    isUploadingPhotos ||
-                    isPublishing ||
-                    Boolean(checkingUploadId)
-                  }
-                  onClick={() => void manageSavedPhotos(photoPage - 1)}
-                >
-                  Previous photographs
-                </button>
+                {photoTotal > 20 || photoPage > 1 ? (
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    disabled={
+                      photoPage <= 1 ||
+                      isUploadingPhotos ||
+                      isPublishing ||
+                      Boolean(checkingUploadId)
+                    }
+                    onClick={() => void manageSavedPhotos(photoPage - 1)}
+                  >
+                    Previous photographs
+                  </button>
+                ) : null}
                 <output>
                   Page {photoPage} of {Math.max(1, Math.ceil(photoTotal / 20))}
                 </output>
-                <button
-                  className="secondary-button"
-                  type="button"
-                  disabled={
-                    photoPage * 20 >= photoTotal ||
-                    isUploadingPhotos ||
-                    isPublishing ||
-                    Boolean(checkingUploadId)
-                  }
-                  onClick={() => void manageSavedPhotos(photoPage + 1)}
-                >
-                  Next photographs
-                </button>
+                {photoTotal > 20 || photoPage > 1 ? (
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    disabled={
+                      photoPage * 20 >= photoTotal ||
+                      isUploadingPhotos ||
+                      isPublishing ||
+                      Boolean(checkingUploadId)
+                    }
+                    onClick={() => void manageSavedPhotos(photoPage + 1)}
+                  >
+                    Next photographs
+                  </button>
+                ) : null}
               </nav>
             </>
           ) : null}

@@ -85,8 +85,12 @@ for (const width of [390, 1280]) {
     total = 20;
     await page.getByRole("button", { name: "Refresh", exact: true }).click();
     await expect(page.getByText("Page 1 of 1 · 20 galleries")).toBeVisible();
+    // One page needs no page buttons.
     await expect(
       page.getByRole("button", { name: "Previous page" }),
-    ).toBeDisabled();
+    ).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Next page" })).toHaveCount(
+      0,
+    );
   });
 }
