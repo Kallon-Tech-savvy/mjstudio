@@ -37,6 +37,13 @@ export function studioRouter(services: ApplicationServices) {
       res.json(successEnvelope(await services.catalog.updateStudioSettings(req.user!, input)));
     } catch (error) { next(error); }
   });
+  router.post('/access/revoke-all', auth, async (req: AuthenticatedRequest, res, next) => {
+    try {
+      requireJsonBody(req.body);
+      parseInput(z.object({ confirm: z.literal('revoke-all') }).strict(), req.body, 'INVALID_GALLERY_ACCESS');
+      res.set('Cache-Control', 'no-store').json(successEnvelope(await services.galleryAccess.revokeAllForStudio(req.user!)));
+    } catch (error) { next(error); }
+  });
   router.get('/members', auth, async (req: AuthenticatedRequest, res, next) => {
     try {
       const query = pageSchema.parse(req.query);

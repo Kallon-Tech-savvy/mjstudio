@@ -11,6 +11,7 @@ import {
   getStudioSummary,
   type PhotographerUser,
   photographerLogout,
+  revokeAllClientLinks,
   type StudioSummary,
   updateStudioSettings,
 } from "@/lib/api";
@@ -44,6 +45,83 @@ function PermissionCell({ value }: { value: boolean | string }) {
     );
   }
   return <span className="permission-scoped">{value}</span>;
+}
+
+function RevokeAllLinks() {
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  const run = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const { revokedLinks } = await revokeAllClientLinks();
+      setMessage(
+        revokedLinks === 0
+          ? "There were no active client links."
+          : `Turned off ${revokedLinks} client ${revokedLinks === 1 ? "link" : "links"}.`,
+      );
+      setConfirming(false);
+    } catch (caught) {
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : "Could not turn off the links. Nothing was changed.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="panel" aria-labelledby="revoke-all-title">
+      <h2 id="revoke-all-title">Turn off all client links</h2>
+      <p className="muted">
+        Use this if a link or PIN may have leaked. Every client is signed out
+        and every link stops working. Photos and galleries are kept.
+      </p>
+      {error ? (
+        <div className="error-box" role="alert">
+          {error}
+        </div>
+      ) : null}
+      {message ? <output className="success-box">{message}</output> : null}
+      {confirming ? (
+        <div className="inline-actions">
+          <ActionButton
+            type="button"
+            className="danger-button"
+            busy={busy}
+            disabled={busy}
+            onClick={() => void run()}
+          >
+            {busy ? "Turning off…" : "Yes, turn off all links"}
+          </ActionButton>
+          <button
+            type="button"
+            className="secondary-button"
+            disabled={busy}
+            onClick={() => setConfirming(false)}
+          >
+            Cancel
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="secondary-button"
+          onClick={() => {
+            setMessage("");
+            setConfirming(true);
+          }}
+        >
+          Turn off all client links
+        </button>
+      )}
+    </section>
+  );
 }
 
 export default function StudioSettingsPage() {
@@ -430,6 +508,10 @@ export default function StudioSettingsPage() {
                 ) : null}
               </form>
             </section>
+          ) : null}
+
+          {activeTab === "studio" && user?.role === "owner" ? (
+            <RevokeAllLinks />
           ) : null}
 
           {activeTab === "account" ? (

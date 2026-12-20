@@ -420,6 +420,15 @@ export async function updateStudioSettings(
   });
 }
 
+export async function revokeAllClientLinks(): Promise<{
+  revokedLinks: number;
+}> {
+  return apiRequest<{ revokedLinks: number }>("/studio/access/revoke-all", {
+    method: "POST",
+    body: JSON.stringify({ confirm: "revoke-all" }),
+  });
+}
+
 export async function listClients(
   page = 1,
   limit = 20,
