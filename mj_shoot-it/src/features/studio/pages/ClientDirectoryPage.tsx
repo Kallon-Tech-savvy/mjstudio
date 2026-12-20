@@ -208,10 +208,8 @@ export default function ClientDirectoryPage() {
                         });
                       }}
                       aria-pressed={selectedId === client.clientId}
-                      className={`w-full rounded-lg px-3 py-3 text-left transition-colors ${
-                        selectedId === client.clientId
-                          ? "bg-ma-stone font-medium"
-                          : "hover:bg-ma-stone/60"
+                      className={`client-row w-full rounded-lg px-3 py-3 text-left transition-colors ${
+                        selectedId === client.clientId ? "is-selected" : ""
                       }`}
                     >
                       <strong className="block truncate">{client.name}</strong>
