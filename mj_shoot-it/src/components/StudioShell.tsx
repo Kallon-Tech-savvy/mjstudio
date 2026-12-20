@@ -1,11 +1,4 @@
-import {
-  ChevronDown,
-  LogOut,
-  Repeat,
-  Settings,
-  Shield,
-  UserRound,
-} from "lucide-react";
+import { ChevronDown, LogOut, Repeat, Settings, UserRound } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Icon } from "@/design-system/Icon";

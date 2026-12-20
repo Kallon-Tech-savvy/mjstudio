@@ -13,7 +13,6 @@ import { ButtonLink } from "@/design-system/Button";
 import { Icon } from "@/design-system/Icon";
 import PhotographerGalleriesPage from "@/features/studio/pages/PhotographerGalleriesPage";
 import {
-  type ClientRecord,
   type GalleryRecord,
   getPhotographerMe,
   getStudioSummary,

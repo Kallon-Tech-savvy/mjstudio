@@ -15,6 +15,11 @@ type PhoneFieldProps = {
   className?: string;
 };
 
+const composed = (nextDial: string, nextText: string) =>
+  nextText.trim().startsWith("+")
+    ? nextText.replace(/[\s().-]/g, "")
+    : joinPhone(nextDial, nextText);
+
 /**
  * A country code you pick from a list, and a number you type. Typing or
  * pasting a full "+…" number picks the matching country for you.
@@ -34,11 +39,6 @@ export function PhoneField({
   // What is in the box. It starts with "+" only while someone is still typing
   // a full international number that has not matched a country yet.
   const [text, setText] = useState(initial.national);
-
-  const composed = (nextDial: string, nextText: string) =>
-    nextText.trim().startsWith("+")
-      ? nextText.replace(/[\s().-]/g, "")
-      : joinPhone(nextDial, nextText);
 
   // Follow the value when the parent changes it (for example a different client).
   useEffect(() => {
