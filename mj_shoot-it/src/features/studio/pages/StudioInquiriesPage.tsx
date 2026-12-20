@@ -356,6 +356,13 @@ export default function StudioInquiriesPage() {
                           : `created ${day(link.createdAt)}`}
                       </span>
                     </div>
+                    {link.paused && !link.revokedAt ? (
+                      <p className="error-box" role="status">
+                        This link has reached its daily limit and is paused for
+                        up to 24 hours. If the messages look like junk, turn the
+                        link off.
+                      </p>
+                    ) : null}
                     {link.revokedAt ? null : (
                       <>
                         <input
