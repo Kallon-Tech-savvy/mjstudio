@@ -40,7 +40,7 @@ describe('Private Supabase photo storage contract', () => {
 
   it.each([
     { ...bucket, public: true }, { ...bucket, file_size_limit: undefined },
-    { ...bucket, file_size_limit: 26 * 1024 * 1024 }, { ...bucket, allowed_mime_types: ['image/*'] },
+    { ...bucket, file_size_limit: 51 * 1024 * 1024 }, { ...bucket, allowed_mime_types: ['image/*'] },
     { ...bucket, allowed_mime_types: ['image/jpeg'] },
   ])('rejects an unsafe bucket before issuing capabilities', async policy => {
     const f = fixture({ policy });
@@ -96,12 +96,20 @@ describe('Private Supabase photo storage contract', () => {
 describe('Safe storage readiness diagnosis', () => {
   it.each([
     [{ ...bucket, public: true }, 'bucket_public', 'make the photo bucket private'],
-    [{ ...bucket, file_size_limit: null }, 'file_limit_invalid', '25 MB or less'],
+    [{ ...bucket, file_size_limit: null }, 'file_limit_invalid', '50 MB or less'],
     [{ ...bucket, allowed_mime_types: ['image/jpeg'] }, 'mime_policy_invalid', 'allow image/webp'],
   ])('identifies a bucket policy problem without issuing capabilities', async (policy, reason, message) => {
     const f = fixture({ policy: policy as object });
     await expect(f.storage.assertReady()).rejects.toMatchObject({ reason, message: expect.stringContaining(message as string) });
     expect(f.calls).toHaveLength(1);
+  });
+  it.each([25, 50])('accepts a %i MB bucket limit', async megabytes => {
+    const f = fixture({ policy: { ...bucket, file_size_limit: megabytes * 1024 * 1024 } });
+    await expect(f.storage.assertReady()).resolves.toBeUndefined();
+  });
+  it('refuses a bucket limit above 50 MB', async () => {
+    const f = fixture({ policy: { ...bucket, file_size_limit: 51 * 1024 * 1024 } });
+    await expect(f.storage.assertReady()).rejects.toMatchObject({ reason: 'file_limit_invalid' });
   });
   it('classifies rejected credentials without exposing the provider response', async () => {
     await expect(fixture({ providerFailure: true }).storage.assertReady()).rejects.toMatchObject({ reason: 'credentials_rejected' });

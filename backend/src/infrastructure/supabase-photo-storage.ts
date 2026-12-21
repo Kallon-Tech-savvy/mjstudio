@@ -4,7 +4,7 @@ import { ServiceUnavailableError, ValidationError } from '../errors.js';
 import type { PhotoStorage } from '../services/photo-service.js';
 import type { AssetStorage, ImageProcessor } from '../services/job-handlers.js';
 
-const MAX_BYTES = 25 * 1024 * 1024;
+const MAX_BYTES = 50 * 1024 * 1024;
 const FORMATS: Record<string, string> = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', avif: 'image/avif', tiff: 'image/tiff', gif: 'image/gif' };
 const unavailable = () => new ServiceUnavailableError('Private photo storage is unavailable. Please try again later.');
 export type PhotoStorageIssue = 'bucket_not_found' | 'credentials_rejected' | 'provider_unavailable' | 'bucket_public' | 'file_limit_invalid' | 'mime_policy_invalid';
@@ -37,7 +37,7 @@ export class SupabasePhotoStorage implements PhotoStorage, AssetStorage, ImagePr
       throw new PhotoStorageReadinessError('provider_unavailable', 'The studio must check that its private bucket exists and that the server storage credential belongs to the same Supabase project.');
     }
     if (data.public !== false) throw new PhotoStorageReadinessError('bucket_public', 'The studio must make the photo bucket private before uploading.');
-    if (!data.file_size_limit || data.file_size_limit > MAX_BYTES || data.file_size_limit < 1) throw new PhotoStorageReadinessError('file_limit_invalid', 'The studio must set the bucket file-size limit to 25 MB or less in Supabase Storage.');
+    if (!data.file_size_limit || data.file_size_limit > MAX_BYTES || data.file_size_limit < 1) throw new PhotoStorageReadinessError('file_limit_invalid', 'The studio must set the bucket file-size limit to 50 MB or less in Supabase Storage.');
     if (!data.allowed_mime_types?.includes('image/webp') || data.allowed_mime_types.some(type => !Object.values(FORMATS).includes(type))) throw new PhotoStorageReadinessError('mime_policy_invalid', 'The studio must allow image/webp and restrict the bucket to supported image MIME types.');
   }
 
@@ -73,7 +73,7 @@ export class SupabasePhotoStorage implements PhotoStorage, AssetStorage, ImagePr
         if ('statusCode' in info.error && String(info.error.statusCode) === '404') return null;
         throw unavailable();
       }
-      if (!info.data || typeof info.data.size !== 'number' || !Number.isSafeInteger(info.data.size) || info.data.size < 1 || info.data.size > MAX_BYTES) throw new ValidationError('INVALID_PHOTO_DATA', 'Photo must be between 1 byte and 25 MB.');
+      if (!info.data || typeof info.data.size !== 'number' || !Number.isSafeInteger(info.data.size) || info.data.size < 1 || info.data.size > MAX_BYTES) throw new ValidationError('INVALID_PHOTO_DATA', 'Photo must be between 1 byte and 50 MB.');
       const { data, error } = await this.bucket.download(key);
       if (error || !data) throw unavailable();
       if (data.size !== info.data.size || data.size > MAX_BYTES) throw unavailable();

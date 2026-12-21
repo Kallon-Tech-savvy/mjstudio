@@ -178,6 +178,15 @@ async function interruptedUpload(
   } = {},
 ) {
   const deleted: string[] = [];
+  await page.addInitScript(() => {
+    (
+      window as unknown as { __MJ_UPLOAD_TUNING__: object }
+    ).__MJ_UPLOAD_TUNING__ = {
+      retryDelaysMs: [5, 5, 5],
+      processingPollMs: 20,
+      processingTimeoutMs: 200,
+    };
+  });
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     const method = route.request().method();
@@ -230,7 +239,9 @@ test("an interrupted upload confirmation never deletes an accepted photograph", 
   page,
 }) => {
   const deleted = await interruptedUpload(page, () => "active");
-  await expect(page.locator(".photo-upload-status")).toHaveText("Complete");
+  await expect(page.locator(".upload-summary-line")).toHaveText(
+    "1 of 1 uploaded",
+  );
   expect(deleted).toEqual([]);
 });
 
@@ -245,7 +256,9 @@ test("unconfirmed processing shows an honest status and can be checked without r
   await expect(page.locator(".photo-upload-status")).toHaveText("Processing");
   status = "active";
   await page.getByRole("button", { name: "Check upload" }).click();
-  await expect(page.locator(".photo-upload-status")).toHaveText("Complete");
+  await expect(page.locator(".upload-summary-line")).toHaveText(
+    "1 of 1 uploaded",
+  );
   expect(deleted).toEqual([]);
 });
 
@@ -263,7 +276,9 @@ test("a lost transfer response keeps the photo available for confirmation", asyn
   await expect(page.locator(".photo-upload-status")).toHaveText("Needs check");
   status = "active";
   await page.getByRole("button", { name: "Check upload" }).click();
-  await expect(page.locator(".photo-upload-status")).toHaveText("Complete");
+  await expect(page.locator(".upload-summary-line")).toHaveText(
+    "1 of 1 uploaded",
+  );
   expect(deleted).toEqual([]);
 });
 
@@ -328,6 +343,9 @@ test("starting another batch preserves unresolved uploads", async ({
     "portrait.jpg",
     "second.jpg",
   ]);
+  await expect(page.locator(".upload-summary-line")).toHaveText(
+    "0 of 2 uploaded, 2 need attention",
+  );
   await expect(page.getByRole("button", { name: "Check upload" })).toHaveCount(
     2,
   );

@@ -27,7 +27,7 @@ WHERE table_schema = 'public' AND grantee IN ('anon','authenticated')
 GROUP BY 1, 2 ORDER BY 1, 2;
 
 -- 4. Storage buckets. Expected: every bucket public = false, file_size_limit
---    <= 26214400 (25 MB), and an image-only allowed_mime_types list.
+--    <= 52428800 (now 50 MB; a 25 MB bucket is still accepted), and an image-only allowed_mime_types list.
 SELECT id, public, file_size_limit, allowed_mime_types
 FROM storage.buckets ORDER BY id;
 

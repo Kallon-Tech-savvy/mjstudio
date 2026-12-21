@@ -73,6 +73,22 @@ describe('API foundation', () => {
       .send({ filename: 'notes.txt', mimeType: 'text/plain' });
     expect(rejected.status).toBe(422);
     expect(createPhoto).toHaveBeenCalledOnce();
+
+    const sized = await request(app)
+      .post('/api/galleries/55555555-5555-4555-8555-555555555555/photos')
+      .set('Origin', 'http://localhost:3000')
+      .set('Cookie', '__Host-mj_session=valid')
+      .send({ filename: 'big.jpg', mimeType: 'image/jpeg', fileSize: 50 * 1024 * 1024 });
+    expect(sized.status).toBe(201);
+    for (const fileSize of [50 * 1024 * 1024 + 1, 0, 1.5]) {
+      const refused = await request(app)
+        .post('/api/galleries/55555555-5555-4555-8555-555555555555/photos')
+        .set('Origin', 'http://localhost:3000')
+        .set('Cookie', '__Host-mj_session=valid')
+        .send({ filename: 'big.jpg', mimeType: 'image/jpeg', fileSize });
+      expect(refused.status).toBe(422);
+    }
+    expect(createPhoto).toHaveBeenCalledTimes(2);
   });
 
   it('GET /api/health should return the API health envelope', async () => {
