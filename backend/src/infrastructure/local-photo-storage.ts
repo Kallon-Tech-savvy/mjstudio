@@ -6,7 +6,7 @@ import { ForbiddenError, NotFoundError, ValidationError } from '../errors.js';
 import type { ImageProcessor, DerivativeObject, AssetStorage } from '../services/job-handlers.js';
 import type { PhotoStorage, VerifiedStoredObject } from '../services/photo-service.js';
 
-const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 const MAX_IMAGE_PIXELS = 60_000_000;
 const SUPPORTED_MIME_TYPES: Record<string, string> = {
   jpeg: 'image/jpeg',
@@ -82,7 +82,7 @@ export class LocalDevelopmentPhotoStorage implements PhotoStorage, AssetStorage 
       throw new ValidationError('INVALID_UPLOAD_TYPE', 'The uploaded file type does not match its upload capability.');
     }
     if (contents.length === 0 || contents.length > MAX_UPLOAD_BYTES) {
-      throw new ValidationError('INVALID_UPLOAD_SIZE', 'Image uploads must be between 1 byte and 25 MB.');
+      throw new ValidationError('INVALID_UPLOAD_SIZE', 'Image uploads must be between 1 byte and 50 MB.');
     }
 
     let metadata: Metadata;
