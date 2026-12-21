@@ -293,8 +293,8 @@
   opacity: 1;
 }
 @media (hover: none) {
-  .photo-wall .photo-request-button {
-    display: none !important;
+  .client-gallery-shell .client-gallery .photo-wall .photo-request-button {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -316,4 +316,69 @@
 .client-gallery-shell .client-gallery .photo-wall + .gallery-load-more,
 .client-gallery-shell .client-gallery .journey-guidance {
   margin-top: var(--space-6);
+}
+
+/* Full-screen viewer gestures: the photograph moves, the page does not. */
+.viewer-image-wrap {
+  touch-action: none;
+  overflow: hidden;
+}
+.viewer-zoom {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  transform-origin: center center;
+  will-change: transform;
+}
+.viewer-image-wrap.is-zoomed {
+  cursor: grab;
+}
+@media (prefers-reduced-motion: reduce) {
+  .viewer-zoom {
+    transition: none !important;
+  }
+}
+
+.save-all-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-block: var(--space-3);
+}
+
+/* Sending picks: a short sheet, thumb-reach buttons. */
+.selection-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+}
+.confirm-backdrop {
+  inset: auto 0 0 0;
+  display: flex;
+  justify-content: center;
+  padding: var(--space-3);
+  pointer-events: none;
+}
+.confirm-backdrop > * {
+  pointer-events: auto;
+}
+.confirm-sheet {
+  width: min(28rem, 100%);
+  display: grid;
+  gap: var(--space-3);
+}
+.confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.confirm-actions > * {
+  flex: 1 1 10rem;
+  min-height: 44px;
 }

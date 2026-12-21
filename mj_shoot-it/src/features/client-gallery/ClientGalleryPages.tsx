@@ -1,7 +1,6 @@
 import { Check, Download, Heart, MessageSquare } from "lucide-react";
 import {
   type FormEvent,
-  type TouchEvent,
   useCallback,
   useEffect,
   useRef,
@@ -35,12 +34,16 @@ import {
 } from "@/lib/api";
 import { clientInvitationSecret } from "@/lib/client-invitation";
 import type { ClientPhotoFilters } from "@/lib/collection-filters";
-import { loadClientPhotosForIds } from "@/lib/load-client-photos";
+import {
+  loadAllClientPhotos,
+  loadClientPhotosForIds,
+} from "@/lib/load-client-photos";
 import { useDeliveryDownloads } from "@/lib/use-delivery-downloads";
 import { useRetryableLoad } from "@/lib/use-retryable-load";
 import { useSuccessFeedback } from "@/lib/use-success-feedback";
 import { PortfolioConsentControl } from "./PortfolioConsentControl";
 import { distributeIntoColumns, useColumnCount } from "./photo-wall";
+import { useViewerGestures } from "./viewer-gestures";
 
 function ClientAccessPage() {
   useEffect(() => {
@@ -294,6 +297,10 @@ function ClientPhotoViewer({
   onLoadMore,
   feedback,
   onFeedbackChange,
+  canSave = false,
+  saveBusy = false,
+  saveDisabled = false,
+  onSave,
 }: {
   galleryId: string;
   photos: ClientPhoto[];
@@ -313,6 +320,10 @@ function ClientPhotoViewer({
   onLoadMore: () => Promise<string | null>;
   feedback: string;
   onFeedbackChange: (value: string) => void;
+  canSave?: boolean;
+  saveBusy?: boolean;
+  saveDisabled?: boolean;
+  onSave?: (photoId: string) => void;
 }) {
   const [photo, setPhoto] = useState<Awaited<
     ReturnType<typeof getClientPhoto>
@@ -334,7 +345,6 @@ function ClientPhotoViewer({
     };
   }, []);
   const [feedbackStatus, setFeedbackStatus] = useState("");
-  const [touchStartX, setTouchStartX] = useState<number | null>(null);
 
   const currentIndex = photos.findIndex((item) => item.photoId === photoId);
   const previousPhoto = currentIndex > 0 ? photos[currentIndex - 1] : null;
@@ -405,21 +415,17 @@ function ClientPhotoViewer({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [canAdvance, handleNext, onNavigate, previousPhotoId, selectionSaving]);
 
-  const handleTouchStart = (event: TouchEvent<HTMLDivElement>) => {
-    setTouchStartX(event.changedTouches[0]?.clientX ?? null);
-  };
-
-  const handleTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
-    if (sendLock.current || selectionSaving) return;
-    if (touchStartX === null) return;
-    const endX = event.changedTouches[0]?.clientX ?? touchStartX;
-    const distance = endX - touchStartX;
-    setTouchStartX(null);
-
-    if (Math.abs(distance) < 48) return;
-    if (distance < 0 && canAdvance) void handleNext();
-    if (distance > 0 && previousPhoto) onNavigate(previousPhoto.photoId);
-  };
+  const gestures = useViewerGestures({
+    disabled: isFeedbackSubmitting || selectionSaving || sendLock.current,
+    resetKey: photoId,
+    onNext: () => {
+      if (canAdvance) void handleNext();
+    },
+    onPrevious: () => {
+      if (previousPhoto) onNavigate(previousPhoto.photoId);
+    },
+    onClose,
+  });
 
   const handlePhotoFeedback = async () => {
     if (!feedback.trim() || sendLock.current || selectionSaving) return;
@@ -527,19 +533,20 @@ function ClientPhotoViewer({
         </div>
 
         <div
-          className="viewer-image-wrap"
-          onTouchStart={handleTouchStart}
-          onTouchEnd={handleTouchEnd}
+          className={`viewer-image-wrap${gestures.zoomed ? " is-zoomed" : ""}`}
+          {...gestures.handlers}
         >
           {photo ? (
-            <ClientPhotoImage
-              key={`${galleryId}:${photoId}:${photo.preview.url}`}
-              galleryId={galleryId}
-              photoId={photoId}
-              representation={photo.preview}
-              variant="preview"
-              alt={`Photograph ${photo.position + 1} from this gallery`}
-            />
+            <div className="viewer-zoom" style={gestures.imageStyle}>
+              <ClientPhotoImage
+                key={`${galleryId}:${photoId}:${photo.preview.url}`}
+                galleryId={galleryId}
+                photoId={photoId}
+                representation={photo.preview}
+                variant="preview"
+                alt={`Photograph ${photo.position + 1} from this gallery`}
+              />
+            </div>
           ) : (
             <div className="viewer-loading">Loading photograph…</div>
           )}
@@ -581,6 +588,23 @@ function ClientPhotoViewer({
                     ? "Selected"
                     : "Select photograph"}
           </ActionButton>
+
+          {canSave && onSave ? (
+            <ActionButton
+              busy={saveBusy}
+              type="button"
+              className="viewer-save"
+              onClick={() => onSave(photoId)}
+              disabled={
+                !photo ||
+                saveDisabled ||
+                isFeedbackSubmitting ||
+                selectionSaving
+              }
+            >
+              {saveBusy ? "Saving…" : "Save"}
+            </ActionButton>
+          ) : null}
 
           <button
             type="button"
@@ -1647,9 +1671,14 @@ function ClientGalleryWorkspace() {
     ),
   );
 
+  // "Save all" needs every photograph, not just the pages shown so far.
+  const [allPhotos, setAllPhotos] = useState<ClientPhoto[] | null>(null);
+  const [saveAllStage, setSaveAllStage] = useState<
+    "idle" | "loading" | "ready" | "started"
+  >("idle");
   const downloads = useDeliveryDownloads(
     galleryId,
-    photos.map((photo) => ({
+    (allPhotos ?? photos).map((photo) => ({
       id: photo.photoId,
       photoId: photo.photoId,
       position: photo.position,
@@ -1657,6 +1686,75 @@ function ClientGalleryWorkspace() {
     })),
     canDownload,
   );
+
+  // Sending picks happens right here: one button, one short confirmation.
+  const [confirmSend, setConfirmSend] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
+  const navigateTo = useNavigate();
+  const handleSendPicks = async () => {
+    if (
+      !galleryId ||
+      sending ||
+      selectedPhotoIds.size === 0 ||
+      selectionStatus === "submitted" ||
+      !selectionEnabled
+    )
+      return;
+    setSending(true);
+    setSendError("");
+    try {
+      await submitSelection(galleryId);
+      if (!activeGallery.current) return;
+      navigateTo(`/client/gallery/${galleryId}/complete`, { replace: true });
+    } catch (caughtError) {
+      if (!activeGallery.current) return;
+      if (
+        caughtError instanceof ApiError &&
+        caughtError.code === "SELECTION_DISABLED"
+      )
+        setSelectionEnabled(false);
+      setSendError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Your picks could not be sent. Nothing was lost; please try again.",
+      );
+    } finally {
+      if (activeGallery.current) setSending(false);
+    }
+  };
+
+  const startSaveAll = async () => {
+    if (!galleryId || saveAllStage === "loading") return;
+    if (allPhotos) {
+      // Already known: resume or repeat straight away.
+      void downloads.downloadAll();
+      return;
+    }
+    setSaveAllStage("loading");
+    setError("");
+    try {
+      const everything = await loadAllClientPhotos(galleryId);
+      if (!activeGallery.current) return;
+      setAllPhotos(everything);
+      setSaveAllStage("ready");
+    } catch (caughtError) {
+      if (!activeGallery.current) return;
+      setSaveAllStage("idle");
+      setError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Your photographs could not be listed. Please try again.",
+      );
+    }
+  };
+  // Start once the full list is in place, so the queue covers every photograph.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per "ready"
+  useEffect(() => {
+    if (saveAllStage !== "ready") return;
+    setSaveAllStage("started");
+    void downloads.downloadAll();
+  }, [saveAllStage]);
 
   const handleSelectionToggle = async (photoId: string) => {
     if (
@@ -1941,6 +2039,56 @@ function ClientGalleryWorkspace() {
           <output className="action-feedback" aria-live="polite">
             {feedbackStatus}
           </output>
+        ) : null}
+
+        {canDownload && totalPhotos > 1 ? (
+          <div className="save-all-bar">
+            {downloads.busy ? (
+              <>
+                <output aria-live="polite">
+                  {downloads.completedCount} of {totalPhotos} saved
+                </output>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={downloads.pause}
+                >
+                  Pause
+                </button>
+              </>
+            ) : (
+              <>
+                <output aria-live="polite">
+                  {downloads.hasAttempted
+                    ? downloads.completedCount >= totalPhotos
+                      ? `All ${totalPhotos} saved`
+                      : `${downloads.completedCount} of ${totalPhotos} saved`
+                    : "Saved one by one, never a ZIP"}
+                </output>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  disabled={
+                    saveAllStage === "loading" ||
+                    downloads.blocked ||
+                    downloads.secondsUntilRetry > 0
+                  }
+                  onClick={() => void startSaveAll()}
+                >
+                  {saveAllStage === "loading"
+                    ? "Preparing…"
+                    : downloads.secondsUntilRetry > 0
+                      ? `Wait ${downloads.secondsUntilRetry}s`
+                      : downloads.completedCount >= totalPhotos &&
+                          downloads.hasAttempted
+                        ? "Save all again"
+                        : downloads.hasAttempted
+                          ? "Resume"
+                          : `Save all ${totalPhotos}`}
+                </button>
+              </>
+            )}
+          </div>
         ) : null}
 
         <div className="gallery-summary" aria-live="polite">
@@ -2277,14 +2425,78 @@ function ClientGalleryWorkspace() {
           {savingPhotoId ? (
             <span className="muted">Saving…</span>
           ) : (
-            <Link
-              to={`/client/gallery/${galleryId}/selection`}
-              className="primary-button selection-review-link"
-            >
-              Review selection
-            </Link>
+            <div className="selection-bar-actions">
+              <Link
+                to={`/client/gallery/${galleryId}/selection`}
+                className={`selection-review-link ${
+                  selectionEnabled && selectionStatus !== "submitted"
+                    ? "secondary-button"
+                    : "primary-button"
+                }`}
+              >
+                Review selection
+              </Link>
+              {selectionEnabled && selectionStatus !== "submitted" ? (
+                <button
+                  type="button"
+                  className="primary-button"
+                  onClick={() => {
+                    setSendError("");
+                    setConfirmSend(true);
+                  }}
+                >
+                  Send my picks
+                </button>
+              ) : null}
+            </div>
           )}
         </section>
+      ) : null}
+
+      {confirmSend ? (
+        <ModalDialog
+          className="confirm-backdrop"
+          label="Send your picks"
+          onRequestClose={() => {
+            if (!sending) setConfirmSend(false);
+          }}
+          closeDisabled={sending}
+        >
+          <div className="confirm-sheet panel">
+            <h2>
+              Send {selectedPhotoIds.size}{" "}
+              {selectedPhotoIds.size === 1 ? "pick" : "picks"}?
+            </h2>
+            <p className="muted">
+              Your photographer is told right away. You can still browse and
+              leave notes.
+            </p>
+            {sendError ? (
+              <p className="error-box" role="alert">
+                {sendError}
+              </p>
+            ) : null}
+            <div className="confirm-actions">
+              <ActionButton
+                busy={sending}
+                type="button"
+                className="primary-button"
+                onClick={() => void handleSendPicks()}
+                disabled={sending}
+              >
+                {sending ? "Sending…" : "Send"}
+              </ActionButton>
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={sending}
+                onClick={() => setConfirmSend(false)}
+              >
+                Keep choosing
+              </button>
+            </div>
+          </div>
+        </ModalDialog>
       ) : null}
 
       {viewerPhotoId ? (
@@ -2312,6 +2524,14 @@ function ClientGalleryWorkspace() {
           onFeedbackChange={(value) =>
             setNoteDrafts((current) => ({ ...current, [viewerPhotoId]: value }))
           }
+          canSave={canDownload}
+          saveBusy={downloads.downloadingPhotoId === viewerPhotoId}
+          saveDisabled={
+            downloads.busy ||
+            downloads.blocked ||
+            downloads.secondsUntilRetry > 0
+          }
+          onSave={(id) => void downloads.downloadSingle(id)}
         />
       ) : null}
     </main>
