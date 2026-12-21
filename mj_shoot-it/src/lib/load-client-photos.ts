@@ -26,3 +26,25 @@ export async function loadClientPhotosForIds(
     "Some photographs could not be loaded. Please try again before continuing.",
   );
 }
+
+/** Every photograph in the gallery (all pages), for saving them one by one. */
+export async function loadAllClientPhotos(
+  galleryId: string,
+): Promise<ClientPhoto[]> {
+  const all: ClientPhoto[] = [];
+  const seen = new Set<string>();
+  let page = 1;
+  let total = Infinity;
+  while (all.length < total) {
+    const response = await listClientPhotos(galleryId, page, 100);
+    const incoming = response.items.filter((photo) => !seen.has(photo.photoId));
+    if (incoming.length === 0) break;
+    for (const photo of incoming) {
+      seen.add(photo.photoId);
+      all.push(photo);
+    }
+    total = response.total;
+    page += 1;
+  }
+  return all;
+}
