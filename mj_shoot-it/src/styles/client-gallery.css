@@ -337,7 +337,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .viewer-zoom {
-    transition: none !important;
+    transition: none;
   }
 }
 
