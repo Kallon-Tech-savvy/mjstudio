@@ -1,6 +1,6 @@
 import { ArrowDown, ImagePlus } from "lucide-react";
 import type { FormEvent } from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Link,
   Navigate,
@@ -24,7 +24,6 @@ import {
   type ClientRecord,
   completePhotoUpload,
   createGalleryAccess,
-  createPhotoUpload,
   deletePhoto,
   type EmailedClientInvitation,
   emailClientInvitation,
@@ -50,7 +49,6 @@ import {
   type StudioSelectedPhoto,
   setStudioPhotoReview,
   updateGallery,
-  uploadPhotoFile,
 } from "@/lib/api";
 import type { PhotoFilters } from "@/lib/collection-filters";
 import { useRetryableLoad } from "@/lib/use-retryable-load";
@@ -61,6 +59,14 @@ import { GalleryPublicationPanel } from "../components/GalleryPublicationPanel";
 import { GalleryTeamAccess } from "../components/GalleryTeamAccess";
 import { GalleryWorkflowOverview } from "../components/GalleryWorkflowOverview";
 import { PortfolioPermissions } from "../components/PortfolioPermissions";
+import { type UploadCounts, UploadSummary } from "../upload/UploadSummary";
+import { apiUploadDeps, uploadTuning } from "../upload/upload-deps";
+import { type EngineItem, runUploads } from "../upload/upload-engine";
+import {
+  browserManifestStore,
+  type ManifestEntry,
+} from "../upload/upload-manifest";
+import { checkUploadFile, fileFingerprintKey } from "../upload/upload-rules";
 
 type GalleryDetail = Record<string, unknown> & {
   name?: string;
@@ -68,20 +74,16 @@ type GalleryDetail = Record<string, unknown> & {
   selectionSubmittedAt?: string | null;
 };
 
-type PhotoUploadItem = {
-  id: string;
-  file: File;
-  status:
-    | "queued"
-    | "uploading"
-    | "unconfirmed"
-    | "processing"
-    | "complete"
-    | "failed";
-  progress: number;
-  photoId?: string;
-  error?: string;
-};
+type PhotoUploadItem = EngineItem;
+
+/** The list shows problems only; finished and waiting photos are in the summary. */
+function needsAttention(item: PhotoUploadItem) {
+  return (
+    item.status === "failed" ||
+    item.status === "unconfirmed" ||
+    (item.status === "processing" && Boolean(item.error))
+  );
+}
 
 function toLocalDateTimeInput(value?: string | null): string {
   if (!value) return "";
@@ -89,18 +91,6 @@ function toLocalDateTimeInput(value?: string | null): string {
   if (Number.isNaN(date.getTime())) return "";
   date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
   return date.toISOString().slice(0, 16);
-}
-
-async function waitForPhotoProcessing(
-  photoId: string,
-): Promise<"active" | "failed" | "timeout"> {
-  const deadline = Date.now() + 60_000;
-  while (Date.now() < deadline) {
-    const { status } = await getStudioPhotoStatus(photoId);
-    if (status === "active" || status === "failed") return status;
-    await new Promise((resolve) => window.setTimeout(resolve, 1000));
-  }
-  return "timeout";
 }
 
 function StudioPhotoViewerModal({
@@ -412,6 +402,71 @@ function PhotographerGalleryWorkspace() {
   const [publishError, setPublishError] = useState("");
   const [checkingUploadId, setCheckingUploadId] = useState<string | null>(null);
   const uploadLock = useRef(false);
+  const uploadAbort = useRef<AbortController | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const manifest = useMemo(() => browserManifestStore(), []);
+  const [savedEntries, setSavedEntries] = useState<ManifestEntry[]>([]);
+  const [manifestReady, setManifestReady] = useState(false);
+  const [skippedCount, setSkippedCount] = useState(0);
+  const [uploadStalled, setUploadStalled] = useState(false);
+  useEffect(() => {
+    if (!galleryId) return;
+    let current = true;
+    setManifestReady(false);
+    void manifest.load(galleryId).then((entries) => {
+      if (!current) return;
+      setSavedEntries(entries);
+      setManifestReady(true);
+    });
+    return () => {
+      current = false;
+    };
+  }, [galleryId, manifest]);
+
+  const batchEntries = useMemo(() => {
+    const merged = new Map(savedEntries.map((entry) => [entry.key, entry]));
+    for (const item of photoUploads) {
+      if (item.status === "failed" && !item.photoId) {
+        merged.delete(item.key);
+        continue;
+      }
+      const done =
+        item.status === "complete" ||
+        (item.status === "processing" && !item.error);
+      merged.set(item.key, {
+        key: item.key,
+        name: item.file.name,
+        photoId: item.photoId,
+        state: done
+          ? "done"
+          : item.status === "queued" || item.status === "uploading"
+            ? "waiting"
+            : "problem",
+      });
+    }
+    return [...merged.values()];
+  }, [savedEntries, photoUploads]);
+
+  useEffect(() => {
+    if (!galleryId || !manifestReady || !batchEntries.length) return;
+    if (batchEntries.every((entry) => entry.state === "done"))
+      void manifest.clear(galleryId);
+    else void manifest.save(galleryId, batchEntries);
+  }, [galleryId, manifest, manifestReady, batchEntries]);
+
+  const refusedCount = photoUploads.filter(
+    (item) => item.status === "failed" && !item.photoId,
+  ).length;
+  const uploadCounts: UploadCounts = {
+    total: batchEntries.length + refusedCount,
+    uploaded: batchEntries.filter((entry) => entry.state === "done").length,
+    waiting: batchEntries.filter((entry) => entry.state === "waiting").length,
+    problems:
+      batchEntries.filter((entry) => entry.state === "problem").length +
+      refusedCount,
+    skipped: skippedCount,
+  };
+
   const publishLock = useRef(false);
   const waitingForPhotos =
     isUploadingPhotos ||
@@ -531,145 +586,30 @@ function PhotographerGalleryWorkspace() {
     }
   }
 
-  const handlePhotoFiles = async (files: FileList | null) => {
-    if (
-      !galleryId ||
-      !gallery ||
-      !files?.length ||
-      uploadLock.current ||
-      isPublishing ||
-      checkingUploadId
-    )
-      return;
-    uploadLock.current = true;
-
-    const uploads = Array.from(files).map(
-      (file): PhotoUploadItem => ({
-        id: crypto.randomUUID(),
-        file,
-        status: file.type.startsWith("image/") ? "queued" : "failed",
-        progress: 0,
-        error: file.type.startsWith("image/")
-          ? undefined
-          : "Choose an image file.",
-      }),
-    );
-    setPhotoUploads((current) => [
-      ...current.filter((item) => item.photoId && item.status !== "complete"),
-      ...uploads,
-    ]);
-    setPhotoUploadError("");
+  const runBatch = async (batch: PhotoUploadItem[]) => {
+    if (!galleryId) return;
+    const controller = new AbortController();
+    uploadAbort.current = controller;
     setIsUploadingPhotos(true);
+    setUploadStalled(false);
     let acceptedUploads = 0;
-
-    for (const upload of uploads) {
-      if (upload.status === "failed") continue;
-      let photoId: string | null = null;
-      let uploadCompleted = false;
-      let completionAttempted = false;
-      try {
-        const capability = await createPhotoUpload(galleryId, upload.file);
-        photoId = capability.photo.id;
-        setPhotoUploads((current) =>
-          current.map((item) =>
-            item.id === upload.id
-              ? { ...item, photoId: capability.photo.id, status: "uploading" }
-              : item,
+    try {
+      const result = await runUploads(
+        batch,
+        apiUploadDeps(galleryId),
+        (id, patch) =>
+          setPhotoUploads((current) =>
+            current.map((item) =>
+              item.id === id ? { ...item, ...patch } : item,
+            ),
           ),
-        );
-        await uploadPhotoFile(capability.upload, upload.file, (progress) => {
-          setPhotoUploads((current) =>
-            current.map((item) =>
-              item.id === upload.id ? { ...item, progress } : item,
-            ),
-          );
-        });
-        setPhotoUploads((current) =>
-          current.map((item) =>
-            item.id === upload.id ? { ...item, status: "processing" } : item,
-          ),
-        );
-        completionAttempted = true;
-        await completePhotoUpload(capability.photo.id);
-        uploadCompleted = true;
-        acceptedUploads += 1;
-        const processingStatus = await waitForPhotoProcessing(
-          capability.photo.id,
-        );
-        if (processingStatus === "failed") {
-          setPhotoUploads((current) =>
-            current.map((item) =>
-              item.id === upload.id
-                ? {
-                    ...item,
-                    status: "failed",
-                    error:
-                      "Photo processing failed. Your original has been kept. Remove this upload to try again.",
-                  }
-                : item,
-            ),
-          );
-        } else if (processingStatus === "active") {
-          setPhotoUploads((current) =>
-            current.map((item) =>
-              item.id === upload.id
-                ? { ...item, status: "complete", progress: 100 }
-                : item,
-            ),
-          );
-        } else {
-          setPhotoUploads((current) =>
-            current.map((item) =>
-              item.id === upload.id
-                ? {
-                    ...item,
-                    status: "processing",
-                    error:
-                      "Upload received. Processing is taking longer than expected; refresh shortly.",
-                  }
-                : item,
-            ),
-          );
-        }
-      } catch (caughtError) {
-        const errorMessage =
-          caughtError instanceof Error
-            ? caughtError.message
-            : "Unable to upload this photo.";
-        let recovered = false;
-        if (photoId) {
-          // A lost transfer or completion response does not prove the photo was rejected.
-          try {
-            recovered =
-              (await getStudioPhotoStatus(photoId)).status === "active";
-          } catch {
-            /* Keep the upload for explicit reconciliation. */
-          }
-          if (recovered && !uploadCompleted) acceptedUploads += 1;
-        }
-        setPhotoUploads((current) =>
-          current.map((item) =>
-            item.id === upload.id
-              ? {
-                  ...item,
-                  status: recovered
-                    ? "complete"
-                    : photoId
-                      ? completionAttempted
-                        ? "processing"
-                        : "unconfirmed"
-                      : "failed",
-                  progress: recovered ? 100 : item.progress,
-                  error: recovered
-                    ? undefined
-                    : photoId
-                      ? `${completionAttempted ? "Upload confirmation" : "Upload transfer"} was interrupted. Check this upload before choosing the file again. ${errorMessage}`
-                      : errorMessage,
-                }
-              : item,
-          ),
-        );
-      }
+        controller.signal,
+        uploadTuning(),
+      );
+      acceptedUploads = result.accepted;
+      setUploadStalled(result.stalled);
+    } finally {
+      uploadAbort.current = null;
     }
 
     try {
@@ -704,6 +644,105 @@ function PhotographerGalleryWorkspace() {
       setIsUploadingPhotos(false);
       uploadLock.current = false;
     }
+  };
+
+  const handlePhotoFiles = async (files: FileList | null) => {
+    if (
+      !galleryId ||
+      !gallery ||
+      !files?.length ||
+      uploadLock.current ||
+      isPublishing ||
+      checkingUploadId
+    )
+      return;
+    uploadLock.current = true;
+
+    const saved = new Map(savedEntries.map((entry) => [entry.key, entry]));
+    let skipped = 0;
+    const uploads: PhotoUploadItem[] = [];
+    for (const file of Array.from(files)) {
+      const key = fileFingerprintKey(file);
+      const check = checkUploadFile(file);
+      if (!check.ok) {
+        uploads.push({
+          id: crypto.randomUUID(),
+          key,
+          file,
+          mimeType: file.type,
+          status: "failed",
+          progress: 0,
+          error: check.reason,
+        });
+        continue;
+      }
+      const earlier = saved.get(key);
+      if (earlier?.state === "done") {
+        skipped += 1;
+        continue;
+      }
+      uploads.push({
+        id: crypto.randomUUID(),
+        key,
+        file,
+        mimeType: check.mimeType,
+        status: "queued",
+        progress: 0,
+        photoId: earlier?.photoId,
+      });
+    }
+    setSkippedCount(skipped);
+    setPhotoUploads((current) => [
+      ...current.filter(
+        (item) =>
+          item.status === "queued" ||
+          (item.photoId && item.status !== "complete"),
+      ),
+      ...uploads,
+    ]);
+    setPhotoUploadError("");
+    await runBatch(uploads);
+  };
+
+  const continueUploads = async () => {
+    const held = photoUploads.filter((item) => item.status === "queued");
+    if (!held.length) {
+      fileInput.current?.click();
+      return;
+    }
+    if (uploadLock.current || isPublishing || checkingUploadId) return;
+    uploadLock.current = true;
+    // Photos the dropped connection left unconfirmed are tried again too: the
+    // engine first asks whether they already arrived, so nothing is sent twice.
+    const retry = photoUploads.filter(
+      (item) =>
+        item.status === "unconfirmed" ||
+        (item.status === "processing" && Boolean(item.error)),
+    );
+    const batch = [...held, ...retry].map((item) => ({
+      ...item,
+      status: "queued" as const,
+      error: undefined,
+    }));
+    const ids = new Set(batch.map((item) => item.id));
+    setPhotoUploads((current) =>
+      current.map((item) =>
+        ids.has(item.id)
+          ? { ...item, status: "queued", error: undefined }
+          : item,
+      ),
+    );
+    await runBatch(batch);
+  };
+
+  const removeWaitingUploads = () => {
+    setPhotoUploads((current) =>
+      current.filter((item) => item.status !== "queued"),
+    );
+    setSavedEntries((current) =>
+      current.filter((entry) => entry.state !== "waiting"),
+    );
+    setUploadStalled(false);
   };
 
   const checkUpload = async (upload: PhotoUploadItem) => {
@@ -1365,10 +1404,13 @@ function PhotographerGalleryWorkspace() {
           <label className="field photo-upload-picker">
             <Icon icon={ImagePlus} size="xl" />
             <span>Select photos to upload</span>
-            <small>JPG, PNG or HEIC. Choose as many as you like.</small>
+            <small>
+              JPEG, PNG or WebP, up to 50 MB each. Choose as many as you like.
+            </small>
             <input
               type="file"
-              accept="image/*"
+              ref={fileInput}
+              accept="image/jpeg,image/png,image/webp"
               multiple
               disabled={
                 isUploadingPhotos || isPublishing || Boolean(checkingUploadId)
@@ -1384,9 +1426,20 @@ function PhotographerGalleryWorkspace() {
               {photoUploadError}
             </div>
           ) : null}
-          {photoUploads.length ? (
+          <UploadSummary
+            counts={uploadCounts}
+            running={isUploadingPhotos}
+            stalled={uploadStalled}
+            heldInMemory={photoUploads.some((item) => item.status === "queued")}
+            disabled={
+              isPublishing || Boolean(checkingUploadId) || isUploadingPhotos
+            }
+            onContinue={() => void continueUploads()}
+            onRemove={removeWaitingUploads}
+          />
+          {photoUploads.some((item) => needsAttention(item)) ? (
             <ul className="list-stack photo-upload-list" aria-live="polite">
-              {photoUploads.map((upload) => (
+              {photoUploads.filter(needsAttention).map((upload) => (
                 <li className="list-row photo-upload-row" key={upload.id}>
                   <div className="photo-upload-details">
                     <strong>{upload.file.name}</strong>

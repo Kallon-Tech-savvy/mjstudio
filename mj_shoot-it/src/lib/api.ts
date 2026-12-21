@@ -744,25 +744,43 @@ type PhotoUploadCapability = {
 
 export async function createPhotoUpload(
   galleryId: string,
-  file: File,
+  file: { name: string; size: number; type: string },
+  mimeType: string = file.type,
 ): Promise<PhotoUploadCapability> {
   return apiRequest<PhotoUploadCapability>(`/galleries/${galleryId}/photos`, {
     method: "POST",
-    body: JSON.stringify({ filename: file.name, mimeType: file.type }),
+    body: JSON.stringify({
+      filename: file.name,
+      mimeType,
+      ...(file.size > 0 ? { fileSize: file.size } : {}),
+    }),
   });
+}
+
+/** A failed transfer to photo storage. `status` is 0 for network failures and timeouts. */
+export class UploadTransferError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly kind: "network" | "timeout" | "http" | "cancelled",
+  ) {
+    super(message);
+    this.name = "UploadTransferError";
+  }
 }
 
 export function uploadPhotoFile(
   capability: PhotoUploadCapability["upload"],
-  file: File,
+  file: Blob,
   onProgress: (progress: number) => void,
+  options: { mimeType?: string; signal?: AbortSignal } = {},
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.open(capability.method, capability.url);
     request.withCredentials = false;
     request.timeout = 120_000;
-    request.setRequestHeader("Content-Type", file.type);
+    request.setRequestHeader("Content-Type", options.mimeType ?? file.type);
     for (const [name, value] of Object.entries(capability.headers ?? {})) {
       request.setRequestHeader(name, value);
     }
@@ -776,21 +794,37 @@ export function uploadPhotoFile(
         resolve();
       } else {
         reject(
-          new Error(
+          new UploadTransferError(
             `Photo storage rejected the upload (HTTP ${request.status}). Try selecting the photo again.`,
+            request.status,
+            "http",
           ),
         );
       }
     };
     request.onerror = () =>
       reject(
-        new Error("Photo upload failed. Check your connection and try again."),
+        new UploadTransferError(
+          "Photo upload failed. Check your connection and try again.",
+          0,
+          "network",
+        ),
       );
     request.ontimeout = () =>
       reject(
-        new Error("Photo upload timed out. Try selecting the photo again."),
+        new UploadTransferError(
+          "Photo upload timed out. Try selecting the photo again.",
+          0,
+          "timeout",
+        ),
       );
-    request.onabort = () => reject(new Error("Photo upload was cancelled."));
+    request.onabort = () =>
+      reject(
+        new UploadTransferError("Photo upload was cancelled.", 0, "cancelled"),
+      );
+    options.signal?.addEventListener("abort", () => request.abort(), {
+      once: true,
+    });
     request.send(file);
   });
 }
