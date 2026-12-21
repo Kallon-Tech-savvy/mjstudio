@@ -42,6 +42,17 @@ async function studio(page: Page) {
             createdAt: "2026-12-01T10:00:00Z",
             deliveredAt: null,
           },
+          {
+            id: "g3",
+            clientId: "c1",
+            name: "Wedding",
+            clientName: "Ama Bangura",
+            publicationStatus: "published",
+            selectionStatus: "submitted",
+            selectedCount: 12,
+            createdAt: "2026-12-02T10:00:00Z",
+            deliveredAt: null,
+          },
         ],
         { total: 15 },
       );
@@ -70,6 +81,14 @@ for (const width of [320, 1280]) {
     await expect(
       page.getByRole("listitem").filter({ hasText: "Baby shoot" }),
     ).toContainText("Draft");
+    await expect(
+      page.getByRole("heading", { name: "Next task", level: 2 }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", {
+        name: "Review selection for Ama Bangura",
+      }),
+    ).toHaveAttribute("href", "/photographer/galleries/g3");
     await expect(page.getByText("unpublished")).toHaveCount(0);
     expect(
       await page.evaluate(

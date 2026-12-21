@@ -1,5 +1,19 @@
-import { ChevronDown, LogOut, Repeat, Settings, UserRound } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  ChevronDown,
+  FolderKanban,
+  LogOut,
+  MessageSquareText,
+  Repeat,
+  Settings,
+  UserRound,
+} from "lucide-react";
+import {
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Icon } from "@/design-system/Icon";
 import {
@@ -31,26 +45,11 @@ const NAV_TABS = [
     match: "/photographer/galleries",
   },
   {
-    to: "/photographer/projects",
-    label: "Projects",
-    match: "/photographer/projects",
-  },
-  {
     to: "/photographer/clients",
     label: "Clients",
     match: "/photographer/clients",
   },
-  {
-    to: "/photographer/inquiries",
-    label: "Inquiries",
-    match: "/photographer/inquiries",
-  },
   { to: "/photographer/team", label: "Team", match: "/photographer/team" },
-  {
-    to: "/photographer/settings",
-    label: "Settings",
-    match: "/photographer/settings",
-  },
 ] as const;
 
 export function StudioShell({
@@ -67,6 +66,7 @@ export function StudioShell({
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const tabsRef = useRef<HTMLElement>(null);
 
   const user = propUser ?? fetchedUser;
@@ -113,21 +113,49 @@ export function StudioShell({
 
   useEffect(() => {
     if (!menuOpen) return;
+    const frame = requestAnimationFrame(() => {
+      menuRef.current
+        ?.querySelector<HTMLElement>('[role="menuitem"]')
+        ?.focus();
+    });
     const handlePointer = (event: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
         setMenuOpen(false);
       }
     };
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenuOpen(false);
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        triggerRef.current?.focus();
+      }
     };
     document.addEventListener("mousedown", handlePointer);
     document.addEventListener("keydown", handleKey);
     return () => {
       document.removeEventListener("mousedown", handlePointer);
       document.removeEventListener("keydown", handleKey);
+      cancelAnimationFrame(frame);
     };
   }, [menuOpen]);
+
+  const handleMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+    const items = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+    );
+    if (items.length === 0) return;
+    event.preventDefault();
+    const currentIndex = items.indexOf(document.activeElement as HTMLElement);
+    const nextIndex =
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? items.length - 1
+          : event.key === "ArrowDown"
+            ? (currentIndex + 1) % items.length
+            : (currentIndex - 1 + items.length) % items.length;
+    items[nextIndex]?.focus();
+  };
 
   // On phones the tabs scroll sideways; keep the current page's tab in view.
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-run on every route change
@@ -201,10 +229,12 @@ export function StudioShell({
 
           <div className="studio-user-menu-wrap" ref={menuRef}>
             <button
+              ref={triggerRef}
               type="button"
               className="studio-user-trigger"
               aria-expanded={menuOpen}
               aria-haspopup="menu"
+              aria-controls="studio-user-menu"
               onClick={() => setMenuOpen((open) => !open)}
             >
               <span className="studio-user-avatar" aria-hidden="true">
@@ -221,14 +251,20 @@ export function StudioShell({
                   {roleMeta.label}
                 </span>
               </span>
-              <Icon icon={ChevronDown} size="xs" />
+              <Icon
+                icon={ChevronDown}
+                size="xs"
+                className="studio-user-trigger-chevron"
+              />
             </button>
 
             {menuOpen ? (
               <div
+                id="studio-user-menu"
                 className="studio-user-dropdown"
                 role="menu"
                 aria-label="Account and role menu"
+                onKeyDown={handleMenuKeyDown}
               >
                 <div className="studio-user-card">
                   <span className="studio-user-avatar" aria-hidden="true">
@@ -270,6 +306,24 @@ export function StudioShell({
                   >
                     <Icon icon={Settings} size="sm" />
                     Settings &amp; role permissions
+                  </Link>
+                  <Link
+                    to="/photographer/projects"
+                    role="menuitem"
+                    className="studio-user-dropdown-item"
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    <Icon icon={FolderKanban} size="sm" />
+                    Projects
+                  </Link>
+                  <Link
+                    to="/photographer/inquiries"
+                    role="menuitem"
+                    className="studio-user-dropdown-item"
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    <Icon icon={MessageSquareText} size="sm" />
+                    Inquiries
                   </Link>
                   <Link
                     to="/photographer/select-studio"

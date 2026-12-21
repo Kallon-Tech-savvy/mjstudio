@@ -587,6 +587,16 @@
   cursor: pointer;
   transition: background-color var(--motion-fast) var(--ease-standard);
 }
+.studio-user-trigger-chevron {
+  color: var(--color-forest);
+  transition:
+    color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-standard) var(--ease-standard);
+}
+.studio-user-trigger[aria-expanded="true"] .studio-user-trigger-chevron {
+  color: var(--brand-dark);
+  transform: rotate(180deg);
+}
 .studio-user-trigger:hover,
 .studio-user-trigger[aria-expanded="true"] {
   background: var(--panel-alt);

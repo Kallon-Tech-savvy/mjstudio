@@ -72,6 +72,18 @@ test("the account menu leads to a profile that explains the role", async ({
 }) => {
   await studio(page, "photographer");
   await page.goto("/photographer/galleries");
+  const workspaceNavigation = page.getByRole("navigation", {
+    name: "Studio workspace navigation",
+  });
+  await expect(
+    workspaceNavigation.getByRole("link", { name: "Settings" }),
+  ).toHaveCount(0);
+  await expect(
+    workspaceNavigation.getByRole("link", { name: "Projects" }),
+  ).toHaveCount(0);
+  await expect(
+    workspaceNavigation.getByRole("link", { name: "Inquiries" }),
+  ).toHaveCount(0);
   await page.getByRole("button", { name: /Alhaji Kallon/ }).click();
   await page.getByRole("menuitem", { name: "Your profile" }).click();
   await expect(page).toHaveURL(/\/photographer\/profile$/);
@@ -266,6 +278,9 @@ for (const width of [320, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     await studio(page);
     await page.goto("/photographer/galleries");
+    const chevron = page.locator(".studio-user-trigger-chevron");
+    await expect(chevron).toHaveCSS("color", "rgb(34, 34, 34)");
+    await expect(chevron).toHaveCSS("transition-property", "color, transform");
     await page.getByRole("button", { name: /Alhaji Kallon/ }).click();
     const menu = page.getByRole("menu", { name: "Account and role menu" });
     const card = menu.locator(".studio-user-card");
@@ -276,7 +291,21 @@ for (const width of [320, 1280]) {
     // The long role description lives on the profile page, not in the menu.
     await expect(menu).not.toContainText("Full control over");
     const items = menu.getByRole("menuitem");
-    await expect(items).toHaveCount(4);
+    await expect(items).toHaveCount(6);
+    await expect(items.first()).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(
+      menu.getByRole("menuitem", { name: "Settings & role permissions" }),
+    ).toBeFocused();
+    await expect(
+      menu.getByRole("menuitem", { name: "Settings & role permissions" }),
+    ).toBeVisible();
+    await expect(
+      menu.getByRole("menuitem", { name: "Projects" }),
+    ).toBeVisible();
+    await expect(
+      menu.getByRole("menuitem", { name: "Inquiries" }),
+    ).toBeVisible();
     for (const item of await items.all()) {
       const box = await item.boundingBox();
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
@@ -286,6 +315,14 @@ for (const width of [320, 1280]) {
     expect((menuBox?.x ?? 0) + (menuBox?.width ?? 0)).toBeLessThanOrEqual(
       width,
     );
+    await expect(chevron).toHaveCSS("color", "rgb(215, 4, 102)");
+    await expect(chevron).toHaveCSS("transform", "matrix(-1, 0, 0, -1, 0, 0)");
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: /Alhaji Kallon/ }),
+    ).toBeFocused();
+    await page.getByRole("button", { name: /Alhaji Kallon/ }).click();
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
       .analyze();

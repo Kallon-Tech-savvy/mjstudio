@@ -57,9 +57,9 @@ function HomePage() {
           <Link to="/review" className="home-nav-link">
             Product review
           </Link>
-          <Link to="/photographer/login" className="home-nav-link">
-            Studio sign in
-          </Link>
+          <ButtonLink to="/photographer/login">
+            Sign In
+          </ButtonLink>
         </nav>
       </header>
 
@@ -445,6 +445,11 @@ function PhotographerDashboardPage() {
   }
 
   const canManageStudio = hasStudioManagerAccess(user?.role);
+  const submittedGalleries = galleries.filter(
+    (gallery) => gallery.selectionStatus === "submitted",
+  );
+  const nextTask = submittedGalleries[0] ?? null;
+  const remainingTasks = submittedGalleries.slice(1);
 
   return (
     <StudioShell
@@ -464,19 +469,79 @@ function PhotographerDashboardPage() {
           </h1>
         </div>
         <div className="header-actions">
-          <Link to="/photographer/galleries" className="primary-button">
+          <Link to="/photographer/galleries" className="secondary-button">
             {canManageStudio ? "Manage galleries" : "Open galleries"}
-          </Link>
-          <Link to="/photographer/projects" className="secondary-button">
-            Projects
-          </Link>
-          <Link to="/photographer/settings" className="secondary-button">
-            Studio settings
           </Link>
         </div>
       </header>
 
       {error ? <div className="error-box">{error}</div> : null}
+
+      <section className="dashboard-next-task panel">
+        <div className="panel-header compact-header">
+          <div>
+            <p className="eyebrow">Needs attention</p>
+            <h2>Next task</h2>
+          </div>
+          {submittedGalleries.length > 0 ? (
+            <span className="tag">{submittedGalleries.length} waiting</span>
+          ) : null}
+        </div>
+
+        {nextTask ? (
+          <div className="dashboard-next-task-main">
+            <div>
+              <h3>
+                {nextTask.clientName ?? nextTask.name}&apos;s selection
+              </h3>
+              <p>
+                {nextTask.selectedCount ?? 0}{" "}
+                {(nextTask.selectedCount ?? 0) === 1
+                  ? "photograph"
+                  : "photographs"}{" "}
+                selected · {nextTask.name}
+              </p>
+            </div>
+            <Link
+              to={`/photographer/galleries/${nextTask.galleryId}`}
+              className="primary-button"
+              aria-label={`Review selection for ${nextTask.clientName ?? nextTask.name}`}
+            >
+              Review selection <Icon icon={ArrowRight} size="sm" />
+            </Link>
+          </div>
+        ) : (
+          <div className="dashboard-next-task-empty">
+            <strong>You&apos;re all caught up.</strong>
+            <span>New client selections will appear here.</span>
+          </div>
+        )}
+
+        {remainingTasks.length > 0 ? (
+          <ul className="dashboard-more-tasks">
+            {remainingTasks.map((gallery) => (
+              <li key={gallery.galleryId}>
+                <div>
+                  <strong>{gallery.clientName ?? gallery.name}</strong>
+                  <small>
+                    {gallery.selectedCount ?? 0}{" "}
+                    {(gallery.selectedCount ?? 0) === 1
+                      ? "photograph"
+                      : "photographs"}{" "}
+                    selected · {gallery.name}
+                  </small>
+                </div>
+                <Link
+                  to={`/photographer/galleries/${gallery.galleryId}`}
+                  className="tiny-link"
+                >
+                  Review <Icon icon={ArrowRight} size="sm" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </section>
 
       <section className="stats-grid">
         <Link to="/photographer/clients" className="panel metric-card">
@@ -491,116 +556,63 @@ function PhotographerDashboardPage() {
         </Link>
       </section>
 
-      <section className="two-column-layout">
-        <div className="panel">
-          <div className="panel-header compact-header">
-            <div>
-              <p className="eyebrow">Needs attention</p>
-              <h2>Selection received</h2>
-            </div>
-            <span className="tag">
-              {
-                galleries.filter(
-                  (gallery) => gallery.selectionStatus === "submitted",
-                ).length
-              }
-            </span>
-          </div>
-          <ul className="list-stack">
-            {galleries.filter(
-              (gallery) => gallery.selectionStatus === "submitted",
-            ).length === 0 ? (
-              <li className="empty-state">
-                You’re all caught up. New client selections will appear here.
-              </li>
-            ) : (
-              galleries
-                .filter((gallery) => gallery.selectionStatus === "submitted")
-                .map((gallery) => (
-                  <li
-                    key={gallery.galleryId}
-                    className="list-row interactive-row"
-                  >
-                    <div>
-                      <strong>{gallery.clientName ?? gallery.name}</strong>
-                      <small>
-                        {gallery.selectedCount ?? 0}{" "}
-                        {gallery.selectedCount === 1
-                          ? "photograph"
-                          : "photographs"}{" "}
-                        selected · {gallery.name}
-                      </small>
-                    </div>
-                    <Link
-                      to={`/photographer/galleries/${gallery.galleryId}`}
-                      className="tiny-link"
-                    >
-                      Review <Icon icon={ArrowRight} size="sm" />
-                    </Link>
-                  </li>
-                ))
-            )}
-          </ul>
+      <section className="dashboard-recent panel">
+        <div className="panel-header compact-header">
+          <h2>Recent galleries</h2>
+          <Link to="/photographer/galleries" className="tiny-link">
+            View all
+          </Link>
         </div>
-
-        <div className="panel">
-          <div className="panel-header compact-header">
-            <h2>Recent galleries</h2>
-            <Link to="/photographer/galleries" className="tiny-link">
-              View all
-            </Link>
-          </div>
-          <ul className="list-stack">
-            {galleries.length === 0 ? (
-              <li className="empty-state">
-                <strong>
-                  {canManageStudio
-                    ? "Your first gallery starts here."
-                    : "No shared galleries yet."}
-                </strong>
-                <span>
-                  {canManageStudio
-                    ? "Set up a private space for clients to review their photographs."
-                    : "Galleries shared with your account by a studio owner or admin will appear here."}
-                </span>
-                <Link to="/photographer/galleries" className="tiny-link">
-                  {canManageStudio ? "Create a gallery" : "View galleries"}
+        <ul className="list-stack">
+          {galleries.length === 0 ? (
+            <li className="empty-state">
+              <strong>
+                {canManageStudio
+                  ? "Your first gallery starts here."
+                  : "No shared galleries yet."}
+              </strong>
+              <span>
+                {canManageStudio
+                  ? "Set up a private space for clients to review their photographs."
+                  : "Galleries shared with your account by a studio owner or admin will appear here."}
+              </span>
+              <Link to="/photographer/galleries" className="tiny-link">
+                {canManageStudio ? "Create a gallery" : "View galleries"}
+              </Link>
+            </li>
+          ) : (
+            galleries.map((gallery) => (
+              <li key={gallery.galleryId} className="list-row">
+                <div>
+                  <strong>{gallery.name}</strong>
+                  <StatusBadge
+                    tone={
+                      gallery.selectionStatus === "submitted"
+                        ? "warning"
+                        : gallery.status === "published"
+                          ? "success"
+                          : "neutral"
+                    }
+                  >
+                    {gallery.deliveredAt
+                      ? "Delivered"
+                      : gallery.selectionStatus === "submitted"
+                        ? "Selection received"
+                        : gallery.status === "published"
+                          ? "Published"
+                          : "Draft"}
+                  </StatusBadge>
+                </div>
+                <Link
+                  to={`/photographer/galleries/${gallery.galleryId}`}
+                  className="tiny-link"
+                >
+                  Open
                 </Link>
               </li>
-            ) : (
-              galleries.map((gallery) => (
-                <li key={gallery.galleryId} className="list-row">
-                  <div>
-                    <strong>{gallery.name}</strong>
-                    <StatusBadge
-                      tone={
-                        gallery.selectionStatus === "submitted"
-                          ? "warning"
-                          : gallery.status === "published"
-                            ? "success"
-                            : "neutral"
-                      }
-                    >
-                      {gallery.deliveredAt
-                        ? "Delivered"
-                        : gallery.selectionStatus === "submitted"
-                          ? "Selection received"
-                          : gallery.status === "published"
-                            ? "Published"
-                            : "Draft"}
-                    </StatusBadge>
-                  </div>
-                  <Link
-                    to={`/photographer/galleries/${gallery.galleryId}`}
-                    className="tiny-link"
-                  >
-                    Open
-                  </Link>
-                </li>
-              ))
-            )}
-          </ul>
-        </div>
+            ))
+          )}
+        </ul>
       </section>
     </StudioShell>
   );
