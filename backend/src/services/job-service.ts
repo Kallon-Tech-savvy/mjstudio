@@ -5,7 +5,7 @@ import { inTransaction } from './service-common.js';
 import { NotFoundError } from '../errors.js';
 
 export const jobPayloadSchemas = {
-  PROCESS_PHOTO_ASSETS: z.object({ photoId: z.string().uuid(), sourceAssetId: z.string().uuid() }).strict(),
+  PROCESS_PHOTO_ASSETS: z.object({ photoId: z.string().uuid(), sourceAssetId: z.string().uuid(), regenerate: z.boolean().optional() }).strict(),
   CLEANUP_PHOTO_ASSETS: z.object({ photoId: z.string().uuid() }).strict(),
   RECONCILE_PHOTO_ASSET: z.object({ assetId: z.string().uuid() }).strict(),
 } as const;
@@ -43,9 +43,42 @@ export class JobService implements JobQueue {
       `INSERT INTO application_jobs (id, job_type, dedupe_key, payload, available_at)
        VALUES ($1, $2, $3, $4::jsonb, COALESCE($5, NOW()))
        ON CONFLICT (job_type, dedupe_key) DO UPDATE
-         SET status = CASE WHEN application_jobs.status = 'failed' THEN 'pending' ELSE application_jobs.status END,
-             attempts = CASE WHEN application_jobs.status = 'failed' THEN 0 ELSE application_jobs.attempts END,
-             available_at = CASE WHEN application_jobs.status = 'failed' THEN COALESCE($5, NOW()) ELSE application_jobs.available_at END,
+         SET payload = CASE
+               WHEN application_jobs.status IN ('completed', 'failed') THEN EXCLUDED.payload
+               ELSE application_jobs.payload
+             END,
+             status = CASE
+               WHEN application_jobs.status IN ('completed', 'failed') THEN 'pending'
+               ELSE application_jobs.status
+             END,
+             attempts = CASE
+               WHEN application_jobs.status IN ('completed', 'failed') THEN 0
+               ELSE application_jobs.attempts
+             END,
+             locked_until = CASE
+               WHEN application_jobs.status IN ('completed', 'failed') THEN NULL
+               ELSE application_jobs.locked_until
+             END,
+             lock_token = CASE
+               WHEN application_jobs.status IN ('completed', 'failed') THEN NULL
+               ELSE application_jobs.lock_token
+             END,
+             failed_at = CASE
+               WHEN application_jobs.status IN ('completed', 'failed') THEN NULL
+               ELSE application_jobs.failed_at
+             END,
+             completed_at = CASE
+               WHEN application_jobs.status IN ('completed', 'failed') THEN NULL
+               ELSE application_jobs.completed_at
+             END,
+             last_error = CASE
+               WHEN application_jobs.status IN ('completed', 'failed') THEN NULL
+               ELSE application_jobs.last_error
+             END,
+             available_at = CASE
+               WHEN application_jobs.status IN ('completed', 'failed') THEN COALESCE($5, NOW())
+               ELSE application_jobs.available_at
+             END,
              updated_at = NOW()
        RETURNING id, payload`,
       [job.id ?? this.createId(), job.type, identity, JSON.stringify(parsed.data), job.availableAt ?? null]);

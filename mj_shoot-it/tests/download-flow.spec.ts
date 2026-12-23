@@ -68,51 +68,27 @@ for (const width of [390, 1440]) {
         await expect(status).toContainText(
           released ? "Released" : "Not released yet",
         );
-        await expect(status.locator(".primary-button")).toBeInViewport();
-        await page
-          .getByText("Selection and retouch guidance", { exact: true })
-          .click();
-        await page
-          .getByText("How optional photographer review works", { exact: true })
-          .click();
-        await expect(
-          page
-            .getByRole("navigation", { name: "Your gallery journey" })
-            .locator('[aria-current="step"]'),
-        ).toHaveText(released ? "4Final photographs" : "3Photographer review");
-        await page
-          .getByText("Selection and retouch guidance", { exact: true })
-          .click();
         if (released) {
-          const action = status.getByRole("link", {
-            name:
-              permission === "view_download"
-                ? "Download final photos"
-                : "View final photos",
-            exact: true,
-          });
-          if (width === 390 && permission === "view_download")
-            await page.screenshot({ path: "/tmp/mjstudio-download-entry.png" });
-          await action.click();
           if (permission === "view_download") {
-            await expect(
-              page.getByRole("button", { name: "Download all", exact: true }),
-            ).toBeVisible();
+            const action = status.getByRole("button", {
+              name: /Download final photos/,
+            });
+            if (width === 390)
+              await page.screenshot({
+                path: "/tmp/mjstudio-download-entry.png",
+              });
             const received = page.waitForEvent("download");
-            await page
-              .getByRole("button", {
-                name: "Download photograph 1",
-                exact: true,
-              })
-              .click();
-            expect((await received).suggestedFilename()).toBe(
-              "synthetic-final.txt",
-            );
-            await expect(page.getByLabel("Download progress")).toContainText(
-              "1 of 1",
+            await action.click();
+            expect((await received).suggestedFilename()).toMatch(
+              /^photograph-1/,
             );
             expect(downloads).toHaveLength(1);
           } else {
+            const action = status.getByRole("link", {
+              name: "View final photos",
+              exact: true,
+            });
+            await action.click();
             await expect(
               page.getByRole("button", { name: /Download/ }),
             ).toHaveCount(0);
@@ -125,9 +101,15 @@ for (const width of [390, 1440]) {
           }
         } else {
           if (permission === "view_download") {
-            await status
-              .getByRole("link", { name: "Download photos", exact: true })
-              .click();
+            const action = status.getByRole("button", {
+              name: /Download photos/,
+            });
+            const received = page.waitForEvent("download");
+            await action.click();
+            expect((await received).suggestedFilename()).toMatch(
+              /^photograph-1/,
+            );
+            expect(downloads).toHaveLength(1);
           } else {
             await expect(
               status.getByRole("button", { name: "Download final photos" }),
@@ -136,13 +118,13 @@ for (const width of [390, 1440]) {
             await status
               .getByRole("link", { name: "View delivery status" })
               .click();
+            await expect(
+              page.getByRole("heading", {
+                name: "Your photographs are being prepared",
+              }),
+            ).toBeVisible();
+            expect(downloads).toHaveLength(0);
           }
-          await expect(
-            page.getByRole("heading", {
-              name: "Your photographs are being prepared",
-            }),
-          ).toBeVisible();
-          expect(downloads).toHaveLength(0);
         }
         expect(
           await page.evaluate(
@@ -209,9 +191,8 @@ test("checking for release reveals downloads without losing a saved favourite", 
     .click();
   await status.getByRole("button", { name: "Refresh delivery status" }).click();
   await expect(
-    status.getByRole("link", { name: "Download final photos", exact: true }),
+    status.getByRole("button", { name: /Download final photos/ }),
   ).toBeVisible();
-  await expect(status.getByRole("status")).toContainText("ready to download");
   await expect(
     page.getByRole("button", { name: "Selected photograph 1", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");

@@ -72,7 +72,7 @@ async function workspace(page: Page, options: { slow?: boolean } = {}) {
   return log;
 }
 
-test("a big batch goes three at a time and ends as one line", async ({
+test("a big batch goes eight at a time and ends as one line", async ({
   page,
 }) => {
   const log = await workspace(page);
@@ -83,7 +83,8 @@ test("a big batch goes three at a time and ends as one line", async ({
     "12 of 12 uploaded",
   );
   expect(log.puts).toBe(12);
-  expect(log.maxActive).toBe(3);
+  expect(log.maxActive).toBeGreaterThanOrEqual(4);
+  expect(log.maxActive).toBeLessThanOrEqual(8);
   expect(
     log.bodies.every((b) => (b as { fileSize: number }).fileSize > 0),
   ).toBe(true);

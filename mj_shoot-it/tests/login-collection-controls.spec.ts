@@ -92,7 +92,9 @@ for (const rememberMe of [false, true]) {
     });
     await hide.press("Space");
     await expect(password).toHaveAttribute("type", "password");
-    const remember = page.getByRole("checkbox", { name: "Keep me signed in" });
+    const remember = page.getByRole("checkbox", {
+      name: "Remember me (7 days)",
+    });
     await expect(remember).not.toBeChecked();
     if (rememberMe) await remember.check();
     expect(

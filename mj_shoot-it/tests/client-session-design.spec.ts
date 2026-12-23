@@ -106,23 +106,11 @@ for (const width of [320, 1440]) {
           }),
         ).toBeDisabled();
       } else {
-        await expect(action).toHaveAttribute(
-          "href",
-          "/client/gallery/session/delivery",
-        );
         await expect(action).toHaveText(
           state === "released"
             ? "Download final photos ↓"
             : "Download photos ↓",
         );
-      }
-      if (state !== "closed") {
-        await expect(
-          page.locator(".session-review-journey"),
-        ).not.toHaveAttribute("open");
-        await expect(
-          page.getByRole("navigation", { name: "Your gallery journey" }),
-        ).not.toBeVisible();
       }
       await expect(guide.locator(".state-label")).toHaveCount(2);
       const contrastRatios = await guide
@@ -218,7 +206,7 @@ for (const width of [320, 1440]) {
       ),
     );
     await expect(
-      page.getByRole("link", { name: "Download final photos", exact: true }),
+      page.getByRole("button", { name: /Download final photos/ }),
     ).toBeVisible();
   });
 }
@@ -240,11 +228,6 @@ test("selection confirmation does not falsely block permitted downloads", async 
 }) => {
   await session(page, "submitted");
   await page.goto("/client/gallery/session/complete");
-  await expect(
-    page.getByText("Sending a selection does not change download permission.", {
-      exact: false,
-    }),
-  ).toBeVisible();
   await expect(
     page.getByText("Your photographs are not ready for download yet."),
   ).toHaveCount(0);

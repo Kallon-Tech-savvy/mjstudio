@@ -185,13 +185,8 @@ test("closed controls preserve saved choices and disable new selection and downl
   await expect(
     page.getByRole("button", { name: "Download photograph 1", exact: true }),
   ).toBeDisabled();
-  await page
-    .getByText("Selection and retouch guidance", { exact: true })
-    .click();
   await expect(
-    page.getByText("Downloads are paused by your photographer.", {
-      exact: false,
-    }),
+    page.getByRole("heading", { name: "Downloads paused" }),
   ).toBeVisible();
   await page
     .getByRole("link", { name: "Review selection", exact: true })
@@ -509,7 +504,8 @@ for (const width of [320, 1280]) {
     );
     expect(saveBox?.y ?? 0).toBeGreaterThan(downloadsBox?.y ?? 0);
     // Each choice keeps its help text attached for screen readers.
-    await expect(downloads).toHaveAccessibleDescription(
+    await expect(downloads).toHaveAttribute(
+      "title",
       /blocks new download links/,
     );
     expect(

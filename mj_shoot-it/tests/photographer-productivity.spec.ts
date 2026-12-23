@@ -112,14 +112,14 @@ for (const width of [320, 1440]) {
       await workspace(page, state);
       const guidance = page.getByRole("navigation", { name: "Gallery setup" });
       const next = guidance.getByRole("link", {
-        name: `Next: ${action}`,
+        name: action,
         exact: true,
       });
       await expect(next).toHaveAttribute("href", href);
       await expect(guidance.locator(".primary-button")).toHaveCount(1);
       if (state === "processing") {
         await expect(
-          page.getByRole("button", { name: "Publish for client review" }),
+          page.getByRole("button", { name: "Publish", exact: true }),
         ).toBeDisabled();
         await expect(
           guidance.getByRole("link", { name: "Photographs Next" }),
@@ -134,7 +134,6 @@ for (const width of [320, 1440]) {
           "open",
           "",
         );
-        await expect(guidance).toContainText("a final set is optional");
       }
       if (state === "prepared") {
         await expect(
@@ -180,12 +179,12 @@ test("filtering to no results preserves the gallery setup count", async ({
     .getByRole("button", { name: "Apply filters", exact: true })
     .click();
   await expect(
-    page.getByText("No photographs match these filters.", { exact: false }),
+    page.getByText("No matching photographs.", { exact: false }),
   ).toBeVisible();
   await expect(
-    guidance.getByRole("link", { name: "Next: Client access", exact: true }),
+    guidance.getByRole("link", { name: "Client access", exact: true }),
   ).toBeVisible();
   await expect(
-    guidance.getByRole("link", { name: "Next: Photographs", exact: true }),
+    guidance.getByRole("link", { name: "Photographs", exact: true }),
   ).toHaveCount(0);
 });

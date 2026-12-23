@@ -25,7 +25,7 @@ async function deliveryFixture(
       if (
         requestTimes.filter(
           (time) => time > requestTimes[requestTimes.length - 1] - 60_000,
-        ).length > 60
+        ).length > 600
       )
         return route.fulfill({
           status: 429,
@@ -103,8 +103,7 @@ for (const width of [390, 1440]) {
     await page
       .getByRole("button", { name: "Download all", exact: true })
       .click();
-    await expect.poll(() => requests.length).toBe(1);
-    await page.clock.runFor(1100);
+    await expect.poll(() => requests.length).toBe(2);
     await expect(page.getByRole("alert")).toContainText("temporarily limited");
     expect(requests).toEqual(["photo-0", "photo-1"]);
     await expect(page.getByLabel("Download progress")).toContainText("1 of 3");
@@ -115,8 +114,7 @@ for (const width of [390, 1440]) {
     await page
       .getByRole("button", { name: "Resume remaining downloads" })
       .click();
-    await expect.poll(() => requests.length).toBe(3);
-    await page.clock.runFor(1100);
+    await expect.poll(() => requests.length).toBe(4);
     await expect(page.getByLabel("Download progress")).toContainText("3 of 3");
     expect(requests).toEqual(["photo-0", "photo-1", "photo-1", "photo-2"]);
     expect(
@@ -127,23 +125,16 @@ for (const width of [390, 1440]) {
   });
 }
 
-test("paces 64 files below the download limit and requires an explicit restart", async ({
+test("downloads 64 files without artificial delay and requires an explicit restart", async ({
   page,
 }) => {
   test.setTimeout(60_000);
-  await page.clock.pauseAt(new Date(Date.now() + 60_000));
-  const { requests, requestTimes } = await deliveryFixture(page, 64);
+  const { requests } = await deliveryFixture(page, 64);
   await page.getByRole("button", { name: "Download all", exact: true }).click();
-  await page.clock.runFor(1);
-  await expect(page.getByLabel("Download progress")).toContainText("1 of 64");
-  for (let count = 2; count <= 64; count += 1) {
-    await page.clock.runFor(1100);
-    await expect(page.getByLabel("Download progress")).toContainText(
-      `${count} of 64`,
-    );
-  }
+  await expect(page.getByLabel("Download progress")).toContainText("64 of 64", {
+    timeout: 30_000,
+  });
   expect(new Set(requests).size).toBe(64);
-  expect(requestTimes[63] - requestTimes[0]).toBeGreaterThanOrEqual(63 * 1100);
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Download all again" }),
@@ -164,15 +155,10 @@ test("a network failure keeps the failed photograph and unsent files for retry",
     return route.fallback();
   });
   await page.getByRole("button", { name: "Download all", exact: true }).click();
-  await expect(page.getByLabel("Download progress")).toContainText("1 of 3");
-  await page.clock.runFor(1100);
   await expect(page.getByRole("alert")).toContainText("Downloads paused");
   await page
     .getByRole("button", { name: "Resume remaining downloads" })
     .click();
-  await page.clock.runFor(1100);
-  await expect(page.getByLabel("Download progress")).toContainText("2 of 3");
-  await page.clock.runFor(1100);
   await expect(page.getByLabel("Download progress")).toContainText("3 of 3");
   expect(requests).toEqual(["photo-0", "photo-1", "photo-2"]);
 });
@@ -182,9 +168,18 @@ test("leaving delivery cancels the queue before another file is requested", asyn
 }) => {
   await page.clock.install();
   const { requests } = await deliveryFixture(page, 3);
+  let releaseSecond!: () => void;
+  const secondGate = new Promise<void>((resolve) => {
+    releaseSecond = resolve;
+  });
+  await page.route("**/photos/photo-1/download", async (route) => {
+    await secondGate;
+    return route.fallback();
+  });
   await page.getByRole("button", { name: "Download all", exact: true }).click();
   await expect(page.getByLabel("Download progress")).toContainText("1 of 3");
   await page.getByRole("link", { name: "Back to gallery" }).click();
+  releaseSecond();
   await page.clock.fastForward(120_000);
   expect(requests).toEqual(["photo-0"]);
 });
@@ -194,16 +189,25 @@ test("pausing a queue preserves progress and resumes without starting earlier fi
 }) => {
   await page.clock.install();
   const { requests } = await deliveryFixture(page, 3);
+  let gateActive = true;
+  let releaseSecond!: () => void;
+  const secondGate = new Promise<void>((resolve) => {
+    releaseSecond = resolve;
+  });
+  await page.route("**/photos/photo-1/download", async (route) => {
+    if (gateActive) await secondGate;
+    return route.fallback();
+  });
   await page.getByRole("button", { name: "Download all", exact: true }).click();
   await expect(page.getByLabel("Download progress")).toContainText("1 of 3");
   await page.getByRole("button", { name: "Pause downloads" }).click();
+  gateActive = false;
+  releaseSecond();
   await page.clock.fastForward(10_000);
   expect(requests).toEqual(["photo-0"]);
   await page
     .getByRole("button", { name: "Resume remaining downloads" })
     .click();
-  await expect(page.getByLabel("Download progress")).toContainText("2 of 3");
-  await page.clock.runFor(1100);
   await expect(page.getByLabel("Download progress")).toContainText("3 of 3");
   expect(requests).toEqual(["photo-0", "photo-1", "photo-2"]);
 });

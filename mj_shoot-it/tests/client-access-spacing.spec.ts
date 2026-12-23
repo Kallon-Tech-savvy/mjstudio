@@ -11,7 +11,7 @@ for (const width of [320, 390, 768, 1440]) {
       );
       const panel = page.locator(".client-access-shell .auth-panel");
       const heading = page.getByRole("heading", {
-        name: "Your gallery is just a step away.",
+        name: "Open gallery",
       });
       await expect(heading).toBeVisible();
       const spacing = await panel.evaluate((element) => {

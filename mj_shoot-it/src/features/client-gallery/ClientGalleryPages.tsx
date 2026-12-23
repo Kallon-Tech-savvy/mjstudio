@@ -246,27 +246,25 @@ function DownloadThankYouModal({
 }) {
   if (!downloaded) return null;
   return (
-    <ModalDialog
-      className="confirm-backdrop"
-      label="Thank you for downloading"
-      onRequestClose={onClose}
+    <aside
+      className="thank-you-popup confirm-sheet thank-you-sheet panel"
+      aria-label="Download started"
+      aria-live="polite"
     >
-      <div className="confirm-sheet thank-you-sheet panel" aria-live="polite">
-        <p className="eyebrow">Download started</p>
-        <h2>Thank you for downloading!</h2>
-        <p
-          className="muted"
-          title="Your photograph is saving directly to your device."
-        >
-          <strong>{downloaded.filename}</strong>
-        </p>
-        <div className="confirm-actions">
-          <button type="button" className="primary-button" onClick={onClose}>
-            Continue
-          </button>
-        </div>
+      <p className="eyebrow">Download started</p>
+      <h2>Thank you for downloading!</h2>
+      <p
+        className="muted"
+        title="Your photograph is saving directly to your device."
+      >
+        <strong>{downloaded.filename}</strong>
+      </p>
+      <div className="confirm-actions">
+        <button type="button" className="primary-button" onClick={onClose}>
+          Continue
+        </button>
       </div>
-    </ModalDialog>
+    </aside>
   );
 }
 
@@ -842,6 +840,9 @@ function ClientSelectionReviewPage() {
     canDownload,
   );
 
+  const selectionFinalLocked =
+    deliveryIsReleased && selectionStatus === "submitted";
+
   const handleRemove = async (photoId: string) => {
     if (
       !galleryId ||
@@ -849,7 +850,7 @@ function ClientSelectionReviewPage() {
       isSubmitting ||
       loading ||
       loadError ||
-      deliveryIsReleased ||
+      selectionFinalLocked ||
       !selectionEnabled
     )
       return;
@@ -890,7 +891,7 @@ function ClientSelectionReviewPage() {
       loading ||
       loadError ||
       selectedPhotoIds.size === 0 ||
-      deliveryIsReleased ||
+      selectionFinalLocked ||
       !selectionEnabled
     )
       return;
@@ -1079,7 +1080,7 @@ function ClientSelectionReviewPage() {
                   disabled={
                     Boolean(removingPhotoId) ||
                     isSubmitting ||
-                    deliveryIsReleased ||
+                    selectionFinalLocked ||
                     !selectionEnabled
                   }
                   aria-label={`Remove photograph ${photo.position + 1} from your selection`}
@@ -1092,7 +1093,7 @@ function ClientSelectionReviewPage() {
         )}
 
         <div className="selection-review-actions">
-          {deliveryIsReleased ? (
+          {selectionFinalLocked ? (
             <output className="muted" aria-live="polite">
               Final photographs released. Selection is locked.
             </output>
@@ -1741,6 +1742,8 @@ function ClientGalleryWorkspace() {
   );
 
   // Sending picks happens right here: one button, one short confirmation.
+  const selectionFinalLocked =
+    deliveryIsReleased && selectionStatus === "submitted";
   const [confirmSend, setConfirmSend] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
@@ -1750,7 +1753,7 @@ function ClientGalleryWorkspace() {
       !galleryId ||
       sending ||
       selectedPhotoIds.size === 0 ||
-      deliveryIsReleased ||
+      selectionFinalLocked ||
       !selectionEnabled
     )
       return;
@@ -1810,7 +1813,12 @@ function ClientGalleryWorkspace() {
   }, [saveAllStage]);
 
   const handleSelectionToggle = async (photoId: string) => {
-    if (!galleryId || savingPhotoId || deliveryIsReleased || !selectionEnabled)
+    if (
+      !galleryId ||
+      savingPhotoId ||
+      selectionFinalLocked ||
+      !selectionEnabled
+    )
       return;
 
     const wasSelected = selectedPhotoIds.has(photoId);
@@ -2165,7 +2173,7 @@ function ClientGalleryWorkspace() {
                           }
                           disabled={
                             Boolean(savingPhotoId) ||
-                            deliveryIsReleased ||
+                            selectionFinalLocked ||
                             !selectionEnabled
                           }
                           aria-pressed={selected}
@@ -2432,14 +2440,14 @@ function ClientGalleryWorkspace() {
               <Link
                 to={`/client/gallery/${galleryId}/selection`}
                 className={`selection-review-link ${
-                  selectionEnabled && !deliveryIsReleased
+                  selectionEnabled && !selectionFinalLocked
                     ? "secondary-button"
                     : "primary-button"
                 }`}
               >
                 Review selection
               </Link>
-              {selectionEnabled && !deliveryIsReleased ? (
+              {selectionEnabled && !selectionFinalLocked ? (
                 <button
                   type="button"
                   className="primary-button"
@@ -2507,7 +2515,7 @@ function ClientGalleryWorkspace() {
           actionError={error}
           selectionSaving={Boolean(savingPhotoId)}
           selectionConfirmed={choiceFeedback.confirmed === viewerPhotoId}
-          selectionLocked={deliveryIsReleased}
+          selectionLocked={selectionFinalLocked}
           selectionEnabled={selectionEnabled}
           requestChanges={requestChanges}
           onSelectToggle={(id) => void handleSelectionToggle(id)}

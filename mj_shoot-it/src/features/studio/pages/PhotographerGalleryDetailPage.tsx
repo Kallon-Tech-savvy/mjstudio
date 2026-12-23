@@ -2081,6 +2081,7 @@ function PhotographerGalleryWorkspace() {
                   <input
                     id="setting-downloads"
                     type="checkbox"
+                    title="Off blocks new download links."
                     checked={downloadsEnabled}
                     onChange={(event) =>
                       setDownloadsEnabled(event.target.checked)

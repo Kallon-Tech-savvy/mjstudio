@@ -57,7 +57,7 @@ function HomePage() {
           <Link to="/review" className="home-nav-link">
             Product review
           </Link>
-          <ButtonLink to="/photographer/login">Sign In</ButtonLink>
+          <ButtonLink to="/photographer/login">Studio sign in</ButtonLink>
         </nav>
       </header>
 

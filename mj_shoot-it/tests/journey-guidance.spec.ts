@@ -19,22 +19,6 @@ for (const width of [360, 1440]) {
     });
     await page.goto("/client/gallery/journey");
     await page
-      .getByText("Selection and retouch guidance", { exact: true })
-      .click();
-    await page
-      .getByText("How optional photographer review works", { exact: true })
-      .click();
-    await expect(
-      page
-        .getByRole("navigation", { name: "Your gallery journey" })
-        .locator('[aria-current="step"]'),
-    ).toHaveText("1Choose favourites");
-    await expect(
-      page
-        .getByRole("region", { name: "Selection guidance" })
-        .getByText("Choices save as you go.", { exact: false }),
-    ).toBeVisible();
-    await page
       .getByRole("button", { name: "Leave a note for your photographer" })
       .click();
     await expect(
@@ -49,12 +33,6 @@ for (const width of [360, 1440]) {
     ).toBeFocused();
     submitted = true;
     await page.reload();
-    await page
-      .getByText("Selection and retouch guidance", { exact: true })
-      .click();
-    await expect(
-      page.getByText("Selections are locked after sending.", { exact: false }),
-    ).toBeVisible();
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,

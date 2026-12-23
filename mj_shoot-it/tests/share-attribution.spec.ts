@@ -114,10 +114,17 @@ test("message drafts note their channel and still open with the link only", asyn
   page,
 }) => {
   const notes = await issue(page);
-  const nav = page.getByRole("navigation", { name: "Share invitation" });
+  const whatsapp = page.getByRole("link", {
+    name: "WhatsApp link",
+    exact: true,
+  });
+  const nav = page.getByRole("navigation", { name: "More share options" });
   await expect(nav).toBeVisible();
-  for (const name of ["WhatsApp", "Text message", "Email"]) {
-    const link = nav.getByRole("link", { name, exact: true });
+  for (const link of [
+    whatsapp,
+    nav.getByRole("link", { name: "Text message", exact: true }),
+    nav.getByRole("link", { name: "Email", exact: true }),
+  ]) {
     const href = (await link.getAttribute("href")) ?? "";
     expect(decodeURIComponent(href)).toContain(secret);
     expect(decodeURIComponent(href)).not.toContain(pin);
@@ -149,7 +156,7 @@ test("the device share sheet shares the link without the PIN and notes the chann
     };
   });
   const notes = await issue(page);
-  const share = page.getByRole("button", { name: "Share link…" });
+  const share = page.getByRole("button", { name: "Share…" });
   await share.click(); // cancelled: nothing shared, nothing noted
   await page.waitForTimeout(300);
   expect(notes).toEqual([]);

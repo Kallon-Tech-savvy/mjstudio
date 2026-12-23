@@ -89,10 +89,7 @@ test("retries an incomplete load and restores the submitted selection", async ({
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Selected photograph 1", exact: true }),
-  ).toBeDisabled();
-  await expect(
-    page.getByText("Selection sent. Browse the gallery or leave a note."),
-  ).toBeVisible();
+  ).toBeEnabled();
   await expect(
     page.getByRole("button", { name: "Try again", exact: true }),
   ).toHaveCount(0);
@@ -134,20 +131,12 @@ test("retries delivery independently without resetting a saved choice", async ({
   await expect(
     page.getByRole("button", { name: "Selected photograph 1", exact: true }),
   ).toBeEnabled();
-  await page
-    .getByText("Selection and retouch guidance", { exact: true })
-    .click();
-  await expect(
-    page
-      .getByRole("region", { name: "Selection guidance" })
-      .getByText("Choices save as you go.", { exact: false }),
-  ).toBeVisible();
   await expect(page.getByText("Your choices are saved.")).toBeVisible();
   const before = photoLoads;
   failed = false;
   await page.getByRole("button", { name: "Check delivery again" }).click();
   await expect(
-    page.getByRole("link", { name: "Download final photos" }),
+    page.getByRole("button", { name: /Download final photos/ }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Selected photograph 1", exact: true }),

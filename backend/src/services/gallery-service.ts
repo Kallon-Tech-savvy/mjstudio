@@ -163,18 +163,23 @@ LEFT JOIN LATERAL (
           [galleryId],
         );
         if (photos.rows.length > 0) {
-          await transaction.query(
-            `UPDATE photo_assets SET processing_status = 'pending', updated_at = NOW()
-              WHERE photo_id = ANY($1::uuid[]) AND type IN ('preview', 'thumbnail') AND state = 'current'`,
-            [photos.rows.map((row) => row.photo_id)],
-          );
           for (const row of photos.rows) {
             await transaction.query(
               `INSERT INTO application_jobs (id, job_type, dedupe_key, payload, available_at)
                VALUES ($1, 'PROCESS_PHOTO_ASSETS', $2, $3::jsonb, NOW())
                ON CONFLICT (job_type, dedupe_key) DO UPDATE
-                 SET status = 'pending', attempts = 0, available_at = NOW(), updated_at = NOW()`,
-              [this.createId(), row.source_asset_id, JSON.stringify({ photoId: row.photo_id, sourceAssetId: row.source_asset_id })],
+                 SET payload = EXCLUDED.payload,
+                     status = 'pending',
+                     attempts = 0,
+                     locked_until = NULL,
+                     lock_token = NULL,
+                     failed_at = NULL,
+                     completed_at = NULL,
+                     last_error = NULL,
+                     available_at = NOW(),
+                     updated_at = NOW()
+               WHERE application_jobs.status IN ('completed', 'failed')`,
+              [this.createId(), row.source_asset_id, JSON.stringify({ photoId: row.photo_id, sourceAssetId: row.source_asset_id, regenerate: true })],
             );
           }
         }

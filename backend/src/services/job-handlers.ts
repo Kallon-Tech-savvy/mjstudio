@@ -18,7 +18,7 @@ export class ProcessPhotoAssetsHandler implements JobHandler<'PROCESS_PHOTO_ASSE
   constructor(private readonly processor: ImageProcessor, private readonly storage: AssetStorage) {}
 
   async execute(job: ClaimedJob<'PROCESS_PHOTO_ASSETS'>, transaction: Transaction) {
-    const { photoId, sourceAssetId } = job.payload;
+    const { photoId, sourceAssetId, regenerate } = job.payload;
     const source = await transaction.query<{ gallery_id: string; storage_key: string; upload_status: string; state: string; deleted_at: Date | null }>(
       `SELECT p.gallery_id, pa.storage_key, pa.upload_status, pa.state, p.deleted_at
          FROM photos p JOIN photo_assets pa ON pa.photo_id = p.id
@@ -42,13 +42,39 @@ export class ProcessPhotoAssetsHandler implements JobHandler<'PROCESS_PHOTO_ASSE
         const existing = await transaction.query<{ id: string; upload_status: string; processing_status: string; state: string }>(
           `SELECT id, upload_status, processing_status, state FROM photo_assets
             WHERE photo_id = $1 AND type = $2 AND state = 'current' FOR UPDATE`, [photoId, derivative.type]);
+        const existingReady = existing.rows[0]?.upload_status === 'uploaded' && existing.rows[0]?.processing_status === 'ready';
+        if (existingReady && !regenerate) continue;
+
+        if (regenerate && existingReady && existing.rows[0]) {
+          // Keep the prior current derivative intact until the replacement is generated and verified.
+          const newAssetId = randomUUID();
+          const destinationKey = `${derivative.key}-${newAssetId}`;
+          generatedKeys.push(destinationKey);
+          const generated = derivative.type === 'preview'
+            ? await this.processor.createPreview(sourceRow.storage_key, destinationKey, { watermark: watermarkEnabled })
+            : await this.processor.createThumbnail(sourceRow.storage_key, destinationKey, { watermark: watermarkEnabled });
+          const verified = await this.storage.verifyObject(destinationKey);
+          if (!verified || verified.fileSize <= 0 || verified.width <= 0 || verified.height <= 0 || verified.mimeType !== generated.mimeType) {
+            throw new PermanentJobError(`Generated ${derivative.type} did not pass object verification.`);
+          }
+          await transaction.query(
+            "UPDATE photo_assets SET state = 'superseded', updated_at = NOW() WHERE id = $1 AND state = 'current'",
+            [existing.rows[0].id],
+          );
+          await transaction.query(
+            `INSERT INTO photo_assets (id, photo_id, type, state, storage_key, upload_status, processing_status, mime_type, file_size, width, height)
+             VALUES ($1, $2, $3, 'current', $4, 'uploaded', 'ready', $5, $6, $7, $8)`,
+            [newAssetId, photoId, derivative.type, destinationKey, verified.mimeType, verified.fileSize, verified.width, verified.height],
+          );
+          continue;
+        }
+
         // A replacement must not reuse a superseded row's unique storage key.
         // Reuse this candidate key across rolled-back attempts, avoiding orphan growth.
         // Keep the version beside the legacy file, not beneath it: local adapters
         // cannot use an existing object as a directory.
         const destinationKey = `${derivative.key}-${existing.rows[0]?.id ?? sourceAssetId}`;
         let assetId: string | undefined = existing.rows[0]?.id;
-        if (existing.rows[0]?.upload_status === 'uploaded' && existing.rows[0]?.processing_status === 'ready') continue;
         if (existing.rows[0]) {
           await transaction.query(
             "UPDATE photo_assets SET state = 'superseded', updated_at = NOW() WHERE id = $1 AND state = 'current'",

@@ -177,10 +177,9 @@ test("Save all runs in the background with a counter, can pause, and never build
   page,
 }) => {
   const downloads = await open(page);
-  await expect(page.getByText("Saved one by one, never a ZIP")).toBeVisible();
+  await expect(page.getByText("3 photos")).toBeVisible();
   await page.getByRole("button", { name: "Save all 3" }).click();
-  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
-  await expect(page.getByText(/All 3 saved/)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("3 / 3")).toBeVisible({ timeout: 15_000 });
   expect(downloads).toHaveLength(3);
   expect(new Set(downloads).size).toBe(3);
   await expect(

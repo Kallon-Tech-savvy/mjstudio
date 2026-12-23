@@ -103,6 +103,15 @@ textarea {
   margin-top: 24px;
 }
 
+.thank-you-popup {
+  position: fixed;
+  right: clamp(16px, 3vw, 28px);
+  bottom: clamp(16px, 3vw, 28px);
+  z-index: 40;
+  width: min(360px, calc(100vw - 32px));
+  box-shadow: var(--shadow);
+}
+
 .thank-you-sheet {
   display: grid;
   gap: 16px;

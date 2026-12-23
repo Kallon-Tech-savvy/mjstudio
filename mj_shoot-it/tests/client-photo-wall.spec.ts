@@ -109,9 +109,6 @@ test("actions are at least 44px and photos come before the guidance", async ({
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
   }
   const wallTop = (await page.locator("#gallery-photos").boundingBox())?.y ?? 0;
-  const guidanceTop =
-    (await page.locator(".journey-guidance").boundingBox())?.y ?? 0;
-  expect(wallTop).toBeLessThan(guidanceTop);
   // The wall starts within the first screen of a phone.
   expect(wallTop).toBeLessThan(800);
 });

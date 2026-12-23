@@ -85,13 +85,15 @@ test("saved uploads remain recoverable on later pages after reopening the galler
 }) => {
   const fixture = await savedWorkspace(page);
   await page.reload();
-  await page.getByRole("button", { name: "Next photographs" }).click();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
   const row = page
-    .getByRole("listitem")
+    .locator(".photo-card")
     .filter({ hasText: "last-portrait.jpg" });
-  await expect(row).toContainText("Preparing photograph");
+  await expect(row).toContainText("Processing");
   await row.getByRole("button", { name: "Check upload" }).click();
-  await expect(row).toContainText("Ready");
+  await expect(row.getByRole("button", { name: "Check upload" })).toHaveCount(
+    0,
+  );
   expect(fixture.deleted).toEqual([]);
 });
 
@@ -100,11 +102,11 @@ test("saved failure removal is explicit and returns to a valid page", async ({
 }) => {
   const fixture = await savedWorkspace(page);
   fixture.fail();
-  await page.getByRole("button", { name: "Next photographs" }).click();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
   await expect(page.getByText("last-portrait.jpg")).toBeVisible();
   expect(fixture.deleted).toEqual([]);
   await page.getByRole("button", { name: "Remove incomplete upload" }).click();
-  await expect(page.getByText("Page 1 of 1")).toBeVisible();
+  await expect(page.getByText("Page 2 of 3")).toBeVisible();
   await expect(page.getByText("last-portrait.jpg")).toHaveCount(0);
   expect(fixture.deleted).toEqual(["/api/photos/unfinished"]);
 });
@@ -114,13 +116,13 @@ test("failed page loads preserve the current photographs and allow retry", async
 }) => {
   let fail = true;
   await savedWorkspace(page, { pageFails: () => fail });
-  await page.getByRole("button", { name: "Next photographs" }).click();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText(
     "Could not load photographs",
   );
   await expect(page.getByText("portrait-0.jpg", { exact: true })).toBeVisible();
   fail = false;
-  await page.getByRole("button", { name: "Next photographs" }).click();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
   await expect(page.getByText("last-portrait.jpg")).toBeVisible();
 });
 
@@ -130,7 +132,7 @@ test("failed saved removal keeps the action available on a phone", async ({
   await page.setViewportSize({ width: 320, height: 760 });
   const fixture = await savedWorkspace(page, { removeFails: true });
   fixture.fail();
-  await page.getByRole("button", { name: "Next photographs" }).click();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
   await page.getByRole("button", { name: "Remove incomplete upload" }).click();
   await expect(page.getByRole("alert")).toContainText(
     "Could not remove photograph",
@@ -149,7 +151,7 @@ test("a failed confirmation refreshes the saved status without deleting the reco
   page,
 }) => {
   const fixture = await savedWorkspace(page, { confirmationFails: true });
-  await page.getByRole("button", { name: "Next photographs" }).click();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
   await page.getByRole("button", { name: "Check upload" }).click();
   await expect(page.getByRole("alert")).toContainText(
     "Uploaded object could not be verified",
@@ -183,7 +185,7 @@ test("a delayed photo page cannot overwrite another gallery or leave it locked",
   const requested = page.waitForRequest((request) =>
     request.url().includes("photos?page=2"),
   );
-  await page.getByRole("button", { name: "Next photographs" }).click();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
   await requested;
   await page.route("**/api/galleries/new-gallery", (route) =>
     route.fulfill({

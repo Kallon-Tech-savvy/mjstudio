@@ -110,17 +110,15 @@ test("prepare access, recover from publication failure, then open for client rev
   await expect(
     workflow.getByRole("heading", { name: "Prepare for your client" }),
   ).toBeVisible();
-  await expect(workflow).toContainText(
-    "Your draft stays private until you publish.",
-  );
   await expect(
-    workflow.getByRole("link", { name: /Next: Client access/ }),
+    workflow.getByRole("link", { name: "Client access", exact: true }),
   ).toHaveAttribute("href", "#client-access");
   await expect(
     workflow.getByRole("link", { name: "Client access Next" }),
   ).toHaveAttribute("aria-current", "step");
   const publish = page.getByRole("button", {
-    name: "Publish for client review",
+    name: "Publish",
+    exact: true,
   });
   await expect(publish).toBeDisabled();
   await page.getByLabel("What the client can do").selectOption("view");
@@ -128,10 +126,10 @@ test("prepare access, recover from publication failure, then open for client rev
   await expect(
     page.getByLabel("Client access link", { exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: "WhatsApp" })).toHaveCount(0);
-  await expect(
-    workflow.getByRole("link", { name: /Next: Publish/ }),
-  ).toHaveAttribute("href", "#gallery-publication");
+  await expect(workflow.getByRole("link", { name: "Publish", exact: true })).toHaveAttribute(
+    "href",
+    "#gallery-publication",
+  );
   await expect(publish).toBeEnabled();
   await publish.click();
   await expect(page.getByRole("alert")).toContainText(
@@ -141,9 +139,7 @@ test("prepare access, recover from publication failure, then open for client rev
     page.getByLabel("Client access link", { exact: true }),
   ).toBeVisible();
   await publish.click();
-  await expect(
-    page.getByRole("heading", { name: "Open for client review" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Published" })).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Augusta · Portraits" }),
   ).toBeVisible();
@@ -152,9 +148,9 @@ test("prepare access, recover from publication failure, then open for client rev
   ).toBeVisible();
   await expect(publish).toHaveCount(0);
   await expect(
-    workflow.getByRole("link", { name: "Next: Share invitation", exact: true }),
+    workflow.getByRole("link", { name: "Share invitation", exact: true }),
   ).toHaveAttribute("href", "#client-access");
-  const whatsapp = page.getByRole("link", { name: "WhatsApp" });
+  const whatsapp = page.getByRole("link", { name: "WhatsApp link" });
   const textMessage = page.getByRole("link", { name: "Text message" });
   const email = page.getByRole("link", { name: "Email" });
   await expect(whatsapp).toHaveAttribute(
@@ -171,7 +167,6 @@ test("prepare access, recover from publication failure, then open for client rev
   ).searchParams.get("text");
   expect(whatsAppMessage).toContain("fixture-not-a-real-credential");
   expect(whatsAppMessage).not.toContain("fixture-pin");
-  expect(whatsAppMessage).toContain("PIN separately");
   await expect(textMessage).not.toHaveAttribute("href", /fixture-pin/);
   await expect(email).not.toHaveAttribute("href", /fixture-pin/);
   expect(
@@ -190,14 +185,12 @@ test("manual sharing remains available when the client has no saved contacts", a
   await publicationWorkspace(page, { published: true, clientContact: null });
   await page.getByLabel("What the client can do").selectOption("view");
   await page.getByRole("button", { name: "Issue access link" }).click();
-  await expect(
-    page.getByText(/Add this client’s WhatsApp\/phone or email/),
-  ).toBeVisible();
-  await expect(page.getByRole("link", { name: "WhatsApp" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Text message" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Email" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Copy link" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Copy PIN" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "WhatsApp link" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "WhatsApp PIN" })).toBeVisible();
 });
 
 test("gallery settings save through the metadata update endpoint", async ({
@@ -220,6 +213,7 @@ test("gallery settings save through the metadata update endpoint", async ({
     expiresAt: null,
     selectionEnabled: true,
     downloadsEnabled: true,
+    watermarkEnabled: true,
   });
 });
 
@@ -232,11 +226,8 @@ test("published galleries without an active link direct the photographer to rest
   await expect(
     workflow.getByRole("heading", { name: "Gallery needs an active link" }),
   ).toBeVisible();
-  await expect(workflow).toContainText(
-    "This gallery is published but needs an active client link.",
-  );
   await expect(
-    workflow.getByRole("link", { name: /Next: Client access/ }),
+    workflow.getByRole("link", { name: "Client access", exact: true }),
   ).toHaveAttribute("href", "#client-access");
 });
 

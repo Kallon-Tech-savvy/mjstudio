@@ -191,9 +191,10 @@ for (const width of [320, 390, 768, 1440]) {
       await page
         .getByRole("button", { name: "Refresh delivery status", exact: true })
         .click();
-      await page
-        .getByRole("link", { name: "Download final photos", exact: true })
-        .click();
+      await expect(
+        page.getByRole("button", { name: /Download final photos/ }),
+      ).toBeVisible();
+      await page.goto("/client/gallery/bounds/delivery");
       await page.addStyleTag({ content: `html { font-size: ${textSize}px; }` });
       await expect(
         page.getByRole("heading", { name: "Your Final Photographs" }),

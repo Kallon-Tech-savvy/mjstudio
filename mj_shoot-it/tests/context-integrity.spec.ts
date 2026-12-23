@@ -186,7 +186,7 @@ test("an upload completing after navigation cannot replace the new gallery libra
     page.getByText("current-gallery-photo.jpg", { exact: true }),
   ).toBeVisible();
   const completed = page.waitForResponse((r) =>
-    r.url().includes("/api/galleries/old/photos?page=1&limit=20"),
+    r.url().includes("/api/galleries/old/photos?page=1&limit=8"),
   );
   release();
   await completed;
@@ -428,13 +428,16 @@ test("a failed photograph load is an alert and closing restores its opener", asy
   await expect(opener).toBeFocused();
 });
 
-test("submitted choices stay visibly locked inside the viewer while notes remain available", async ({
+test("submitted choices stay visibly locked inside the viewer after final release while notes remain available", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await fixture(page);
   await page.route("**/api/client/galleries/old/selection", (route) =>
     route.fulfill({ json: { data: { status: "submitted", items: [] } } }),
+  );
+  await page.route("**/api/client/galleries/old/delivery", (route) =>
+    route.fulfill({ json: { data: { isReleased: true, items: [] } } }),
   );
   await page.reload();
   await page

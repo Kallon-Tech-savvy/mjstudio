@@ -1,6 +1,8 @@
 import express from 'express';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('dotenv', () => ({ default: { config: () => ({}) } }));
 import { deploymentReadiness, inspectDatabaseReadiness, type DeploymentChecks, initializationDiagnostic } from '../src/infrastructure/deployment-readiness.js';
 import { PendingMigrationsError } from '../src/db/readiness.js';
 import { createServerlessApp } from '../src/infrastructure/serverless-app.js';
