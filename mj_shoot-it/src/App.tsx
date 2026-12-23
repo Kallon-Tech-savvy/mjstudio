@@ -57,9 +57,7 @@ function HomePage() {
           <Link to="/review" className="home-nav-link">
             Product review
           </Link>
-          <ButtonLink to="/photographer/login">
-            Sign In
-          </ButtonLink>
+          <ButtonLink to="/photographer/login">Sign In</ButtonLink>
         </nav>
       </header>
 
@@ -211,19 +209,18 @@ function PhotographerLoginPage() {
           disabled={isSubmitting}
           minLength={8}
         />
-        <label className="remember-login">
+        <label
+          className="remember-login"
+          title="Keep me signed in for 7 days on this device. Leave unchecked on shared devices."
+        >
           <input
             disabled={isSubmitting}
             type="checkbox"
             checked={rememberMe}
             onChange={(event) => setRememberMe(event.target.checked)}
-            aria-describedby="remember-login-help"
           />
-          Keep me signed in
+          Remember me (7 days)
         </label>
-        <p id="remember-login-help" className="field-help">
-          Up to 30 days on this device. Leave unchecked on shared devices.
-        </p>
 
         {error ? (
           <div
@@ -491,9 +488,7 @@ function PhotographerDashboardPage() {
         {nextTask ? (
           <div className="dashboard-next-task-main">
             <div>
-              <h3>
-                {nextTask.clientName ?? nextTask.name}&apos;s selection
-              </h3>
+              <h3>{nextTask.clientName ?? nextTask.name}&apos;s selection</h3>
               <p>
                 {nextTask.selectedCount ?? 0}{" "}
                 {(nextTask.selectedCount ?? 0) === 1

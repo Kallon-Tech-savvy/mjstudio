@@ -1,6 +1,12 @@
 import { Image } from "lucide-react";
+import { useState } from "react";
 import { Icon } from "@/design-system/Icon";
+import {
+  distributeIntoColumns,
+  useColumnCount,
+} from "@/features/client-gallery/photo-wall";
 import type {
+  PhotoRecord,
   StudioDeliveryDetails,
   StudioFeedback,
   StudioSelectedPhoto,
@@ -317,56 +323,120 @@ export function StudioPhotoList({
   busy = false,
   onCheck,
   onRemove,
+  onOpenPhoto,
 }: {
-  photos: import("@/lib/api").PhotoRecord[];
+  photos: PhotoRecord[];
   busy?: boolean;
-  onCheck?: (photo: import("@/lib/api").PhotoRecord) => void;
-  onRemove?: (photo: import("@/lib/api").PhotoRecord) => void;
+  onCheck?: (photo: PhotoRecord) => void;
+  onRemove?: (photo: PhotoRecord) => void;
+  onOpenPhoto?: (photo: PhotoRecord) => void;
 }) {
-  return (
-    <ul className="list-stack spaced-list">
-      {photos.length === 0 ? (
+  const [wallElement, setWallElement] = useState<HTMLDivElement | null>(null);
+  const wallColumns = useColumnCount(wallElement);
+
+  if (photos.length === 0) {
+    return (
+      <ul className="list-stack spaced-list">
         <li className="empty-state">
           No photos have been added to this gallery yet.
         </li>
-      ) : (
-        photos.map((photo) => (
-          <li key={photo.photoId} className="list-row saved-photo-row">
-            <Icon icon={Image} size="md" className="saved-photo-icon" />
-            <div>
-              <strong>{photo.filename}</strong>
-              <small>
-                {photo.status === "failed"
-                  ? "This upload needs attention. Remove it to choose the file again."
-                  : photo.status === "processing"
-                    ? "Preparing photograph"
-                    : photo.status && photo.status !== "active"
-                      ? "Upload needs checking"
-                      : "Ready"}
-              </small>
-            </div>
-            {photo.status === "failed" && onRemove ? (
-              <button
-                className="secondary-button"
-                type="button"
-                disabled={busy}
-                onClick={() => onRemove(photo)}
-              >
-                Remove incomplete upload
-              </button>
-            ) : photo.status && photo.status !== "active" && onCheck ? (
-              <button
-                className="secondary-button"
-                type="button"
-                disabled={busy}
-                onClick={() => onCheck(photo)}
-              >
-                Check upload
-              </button>
-            ) : null}
-          </li>
-        ))
-      )}
-    </ul>
+      </ul>
+    );
+  }
+
+  return (
+    <div
+      ref={setWallElement}
+      className="photo-grid client-photo-grid photo-wall"
+    >
+      {distributeIntoColumns(photos, wallColumns, (photo) =>
+        photo.thumbnail &&
+        photo.thumbnail.width > 0 &&
+        photo.thumbnail.height > 0
+          ? photo.thumbnail.width / photo.thumbnail.height
+          : 4 / 3,
+      ).map((column, columnIndex) => (
+        <div
+          // biome-ignore lint/suspicious/noArrayIndexKey: columns are positional by design
+          key={columnIndex}
+          className="photo-wall-column"
+        >
+          {column.map((photo) => {
+            const position = photo.position ?? 0;
+            const aspect =
+              photo.thumbnail &&
+              photo.thumbnail.width > 0 &&
+              photo.thumbnail.height > 0
+                ? `${photo.thumbnail.width} / ${photo.thumbnail.height}`
+                : "4 / 3";
+            const isReady = photo.status === "active" || !photo.status;
+            return (
+              <article key={photo.photoId} className="photo-card panel">
+                {photo.thumbnail && isReady ? (
+                  <button
+                    type="button"
+                    className="photo-thumb"
+                    style={{ aspectRatio: aspect }}
+                    onClick={() => onOpenPhoto?.(photo)}
+                    aria-label={`Open photograph ${position + 1} (${photo.filename})`}
+                  >
+                    <img
+                      src={photo.thumbnail.url}
+                      alt={photo.filename}
+                      width={photo.thumbnail.width}
+                      height={photo.thumbnail.height}
+                      loading="lazy"
+                      decoding="async"
+                      draggable={false}
+                      className="protected-image"
+                      onContextMenu={(event) => event.preventDefault()}
+                      onDragStart={(event) => event.preventDefault()}
+                    />
+                  </button>
+                ) : (
+                  <div
+                    className="photo-thumb photo-placeholder"
+                    style={{ aspectRatio: aspect }}
+                  >
+                    <Icon icon={Image} size="md" className="saved-photo-icon" />
+                  </div>
+                )}
+                <div className="photo-meta">
+                  <strong>{photo.filename}</strong>
+                  <small>
+                    {photo.status === "failed"
+                      ? "Failed"
+                      : photo.status === "processing"
+                        ? "Processing"
+                        : photo.status && photo.status !== "active"
+                          ? "Check"
+                          : `#${position + 1}`}
+                  </small>
+                </div>
+                {photo.status === "failed" && onRemove ? (
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onRemove(photo)}
+                  >
+                    Remove incomplete upload
+                  </button>
+                ) : photo.status && photo.status !== "active" && onCheck ? (
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onCheck(photo)}
+                  >
+                    Check upload
+                  </button>
+                ) : null}
+              </article>
+            );
+          })}
+        </div>
+      ))}
+    </div>
   );
 }

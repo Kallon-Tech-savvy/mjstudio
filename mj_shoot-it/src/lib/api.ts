@@ -70,6 +70,7 @@ export type GalleryRecord = {
   permission?: "view" | "view_download";
   selectionEnabled?: boolean;
   downloadsEnabled?: boolean;
+  watermarkEnabled?: boolean;
   createdAt?: string;
   [key: string]: unknown;
 };
@@ -199,6 +200,8 @@ export type PhotoRecord = {
   mimeType?: string;
   status?: string;
   position?: number;
+  thumbnail?: PhotoRepresentation;
+  preview?: PhotoRepresentation;
   [key: string]: unknown;
 };
 
@@ -226,6 +229,7 @@ export type ClientSelection = {
   id: string;
   status: "draft" | "submitted";
   submittedAt?: string | null;
+  voterCount?: number;
   createdAt: string;
   updatedAt: string;
   items: ClientSelectionItem[];
@@ -686,6 +690,7 @@ export async function updateGallery(
     expiresAt?: string | null;
     selectionEnabled?: boolean;
     downloadsEnabled?: boolean;
+    watermarkEnabled?: boolean;
   },
 ): Promise<GalleryRecord> {
   return normalizeGallery(
@@ -1207,12 +1212,14 @@ export async function submitSelection(galleryId: string): Promise<{
   status: "submitted";
   submittedAt: string;
   selectedCount: number;
+  voterCount?: number;
 }> {
   return apiRequest<{
     id: string;
     status: "submitted";
     submittedAt: string;
     selectedCount: number;
+    voterCount?: number;
   }>(`/client/galleries/${galleryId}/selection/submit`, {
     method: "POST",
   });

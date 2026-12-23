@@ -17,38 +17,33 @@ export function GalleryPublicationPanel({
   error,
   onPublish,
 }: Props) {
+  const requirementHint =
+    !published && (!hasPhotos || !hasAccess || waitingForPhotos)
+      ? [
+          !hasPhotos && "Add at least one photograph",
+          !hasAccess && "Prepare an access link and PIN",
+          waitingForPhotos && "Resolve uploads still being checked",
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : undefined;
+
   return (
     <section
       className="gallery-publication-panel"
       aria-labelledby="publication-title"
       aria-busy={busy}
     >
-      <h2 id="publication-title">
-        {published ? "Open for client review" : "Prepare, then invite them in."}
+      <h2
+        id="publication-title"
+        title={
+          published
+            ? "Clients with an active link and PIN can review this gallery."
+            : "Your draft stays private until you publish it."
+        }
+      >
+        {published ? "Published" : "Publish gallery"}
       </h2>
-      <p className="muted">
-        {published
-          ? "Clients with an active link and PIN can review this gallery."
-          : "Your draft stays private until you publish it."}
-      </p>
-      {!published && (!hasPhotos || !hasAccess || waitingForPhotos) ? (
-        <p id="publication-requirements" className="field-help">
-          Before publishing:{" "}
-          {[
-            !hasPhotos && "add at least one photograph",
-            !hasAccess && "prepare an access link and PIN",
-            waitingForPhotos && "resolve uploads still being checked",
-          ]
-            .filter(Boolean)
-            .join("; ")}
-          .
-        </p>
-      ) : null}
-      {waitingForPhotos ? (
-        <output>
-          Uploads are still being checked. Resolve them before publishing.
-        </output>
-      ) : null}
       {error ? (
         <p className="error-box" role="alert">
           {error}
@@ -58,18 +53,14 @@ export function GalleryPublicationPanel({
         <button
           className="primary-button"
           type="button"
-          aria-describedby={
-            !hasPhotos || !hasAccess || waitingForPhotos
-              ? "publication-requirements"
-              : undefined
-          }
+          title={requirementHint}
           disabled={busy || !hasPhotos || !hasAccess || waitingForPhotos}
           onClick={onPublish}
         >
-          {busy ? "Publishing…" : "Publish for client review"}
+          {busy ? "Publishing…" : "Publish"}
         </button>
       ) : (
-        <output>Published · ready to share your link and PIN.</output>
+        <output>Live</output>
       )}
     </section>
   );

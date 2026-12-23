@@ -174,13 +174,56 @@ export class CatalogService {
     if (!membership.rows[0]) throw new NotFoundError('GALLERY_NOT_FOUND', 'Gallery not found.');
     const [items, count] = await Promise.all([
       this.database.query(
-        `SELECT id, gallery_id AS "galleryId", filename, status, position, created_at AS "createdAt"
-           FROM photos WHERE gallery_id = $1 AND deleted_at IS NULL
-             AND strpos(lower(filename), lower($4)) > 0 AND ($5 = 'all' OR status = $5)
-           ORDER BY ${photoOrder[options.sort]} LIMIT $2 OFFSET $3`, [galleryId, limit, offset, options.q, options.status]),
+        `SELECT p.id, p.gallery_id AS "galleryId", p.filename, p.status, p.position, p.created_at AS "createdAt",
+                thumb.storage_key AS "thumbnailStorageKey", thumb.width AS "thumbnailWidth",
+                thumb.height AS "thumbnailHeight", thumb.mime_type AS "thumbnailMimeType",
+                prev.storage_key AS "previewStorageKey", prev.width AS "previewWidth",
+                prev.height AS "previewHeight", prev.mime_type AS "previewMimeType"
+           FROM photos p
+           LEFT JOIN photo_assets thumb ON thumb.photo_id = p.id AND thumb.type = 'thumbnail' AND thumb.state = 'current'
+             AND thumb.upload_status = 'uploaded' AND thumb.processing_status = 'ready'
+           LEFT JOIN photo_assets prev ON prev.photo_id = p.id AND prev.type = 'preview' AND prev.state = 'current'
+             AND prev.upload_status = 'uploaded' AND prev.processing_status = 'ready'
+          WHERE p.gallery_id = $1 AND p.deleted_at IS NULL
+            AND strpos(lower(p.filename), lower($4)) > 0 AND ($5 = 'all' OR p.status = $5)
+          ORDER BY ${photoOrder[options.sort]} LIMIT $2 OFFSET $3`, [galleryId, limit, offset, options.q, options.status]),
       this.database.query<{ count: string }>(`SELECT COUNT(*)::text AS count FROM photos WHERE gallery_id = $1 AND deleted_at IS NULL AND strpos(lower(filename), lower($2)) > 0 AND ($3 = 'all' OR status = $3)`, [galleryId, options.q, options.status]),
     ]);
-    return { items: items.rows, total: Number(count.rows[0]?.count ?? 0) };
+    const resolvedItems = await Promise.all(items.rows.map(async (item) => {
+      const base = {
+        id: item.id,
+        galleryId: item.galleryId,
+        filename: item.filename,
+        status: item.status,
+        position: item.position,
+        createdAt: item.createdAt,
+      };
+      if (!this.photoRepresentations) return base;
+      const [thumbnail, preview] = await Promise.all([
+        item.thumbnailStorageKey
+          ? this.photoRepresentations.createView({
+              storageKey: item.thumbnailStorageKey,
+              width: item.thumbnailWidth,
+              height: item.thumbnailHeight,
+              mimeType: item.thumbnailMimeType,
+            }, 600)
+          : undefined,
+        item.previewStorageKey
+          ? this.photoRepresentations.createView({
+              storageKey: item.previewStorageKey,
+              width: item.previewWidth,
+              height: item.previewHeight,
+              mimeType: item.previewMimeType,
+            }, 600)
+          : undefined,
+      ]);
+      return {
+        ...base,
+        ...(thumbnail ? { thumbnail } : {}),
+        ...(preview ? { preview } : {}),
+      };
+    }));
+    return { items: resolvedItems, total: Number(count.rows[0]?.count ?? 0) };
   }
 
   async listSelectedPhotos(actor: PhotographerContext, galleryId: string) {
@@ -231,7 +274,7 @@ export class CatalogService {
   async getClientGallery(client: ClientContext, galleryId: string) {
     if (client.galleryId !== galleryId) throw new NotFoundError('GALLERY_NOT_FOUND', 'Gallery not found.');
     const result = await this.database.query(
-      `SELECT g.id, g.name, g.selection_enabled AS "selectionEnabled", g.downloads_enabled AS "downloadsEnabled", g.expires_at AS "expiresAt", g.published_at AS "publishedAt", c.name AS "clientName"
+      `SELECT g.id, g.name, g.selection_enabled AS "selectionEnabled", g.downloads_enabled AS "downloadsEnabled", g.watermark_enabled AS "watermarkEnabled", g.expires_at AS "expiresAt", g.published_at AS "publishedAt", c.name AS "clientName"
          FROM galleries g JOIN clients c ON c.id = g.client_id
         WHERE g.id = $1 AND g.publication_status = 'published' AND g.archived_at IS NULL
           AND EXISTS (SELECT 1 FROM client_sessions cs JOIN gallery_access ga ON ga.id = cs.gallery_access_id

@@ -8,7 +8,7 @@ import type { InquirySource } from './catalog-service.js';
 
 export type NewClientInput = { name: string; email?: string; phone?: string; preferredContactChannel?: 'none' | 'whatsapp' | 'email'; contactConsentStatus?: 'unknown' | 'opted_in' | 'opted_out'; contactConsentSource?: string; inquirySource?: InquirySource };
 export type CreateGalleryInput = { requestId?: string; clientId?: string; newClient?: NewClientInput; name: string; expiresAt?: Date | null };
-export type UpdateGalleryInput = { name?: string; expiresAt?: Date | null; selectionEnabled?: boolean; downloadsEnabled?: boolean };
+export type UpdateGalleryInput = { name?: string; expiresAt?: Date | null; selectionEnabled?: boolean; downloadsEnabled?: boolean; watermarkEnabled?: boolean };
 
 export class GalleryService {
   constructor(private readonly database: Database, private readonly createId: () => string = randomUUID) {}
@@ -107,6 +107,7 @@ export class GalleryService {
       `SELECT g.id, g.studio_id AS "studioId", g.client_id AS "clientId", g.name,
               g.workflow_status AS "workflowStatus", g.publication_status AS "publicationStatus",
               g.selection_enabled AS "selectionEnabled", g.downloads_enabled AS "downloadsEnabled",
+              g.watermark_enabled AS "watermarkEnabled",
               g.expires_at AS "expiresAt", g.published_at AS "publishedAt", g.archived_at AS "archivedAt",
               c.name AS "clientName",
               ga.selection_status AS "selectionStatus",
@@ -134,19 +135,53 @@ LEFT JOIN LATERAL (
   async update(actor: PhotographerContext, galleryId: string, input: UpdateGalleryInput) {
     const membership = await resolveGalleryMembership(this.database, actor, galleryId);
     ensureGalleryPermission(actor, membership, membership.galleryRole, 'gallery.update');
-    if (input.name === undefined && input.expiresAt === undefined && input.selectionEnabled === undefined && input.downloadsEnabled === undefined) throw new ValidationError('INVALID_GALLERY_DATA', 'At least one editable gallery field is required.');
+    if (input.name === undefined && input.expiresAt === undefined && input.selectionEnabled === undefined && input.downloadsEnabled === undefined && input.watermarkEnabled === undefined) throw new ValidationError('INVALID_GALLERY_DATA', 'At least one editable gallery field is required.');
     if (input.expiresAt && input.expiresAt <= new Date()) throw new ValidationError('INVALID_GALLERY_DATA', 'Expiration must be in the future.');
-    const result = await this.database.query(
-      `UPDATE galleries SET name = COALESCE($3, name), expires_at = CASE WHEN $4 THEN $5 ELSE expires_at END,
-              selection_enabled = COALESCE($6, selection_enabled), downloads_enabled = COALESCE($7, downloads_enabled),
-              updated_at = NOW()
-        WHERE id = $1 AND studio_id = $2 AND archived_at IS NULL
-        RETURNING id, name, expires_at AS "expiresAt", workflow_status AS "workflowStatus", publication_status AS "publicationStatus",
-                  selection_enabled AS "selectionEnabled", downloads_enabled AS "downloadsEnabled"`,
-      [galleryId, actor.studioId, input.name === undefined ? null : validateGalleryName(input.name), input.expiresAt !== undefined, input.expiresAt ?? null, input.selectionEnabled ?? null, input.downloadsEnabled ?? null],
-    );
-    if (!result.rows[0]) throw new ConflictError('INVALID_GALLERY_STATE', 'Archived galleries cannot be updated.');
-    return result.rows[0];
+    const result = await inTransaction(this.database, async (transaction) => {
+      const previous = await transaction.query<{ watermark_enabled: boolean }>(
+        'SELECT watermark_enabled FROM galleries WHERE id = $1 AND studio_id = $2 AND archived_at IS NULL FOR UPDATE',
+        [galleryId, actor.studioId],
+      );
+      if (!previous.rows[0]) throw new ConflictError('INVALID_GALLERY_STATE', 'Archived galleries cannot be updated.');
+      const updated = await transaction.query(
+        `UPDATE galleries SET name = COALESCE($3, name), expires_at = CASE WHEN $4 THEN $5 ELSE expires_at END,
+                selection_enabled = COALESCE($6, selection_enabled), downloads_enabled = COALESCE($7, downloads_enabled),
+                watermark_enabled = COALESCE($8, watermark_enabled),
+                updated_at = NOW()
+          WHERE id = $1 AND studio_id = $2 AND archived_at IS NULL
+          RETURNING id, name, expires_at AS "expiresAt", workflow_status AS "workflowStatus", publication_status AS "publicationStatus",
+                    selection_enabled AS "selectionEnabled", downloads_enabled AS "downloadsEnabled", watermark_enabled AS "watermarkEnabled"`,
+        [galleryId, actor.studioId, input.name === undefined ? null : validateGalleryName(input.name), input.expiresAt !== undefined, input.expiresAt ?? null, input.selectionEnabled ?? null, input.downloadsEnabled ?? null, input.watermarkEnabled ?? null],
+      );
+      if (!updated.rows[0]) throw new ConflictError('INVALID_GALLERY_STATE', 'Archived galleries cannot be updated.');
+      if (input.watermarkEnabled !== undefined && input.watermarkEnabled !== previous.rows[0].watermark_enabled) {
+        const photos = await transaction.query<{ photo_id: string; source_asset_id: string }>(
+          `SELECT p.id AS photo_id, pa.id AS source_asset_id
+             FROM photos p
+             JOIN photo_assets pa ON pa.photo_id = p.id AND pa.type = 'original' AND pa.state = 'current' AND pa.upload_status = 'uploaded'
+            WHERE p.gallery_id = $1 AND p.deleted_at IS NULL`,
+          [galleryId],
+        );
+        if (photos.rows.length > 0) {
+          await transaction.query(
+            `UPDATE photo_assets SET processing_status = 'pending', updated_at = NOW()
+              WHERE photo_id = ANY($1::uuid[]) AND type IN ('preview', 'thumbnail') AND state = 'current'`,
+            [photos.rows.map((row) => row.photo_id)],
+          );
+          for (const row of photos.rows) {
+            await transaction.query(
+              `INSERT INTO application_jobs (id, job_type, dedupe_key, payload, available_at)
+               VALUES ($1, 'PROCESS_PHOTO_ASSETS', $2, $3::jsonb, NOW())
+               ON CONFLICT (job_type, dedupe_key) DO UPDATE
+                 SET status = 'pending', attempts = 0, available_at = NOW(), updated_at = NOW()`,
+              [this.createId(), row.source_asset_id, JSON.stringify({ photoId: row.photo_id, sourceAssetId: row.source_asset_id })],
+            );
+          }
+        }
+      }
+      return updated.rows[0];
+    });
+    return result;
   }
 
   async publish(actor: PhotographerContext, galleryId: string) {

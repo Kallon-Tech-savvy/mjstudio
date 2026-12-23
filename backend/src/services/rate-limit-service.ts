@@ -11,7 +11,7 @@ const policies = {
   login: { limit: 10, windowSeconds: 900 },
   'client-access': { limit: 8, windowSeconds: 900 },
   'access-reset': { limit: 5, windowSeconds: 3600 },
-  download: { limit: 60, windowSeconds: 60 },
+  download: { limit: 600, windowSeconds: 60 },
   feedback: { limit: 10, windowSeconds: 3600 },
   'public-inquiry': { limit: 5, windowSeconds: 3600 },
   'public-inquiry-link': { limit: 40, windowSeconds: 3600 },

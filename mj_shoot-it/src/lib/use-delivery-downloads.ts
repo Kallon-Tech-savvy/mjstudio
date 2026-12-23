@@ -6,11 +6,12 @@ import {
 } from "./api";
 import { useSuccessFeedback } from "./use-success-feedback";
 
-// Stay below the server's 60 requests per minute, including single-file actions.
-const REQUEST_INTERVAL_MS = 1100;
+// Instant downloads with no artificial delay between files.
+const REQUEST_INTERVAL_MS = 0;
 const RATE_LIMIT_PAUSE_MS = 60_000;
 
 function wait(milliseconds: number, signal: AbortSignal): Promise<void> {
+  if (milliseconds <= 0) return Promise.resolve();
   return new Promise((resolve) => {
     if (signal.aborted) return resolve();
     const finish = () => {
@@ -23,10 +24,37 @@ function wait(milliseconds: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-function handToBrowser(url: string, filename: string) {
+async function handToBrowser(
+  url: string,
+  filename: string,
+  signal?: AbortSignal,
+) {
   const target = new URL(url, window.location.origin);
   if (target.protocol !== "http:" && target.protocol !== "https:") {
     throw new Error("The download link is invalid. Please try again.");
+  }
+  // Fetch as Blob when possible so the browser saves the file directly
+  // without navigating away or opening another tab/interface.
+  try {
+    const response = await fetch(target.href, { signal });
+    if (response.ok) {
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = filename;
+      link.rel = "noopener";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
+      return;
+    }
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw error;
+    }
+    // Fall back to direct anchor download if CORS blocks fetch.
   }
   const link = document.createElement("a");
   link.href = target.href;
@@ -58,6 +86,10 @@ export function useDeliveryDownloads(
   const [error, setError] = useState("");
   const [retryAt, setRetryAt] = useState(0);
   const [now, setNow] = useState(Date.now());
+  const [lastDownloadedPhoto, setLastDownloadedPhoto] = useState<{
+    photoId: string;
+    filename: string;
+  } | null>(null);
   const secondsUntilRetry = Math.max(0, Math.ceil((retryAt - now) / 1000));
 
   useEffect(() => () => controller.current?.abort(), []);
@@ -124,10 +156,13 @@ export function useDeliveryDownloads(
         if (!isCurrent()) return;
         if (!response.download_url)
           throw new Error("A download link was not returned.");
-        handToBrowser(response.download_url, item.filename || "photograph");
+        const filename = item.filename || "photograph";
+        await handToBrowser(response.download_url, filename, operation.signal);
+        if (!isCurrent()) return;
         handoffFeedback.confirm(item.photoId);
         completed.current.add(item.photoId);
         setCompletedCount(completed.current.size);
+        setLastDownloadedPhoto({ photoId: item.photoId, filename });
       }
     } catch (caught) {
       if (!isCurrent()) return;
@@ -176,6 +211,8 @@ export function useDeliveryDownloads(
     hasAttempted,
     completedCount,
     recentlyHandedPhotoId: handoffFeedback.confirmed,
+    lastDownloadedPhoto,
+    dismissThankYou: () => setLastDownloadedPhoto(null),
     secondsUntilRetry,
     pause: () => {
       controller.current?.abort();

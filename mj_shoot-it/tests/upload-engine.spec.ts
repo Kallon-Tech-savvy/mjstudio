@@ -140,10 +140,10 @@ function harness(overrides: Partial<UploadDeps> = {}) {
 }
 
 test.describe("upload engine", () => {
-  test("sends three at a time and every photo exactly once", async () => {
+  test("sends eight at a time and every photo exactly once", async () => {
     const h = harness();
     const result = await h.run(items(12));
-    expect(h.log.maxActive).toBe(3);
+    expect(h.log.maxActive).toBe(8);
     expect(h.log.puts).toHaveLength(12);
     expect(new Set(h.log.puts).size).toBe(12);
     expect(result).toEqual({ accepted: 12, stalled: false });

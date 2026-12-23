@@ -27,6 +27,7 @@ export class SelectionService {
         submittedAt: selection.submitted_at,
         createdAt: selection.created_at,
         updatedAt: selection.updated_at,
+        voterCount: await this.countVoters(transaction, client.galleryId),
         items: items.rows,
       };
     });
@@ -39,8 +40,12 @@ export class SelectionService {
     return inTransaction(this.database, async (transaction) => {
       await this.assertCurrentGrant(transaction, client, true);
       const selection = await this.ensureSelection(transaction, client);
-      if (selection.status === 'submitted') {
-        throw new ConflictError('SELECTION_ALREADY_SUBMITTED', 'Selection has already been submitted.');
+      const delivery = await transaction.query<{ released_at: Date | null }>(
+        'SELECT released_at FROM gallery_deliveries WHERE gallery_id = $1',
+        [client.galleryId],
+      );
+      if (delivery.rows[0]?.released_at) {
+        throw new ConflictError('SELECTION_ALREADY_SUBMITTED', 'Selection is locked after final delivery.');
       }
 
       const photo = await transaction.query(
@@ -76,19 +81,24 @@ export class SelectionService {
       await this.assertCurrentGrant(transaction, client, true);
       const selection = await this.ensureSelection(transaction, client);
 
-      if (selection.status === 'submitted') {
+      const delivery = await transaction.query<{ released_at: Date | null }>(
+        'SELECT released_at FROM gallery_deliveries WHERE gallery_id = $1',
+        [client.galleryId],
+      );
+      if (delivery.rows[0]?.released_at) {
         return {
           id: selection.id,
           status: selection.status,
           submittedAt: selection.submitted_at,
           selectedCount: await this.countSelected(transaction, selection.id),
+          voterCount: await this.countVoters(transaction, client.galleryId),
         };
       }
 
       const result = await transaction.query(
         `UPDATE gallery_selections
             SET status = 'submitted', submitted_at = NOW(), updated_at = NOW()
-          WHERE id = $1 AND status = 'draft'
+          WHERE id = $1
           RETURNING id, status, submitted_at AS "submittedAt"`,
         [selection.id],
       );
@@ -98,6 +108,7 @@ export class SelectionService {
       return {
         ...submitted,
         selectedCount: await this.countSelected(transaction, selection.id),
+        voterCount: await this.countVoters(transaction, client.galleryId),
       };
     });
   }
@@ -134,6 +145,17 @@ export class SelectionService {
       [selectionId],
     );
     return result.rows[0].count;
+  }
+
+  private async countVoters(queryable: { query: Database['query'] }, galleryId: string) {
+    const result = await queryable.query(
+      `SELECT COUNT(DISTINCT gs.id)::int AS count
+         FROM gallery_selections gs
+         JOIN gallery_access ga ON ga.id = gs.gallery_access_id
+        WHERE ga.gallery_id = $1 AND gs.status = 'submitted'`,
+      [galleryId],
+    );
+    return result.rows[0]?.count ?? 0;
   }
 
   private async assertCurrentGrant(queryable: { query: Database['query'] }, client: ClientContext, editing = false) {

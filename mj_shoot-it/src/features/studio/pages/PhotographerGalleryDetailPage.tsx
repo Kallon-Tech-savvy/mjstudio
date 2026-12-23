@@ -13,6 +13,7 @@ import { CollectionControls } from "@/components/CollectionControls";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { ModalDialog } from "@/components/ModalDialog";
 import { Icon } from "@/design-system/Icon";
+import { useViewerGestures } from "@/features/client-gallery/viewer-gestures";
 import {
   StudioDeliverySection,
   StudioFeedbackReview,
@@ -75,6 +76,8 @@ type GalleryDetail = Record<string, unknown> & {
 };
 
 type PhotoUploadItem = EngineItem;
+
+const STUDIO_PHOTO_PAGE_SIZE = 8;
 
 /** The list shows problems only; finished and waiting photos are in the summary. */
 function needsAttention(item: PhotoUploadItem) {
@@ -290,6 +293,7 @@ function PhotographerGalleryWorkspace() {
 
   const [selectionEnabled, setSelectionEnabled] = useState(true);
   const [downloadsEnabled, setDownloadsEnabled] = useState(true);
+  const [watermarkEnabled, setWatermarkEnabled] = useState(true);
   const [galleryExpiry, setGalleryExpiry] = useState("");
   const [linkExpiry, setLinkExpiry] = useState("");
   const settingsFeedback = useSuccessFeedback();
@@ -370,6 +374,24 @@ function PhotographerGalleryWorkspace() {
   const [selectedPhotoIndex, setSelectedPhotoIndex] = useState<number | null>(
     null,
   );
+  const [viewingPhotoIndex, setViewingPhotoIndex] = useState<number | null>(
+    null,
+  );
+  const viewingGalleryPhoto =
+    viewingPhotoIndex === null ? null : (photos[viewingPhotoIndex] ?? null);
+  const galleryViewerGestures = useViewerGestures({
+    disabled: viewingPhotoIndex === null,
+    resetKey: viewingGalleryPhoto?.photoId ?? "closed",
+    onNext: () =>
+      setViewingPhotoIndex((current) =>
+        current !== null && current < photos.length - 1 ? current + 1 : current,
+      ),
+    onPrevious: () =>
+      setViewingPhotoIndex((current) =>
+        current !== null && current > 0 ? current - 1 : current,
+      ),
+    onClose: () => setViewingPhotoIndex(null),
+  });
   const [delivery, setDelivery] = useState<StudioDeliveryDetails | null>(null);
   const [isProcessingDelivery, setIsProcessingDelivery] = useState(false);
   const [deliveryAction, setDeliveryAction] = useState<
@@ -537,16 +559,21 @@ function PhotographerGalleryWorkspace() {
     const unfiltered =
       !filters.q && (!filters.status || filters.status === "all");
     const [initial, gallerySummary] = await Promise.all([
-      listGalleryPhotos(galleryId, targetPage, 20, filters),
+      listGalleryPhotos(galleryId, targetPage, STUDIO_PHOTO_PAGE_SIZE, filters),
       unfiltered ? Promise.resolve(null) : listGalleryPhotos(galleryId, 1, 1),
     ]);
     let response = initial;
     const validPage = Math.min(
       targetPage,
-      Math.max(1, Math.ceil(response.total / 20)),
+      Math.max(1, Math.ceil(response.total / STUDIO_PHOTO_PAGE_SIZE)),
     );
     if (validPage !== targetPage)
-      response = await listGalleryPhotos(galleryId, validPage, 20, filters);
+      response = await listGalleryPhotos(
+        galleryId,
+        validPage,
+        STUDIO_PHOTO_PAGE_SIZE,
+        filters,
+      );
     const count = gallerySummary?.total ?? response.total;
     if (!isCurrent()) return;
     setGalleryPhotoCount(count);
@@ -622,12 +649,12 @@ function PhotographerGalleryWorkspace() {
       ]);
       const lastPage =
         acceptedUploads > 0
-          ? Math.max(1, Math.ceil(photoSummary.total / 20))
+          ? Math.max(1, Math.ceil(photoSummary.total / STUDIO_PHOTO_PAGE_SIZE))
           : 1;
       const refreshedPhotos = await listGalleryPhotos(
         galleryId,
         lastPage,
-        20,
+        STUDIO_PHOTO_PAGE_SIZE,
         photoFilters,
       );
       setPhotos(refreshedPhotos.items);
@@ -1022,7 +1049,7 @@ function PhotographerGalleryWorkspace() {
             accessResult,
           ] = await Promise.all([
             getGallery(galleryId),
-            listGalleryPhotos(galleryId, 1, 20),
+            listGalleryPhotos(galleryId, 1, STUDIO_PHOTO_PAGE_SIZE),
             listSelectedPhotos(galleryId),
             listStudioFeedback(galleryId),
             getStudioDelivery(galleryId).catch((err: unknown) => {
@@ -1039,6 +1066,7 @@ function PhotographerGalleryWorkspace() {
           setSettingsName(String(galleryResponse.name ?? ""));
           setSelectionEnabled(galleryResponse.selectionEnabled !== false);
           setDownloadsEnabled(galleryResponse.downloadsEnabled !== false);
+          setWatermarkEnabled(galleryResponse.watermarkEnabled !== false);
           setGalleryExpiry(
             toLocalDateTimeInput(
               typeof galleryResponse.expiresAt === "string"
@@ -1266,9 +1294,16 @@ function PhotographerGalleryWorkspace() {
     ? (accessCredentials.clientAccessUrl ??
       `${window.location.origin}/client/access?galleryId=${encodeURIComponent(galleryId)}#secret=${encodeURIComponent(accessCredentials.secretToken)}`)
     : "";
-  const shareMessage = `Hi ${clientContact?.name || "there"}, your gallery "${String(gallery?.name ?? "photos")}" is ready to view: ${clientAccessUrl}\n\nI’ll send your six-digit PIN separately.`;
+  const shareMessage = `Hi ${clientContact?.name || "there"}, your gallery "${String(gallery?.name ?? "photos")}" is ready to view: ${clientAccessUrl}`;
+  const pinShareMessage = `Your six-digit PIN for "${String(gallery?.name ?? "photos")}": ${accessCredentials?.pin ?? emailedInvitation?.pin ?? ""}`;
   const clientPhone = clientContact?.phone?.trim() ?? "";
   const phoneDigits = clientPhone.replace(/\D/g, "");
+  const whatsappLinkHref = phoneDigits
+    ? `https://wa.me/${phoneDigits}?text=${encodeURIComponent(shareMessage)}`
+    : `https://wa.me/?text=${encodeURIComponent(shareMessage)}`;
+  const whatsappPinHref = phoneDigits
+    ? `https://wa.me/${phoneDigits}?text=${encodeURIComponent(pinShareMessage)}`
+    : `https://wa.me/?text=${encodeURIComponent(pinShareMessage)}`;
   const clientEmail = clientContact?.email?.trim() ?? "";
   const canEmailClient = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clientEmail);
   const invitationPublished = gallery?.publicationStatus === "published";
@@ -1305,6 +1340,7 @@ function PhotographerGalleryWorkspace() {
         expiresAt,
         selectionEnabled,
         downloadsEnabled,
+        watermarkEnabled,
       });
       setGallery((current) => ({ ...current, ...updated }));
       setSettingsName(name);
@@ -1392,13 +1428,13 @@ function PhotographerGalleryWorkspace() {
         >
           <div className="panel-header compact-header">
             <div>
-              <h2 id="photo-upload-heading" tabIndex={-1}>
+              <h2
+                id="photo-upload-heading"
+                tabIndex={-1}
+                title="Choose image files to add to this gallery. They appear as each upload finishes processing."
+              >
                 Add photographs
               </h2>
-              <p className="muted">
-                Choose image files to add to this gallery. They’ll appear here
-                as each upload finishes processing.
-              </p>
             </div>
           </div>
           <label className="field photo-upload-picker">
@@ -1543,15 +1579,8 @@ function PhotographerGalleryWorkspace() {
               {photos.length === 0 &&
               (photoFilters.q ||
                 (photoFilters.status && photoFilters.status !== "all")) ? (
-                <p className="muted">
-                  No photographs match these filters. Clear filters to see all
-                  saved photos.
-                </p>
+                <p className="muted">No matching photographs.</p>
               ) : null}
-              <p className="muted">
-                These uploads are saved to this gallery. Check unfinished
-                photographs before choosing the files again.
-              </p>
             </>
           ) : null}
           {photoLibraryError ? (
@@ -1570,6 +1599,12 @@ function PhotographerGalleryWorkspace() {
             onRemove={(photo) =>
               void manageSavedPhotos(photoPage, { photo, kind: "remove" })
             }
+            onOpenPhoto={(photo) => {
+              const index = photos.findIndex(
+                (item) => item.photoId === photo.photoId,
+              );
+              if (index >= 0) setViewingPhotoIndex(index);
+            }}
           />
           {hasSavedPhotoView ? (
             <>
@@ -1587,7 +1622,7 @@ function PhotographerGalleryWorkspace() {
                 className="photo-library-pagination"
                 aria-label="Photograph pages"
               >
-                {photoTotal > 20 || photoPage > 1 ? (
+                {photoTotal > STUDIO_PHOTO_PAGE_SIZE || photoPage > 1 ? (
                   <button
                     className="secondary-button"
                     type="button"
@@ -1599,25 +1634,26 @@ function PhotographerGalleryWorkspace() {
                     }
                     onClick={() => void manageSavedPhotos(photoPage - 1)}
                   >
-                    Previous photographs
+                    Previous
                   </button>
                 ) : null}
                 <output>
-                  Page {photoPage} of {Math.max(1, Math.ceil(photoTotal / 20))}
+                  Page {photoPage} of{" "}
+                  {Math.max(1, Math.ceil(photoTotal / STUDIO_PHOTO_PAGE_SIZE))}
                 </output>
-                {photoTotal > 20 || photoPage > 1 ? (
+                {photoTotal > STUDIO_PHOTO_PAGE_SIZE || photoPage > 1 ? (
                   <button
                     className="secondary-button"
                     type="button"
                     disabled={
-                      photoPage * 20 >= photoTotal ||
+                      photoPage * STUDIO_PHOTO_PAGE_SIZE >= photoTotal ||
                       isUploadingPhotos ||
                       isPublishing ||
                       Boolean(checkingUploadId)
                     }
                     onClick={() => void manageSavedPhotos(photoPage + 1)}
                   >
-                    Next photographs
+                    Next
                   </button>
                 ) : null}
               </nav>
@@ -1746,6 +1782,16 @@ function PhotographerGalleryWorkspace() {
                   >
                     Copy PIN
                   </button>
+                  <a
+                    className="secondary-button"
+                    href={whatsappPinHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Send PIN separately via WhatsApp"
+                    onClick={() => noteShare("whatsapp")}
+                  >
+                    WhatsApp PIN
+                  </a>
                 </span>
               </label>
               {accessCopyStatus ? (
@@ -1757,14 +1803,12 @@ function PhotographerGalleryWorkspace() {
           ) : null}
           {accessCredentials ? (
             <div className="panel access-credentials-panel" aria-live="polite">
-              <div className="panel-header">
+              <div className="panel-header compact-header">
                 <div>
                   <p className="eyebrow">Share with client</p>
-                  <h2>Access issued</h2>
-                  <p className="muted">
-                    Send the link and PIN separately. This PIN is shown only in
-                    this response.
-                  </p>
+                  <h2 title="Send the link and PIN separately. This PIN is shown only once.">
+                    Access issued
+                  </h2>
                 </div>
               </div>
               <label className="field access-credential-field">
@@ -1786,23 +1830,31 @@ function PhotographerGalleryWorkspace() {
                   >
                     Copy link
                   </button>
+                  <a
+                    className="secondary-button"
+                    href={whatsappLinkHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Share gallery link via WhatsApp (without PIN)"
+                    onClick={() => noteShare("whatsapp")}
+                  >
+                    WhatsApp link
+                  </a>
+                  {canNativeShare ? (
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      onClick={() => void shareNatively()}
+                    >
+                      Share…
+                    </button>
+                  ) : null}
                 </span>
               </label>
-              {canNativeShare ? (
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={() => void shareNatively()}
-                >
-                  Share link…
-                </button>
-              ) : null}
-              <ClientLinkQr
-                url={clientAccessUrl}
-                onShown={() => noteShare("qr_code")}
-              />
               <label className="field access-credential-field">
-                <span>Six-digit PIN — send separately</span>
+                <span title="Send separately from the link for security">
+                  Six-digit PIN
+                </span>
                 <span className="access-credential-control">
                   <input
                     readOnly
@@ -1819,88 +1871,60 @@ function PhotographerGalleryWorkspace() {
                   >
                     Copy PIN
                   </button>
+                  <a
+                    className="secondary-button"
+                    href={whatsappPinHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Send PIN separately via WhatsApp"
+                    onClick={() => noteShare("whatsapp")}
+                  >
+                    WhatsApp PIN
+                  </a>
                 </span>
               </label>
+              <ClientLinkQr
+                url={clientAccessUrl}
+                onShown={() => noteShare("qr_code")}
+              />
               {accessCopyStatus ? (
                 <output className="muted" aria-live="polite">
                   {accessCopyStatus}
                 </output>
               ) : null}
               {gallery?.publicationStatus !== "published" ? (
-                <p className="muted">
-                  Clients can open this link only after the gallery is
-                  published.
-                </p>
-              ) : null}
-              {invitationPublished && clientContactStatus === "loading" ? (
-                <output className="muted" aria-live="polite">
-                  Loading saved contact options…
+                <output className="muted">
+                  Publish gallery to activate link.
                 </output>
               ) : null}
-              {invitationPublished && clientContactStatus === "error" ? (
-                <output className="muted" aria-live="polite">
-                  Couldn’t load this client’s contact details. Copy the link and
-                  PIN to share them manually.
-                </output>
-              ) : null}
-              {invitationPublished && clientContactStatus === "ready" ? (
-                <>
-                  {phoneDigits || canEmailClient ? (
-                    <nav
-                      className="inline-actions"
-                      aria-label="Share invitation"
+              {invitationPublished &&
+              clientContactStatus === "ready" &&
+              (phoneDigits || canEmailClient) ? (
+                <nav className="inline-actions" aria-label="More share options">
+                  {phoneDigits ? (
+                    <a
+                      className="secondary-button"
+                      href={`sms:${phoneDigits}?body=${encodeURIComponent(shareMessage)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => noteShare("text_message")}
                     >
-                      {phoneDigits ? (
-                        <>
-                          <a
-                            className="secondary-button"
-                            href={`https://wa.me/${phoneDigits}?text=${encodeURIComponent(shareMessage)}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={() => noteShare("whatsapp")}
-                          >
-                            WhatsApp
-                          </a>
-                          <a
-                            className="secondary-button"
-                            href={`sms:${phoneDigits}?body=${encodeURIComponent(shareMessage)}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={() => noteShare("text_message")}
-                          >
-                            Text message
-                          </a>
-                        </>
-                      ) : null}
-                      {canEmailClient ? (
-                        <a
-                          className="secondary-button"
-                          href={`mailto:${encodeURIComponent(clientEmail)}?subject=${encodeURIComponent(`${String(gallery?.name ?? "Photo")} gallery is ready`)}&body=${encodeURIComponent(shareMessage)}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={() => noteShare("email_draft")}
-                        >
-                          Email
-                        </a>
-                      ) : null}
-                    </nav>
-                  ) : (
-                    <p className="muted">
-                      Add this client’s WhatsApp/phone or email to use a share
-                      draft. You can still copy and share the link manually.
-                    </p>
-                  )}
-                  {phoneDigits || canEmailClient ? (
-                    <p className="muted">
-                      Opens a draft with the link only. Copy and send the PIN
-                      separately for privacy.
-                    </p>
+                      Text message
+                    </a>
                   ) : null}
-                </>
+                  {canEmailClient ? (
+                    <a
+                      className="secondary-button"
+                      href={`mailto:${encodeURIComponent(clientEmail)}?subject=${encodeURIComponent(`${String(gallery?.name ?? "Photo")} gallery is ready`)}&body=${encodeURIComponent(shareMessage)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => noteShare("email_draft")}
+                    >
+                      Email
+                    </a>
+                  ) : null}
+                </nav>
               ) : null}
-              <p className="muted">
-                Keep this screen open until you’ve shared the link and PIN.
-              </p>
             </div>
           ) : null}
         </section>
@@ -2029,11 +2053,13 @@ function PhotographerGalleryWorkspace() {
                 disabled={isSavingSettings || Boolean(gallery?.archivedAt)}
               >
                 <legend className="settings-group-title">Client actions</legend>
-                <div className="settings-choice">
+                <div
+                  className="settings-choice"
+                  title="Off closes selection. Saved choices are kept, and clients can still send notes."
+                >
                   <input
                     id="setting-selection"
                     type="checkbox"
-                    aria-describedby="setting-selection-help"
                     checked={selectionEnabled}
                     onChange={(event) =>
                       setSelectionEnabled(event.target.checked)
@@ -2046,17 +2072,15 @@ function PhotographerGalleryWorkspace() {
                     >
                       Allow photo selection
                     </label>
-                    <small id="setting-selection-help" className="muted">
-                      Off closes selection. Saved choices are kept, and clients
-                      can still send notes.
-                    </small>
                   </div>
                 </div>
-                <div className="settings-choice">
+                <div
+                  className="settings-choice"
+                  title="Off blocks new download links."
+                >
                   <input
                     id="setting-downloads"
                     type="checkbox"
-                    aria-describedby="setting-downloads-help"
                     checked={downloadsEnabled}
                     onChange={(event) =>
                       setDownloadsEnabled(event.target.checked)
@@ -2069,10 +2093,27 @@ function PhotographerGalleryWorkspace() {
                     >
                       Allow downloads
                     </label>
-                    <small id="setting-downloads-help" className="muted">
-                      Off blocks new download links. Links already issued work
-                      for up to two minutes.
-                    </small>
+                  </div>
+                </div>
+                <div
+                  className="settings-choice"
+                  title="Applies a tamper-proof MJ STUDIO watermark to previews and thumbnails."
+                >
+                  <input
+                    id="setting-watermark"
+                    type="checkbox"
+                    checked={watermarkEnabled}
+                    onChange={(event) =>
+                      setWatermarkEnabled(event.target.checked)
+                    }
+                  />
+                  <div className="settings-choice-text">
+                    <label
+                      htmlFor="setting-watermark"
+                      className="settings-choice-label"
+                    >
+                      Tamper-proof watermark
+                    </label>
                   </div>
                 </div>
               </fieldset>
@@ -2138,6 +2179,102 @@ function PhotographerGalleryWorkspace() {
                 );
             }}
           />
+        ) : null}
+        {viewingGalleryPhoto ? (
+          <ModalDialog
+            className="viewer-backdrop"
+            label={`View photograph ${(viewingGalleryPhoto.position ?? 0) + 1}`}
+            onRequestClose={() => setViewingPhotoIndex(null)}
+          >
+            <div className="viewer-panel">
+              <div className="viewer-toolbar">
+                <div>
+                  <span className="viewer-count">
+                    {(viewingPhotoIndex ?? 0) + 1} of {photos.length}
+                  </span>
+                  <span className="muted">
+                    {" "}
+                    · {viewingGalleryPhoto.filename}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="viewer-close"
+                  onClick={() => setViewingPhotoIndex(null)}
+                >
+                  Close
+                </button>
+              </div>
+              <div
+                className={`viewer-image-wrap${galleryViewerGestures.zoomed ? " is-zoomed" : ""}`}
+                {...galleryViewerGestures.handlers}
+              >
+                {(viewingGalleryPhoto.preview ??
+                viewingGalleryPhoto.thumbnail) ? (
+                  <div
+                    className="viewer-zoom"
+                    style={galleryViewerGestures.imageStyle}
+                  >
+                    <img
+                      src={
+                        (
+                          viewingGalleryPhoto.preview ??
+                          viewingGalleryPhoto.thumbnail
+                        )?.url
+                      }
+                      alt={viewingGalleryPhoto.filename}
+                      width={
+                        (
+                          viewingGalleryPhoto.preview ??
+                          viewingGalleryPhoto.thumbnail
+                        )?.width
+                      }
+                      height={
+                        (
+                          viewingGalleryPhoto.preview ??
+                          viewingGalleryPhoto.thumbnail
+                        )?.height
+                      }
+                      draggable={false}
+                      className="protected-image"
+                      onContextMenu={(event) => event.preventDefault()}
+                      onDragStart={(event) => event.preventDefault()}
+                    />
+                  </div>
+                ) : (
+                  <div className="viewer-loading">Preview unavailable</div>
+                )}
+              </div>
+              <nav className="viewer-controls" aria-label="Photograph controls">
+                <button
+                  type="button"
+                  className="viewer-nav viewer-nav-previous"
+                  disabled={(viewingPhotoIndex ?? 0) <= 0}
+                  onClick={() =>
+                    setViewingPhotoIndex((current) =>
+                      current !== null && current > 0 ? current - 1 : current,
+                    )
+                  }
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  className="viewer-nav viewer-nav-next"
+                  disabled={(viewingPhotoIndex ?? 0) >= photos.length - 1}
+                  onClick={() =>
+                    setViewingPhotoIndex((current) =>
+                      current !== null && current < photos.length - 1
+                        ? current + 1
+                        : current,
+                    )
+                  }
+                >
+                  Next
+                </button>
+              </nav>
+            </div>
+          </ModalDialog>
         ) : null}
       </div>
     </main>

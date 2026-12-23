@@ -5,8 +5,8 @@ import { PermanentJobError, TransientJobError } from './job-service.js';
 
 export type DerivativeObject = { mimeType: string; fileSize: number; width: number; height: number };
 export interface ImageProcessor {
-  createPreview(sourceKey: string, destinationKey: string): Promise<DerivativeObject>;
-  createThumbnail(sourceKey: string, destinationKey: string): Promise<DerivativeObject>;
+  createPreview(sourceKey: string, destinationKey: string, options?: { watermark?: boolean }): Promise<DerivativeObject>;
+  createThumbnail(sourceKey: string, destinationKey: string, options?: { watermark?: boolean }): Promise<DerivativeObject>;
 }
 export interface AssetStorage {
   verifyObject(storageKey: string): Promise<DerivativeObject | null>;
@@ -27,6 +27,11 @@ export class ProcessPhotoAssetsHandler implements JobHandler<'PROCESS_PHOTO_ASSE
     if (!sourceRow || sourceRow.deleted_at || sourceRow.upload_status !== 'uploaded' || sourceRow.state !== 'current') {
       throw new PermanentJobError('Source asset is not a current verified original.');
     }
+    const gallerySettings = await transaction.query<{ watermark_enabled?: boolean }>(
+      'SELECT watermark_enabled FROM galleries WHERE id = $1',
+      [sourceRow.gallery_id],
+    );
+    const watermarkEnabled = gallerySettings.rows[0]?.watermark_enabled !== false;
     const derivatives = [
       { type: 'preview', key: `studios/assets/${photoId}/preview` },
       { type: 'thumbnail', key: `studios/assets/${photoId}/thumbnail` },
@@ -61,8 +66,8 @@ export class ProcessPhotoAssetsHandler implements JobHandler<'PROCESS_PHOTO_ASSE
         await transaction.query("UPDATE photo_assets SET processing_status = 'processing', updated_at = NOW() WHERE id = $1 AND processing_status IN ('pending', 'failed')", [assetId]);
         generatedKeys.push(destinationKey);
         const generated = derivative.type === 'preview'
-          ? await this.processor.createPreview(sourceRow.storage_key, destinationKey)
-          : await this.processor.createThumbnail(sourceRow.storage_key, destinationKey);
+          ? await this.processor.createPreview(sourceRow.storage_key, destinationKey, { watermark: watermarkEnabled })
+          : await this.processor.createThumbnail(sourceRow.storage_key, destinationKey, { watermark: watermarkEnabled });
         const verified = await this.storage.verifyObject(destinationKey);
         if (!verified || verified.fileSize <= 0 || verified.width <= 0 || verified.height <= 0 || verified.mimeType !== generated.mimeType) {
           throw new PermanentJobError(`Generated ${derivative.type} did not pass object verification.`);

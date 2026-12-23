@@ -79,7 +79,7 @@ export function authRouter(services: ApplicationServices) {
       await services.rateLimits.assertAllowed(`login:${req.ip}`, 'login');
       const result = await services.auth.login(payload.email, payload.password, payload.rememberMe);
       res.cookie(PHOTOGRAPHER_COOKIE, result.sessionToken, {
-        httpOnly: true, secure: true, sameSite: 'lax', path: '/', ...(payload.rememberMe ? { expires: result.expiresAt } : {}),
+        httpOnly: true, secure: true, sameSite: 'lax', path: '/', ...(payload.rememberMe ? { expires: result.expiresAt, maxAge: 7 * 24 * 60 * 60 * 1000 } : {}),
       });
       const { state } = result;
       const active = state.activeStudio;

@@ -74,20 +74,18 @@ export function GalleryWorkflowOverview({
     <nav className="gallery-workflow" aria-label="Gallery setup">
       <div className="gallery-workflow-heading">
         <div>
-          <p className="eyebrow">Your next step</p>
-          <h2>{heading}</h2>
+          <p className="eyebrow">Next step</p>
+          <h2 title={introduction}>{heading}</h2>
         </div>
         {nextStep ? (
           <a
             className="gallery-workflow-next primary-button"
             href={nextStep.href}
           >
-            Next: {nextStep.label} <ArrowIcon />
+            {nextStep.label} <ArrowIcon />
           </a>
         ) : null}
       </div>
-
-      <p className="gallery-workflow-intro">{introduction}</p>
 
       <details
         open={!published || !hasAccess}

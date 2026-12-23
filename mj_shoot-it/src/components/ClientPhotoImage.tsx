@@ -86,6 +86,10 @@ export function ClientPhotoImage({
       height={image.height}
       loading={loading}
       decoding="async"
+      draggable={false}
+      className="protected-image"
+      onContextMenu={(event) => event.preventDefault()}
+      onDragStart={(event) => event.preventDefault()}
       onError={() => {
         if (attempted.current) setStatus("failed");
         else void refresh();

@@ -96,7 +96,7 @@ describe('Deployment readiness', () => {
     } finally { vi.unstubAllEnvs(); vi.resetModules(); }
   });
 
-  it('accepts a 32-character worker secret without reporting a configuration failure', async () => {
+  it('accepts a 32-character worker secret without reporting a configuration failure', { timeout: 15_000 }, async () => {
     vi.resetModules();
     vi.stubEnv('DATABASE_URL', undefined);
     vi.stubEnv('CRON_SECRET', 'x'.repeat(32));

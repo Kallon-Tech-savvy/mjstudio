@@ -5,6 +5,7 @@ import sharp, { type Metadata } from 'sharp';
 import { ForbiddenError, NotFoundError, ValidationError } from '../errors.js';
 import type { ImageProcessor, DerivativeObject, AssetStorage } from '../services/job-handlers.js';
 import type { PhotoStorage, VerifiedStoredObject } from '../services/photo-service.js';
+import { createWatermarkSvg } from '../utils/watermark.js';
 
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 const MAX_IMAGE_PIXELS = 60_000_000;
@@ -112,12 +113,12 @@ export class LocalDevelopmentPhotoStorage implements PhotoStorage, AssetStorage 
     return { filePath: this.resolveObjectPath(capability.key), object };
   }
 
-  async createPreview(sourceKey: string, destinationKey: string): Promise<DerivativeObject> {
-    return this.createDerivative(sourceKey, destinationKey, 2048, 84);
+  async createPreview(sourceKey: string, destinationKey: string, options?: { watermark?: boolean }): Promise<DerivativeObject> {
+    return this.createDerivative(sourceKey, destinationKey, 2048, 84, options);
   }
 
-  async createThumbnail(sourceKey: string, destinationKey: string): Promise<DerivativeObject> {
-    return this.createDerivative(sourceKey, destinationKey, 480, 78);
+  async createThumbnail(sourceKey: string, destinationKey: string, options?: { watermark?: boolean }): Promise<DerivativeObject> {
+    return this.createDerivative(sourceKey, destinationKey, 480, 78, options);
   }
 
   async deleteObject(storageKey: string): Promise<void> {
@@ -138,13 +139,19 @@ export class LocalDevelopmentPhotoStorage implements PhotoStorage, AssetStorage 
     };
   }
 
-  private async createDerivative(sourceKey: string, destinationKey: string, size: number, quality: number): Promise<DerivativeObject> {
+  private async createDerivative(sourceKey: string, destinationKey: string, size: number, quality: number, options?: { watermark?: boolean }): Promise<DerivativeObject> {
     const sourcePath = this.resolveObjectPath(sourceKey);
     const destinationPath = this.resolveObjectPath(destinationKey);
     await mkdir(dirname(destinationPath), { recursive: true });
-    const { data, info } = await sharp(sourcePath, { limitInputPixels: MAX_IMAGE_PIXELS })
+    const resized = await sharp(sourcePath, { limitInputPixels: MAX_IMAGE_PIXELS })
       .rotate()
       .resize({ width: size, height: size, fit: 'inside', withoutEnlargement: true })
+      .toBuffer({ resolveWithObject: true });
+    let pipeline = sharp(resized.data);
+    if (options?.watermark) {
+      pipeline = pipeline.composite([{ input: createWatermarkSvg(resized.info.width, resized.info.height), gravity: 'center' }]);
+    }
+    const { data, info } = await pipeline
       .webp({ quality })
       .toBuffer({ resolveWithObject: true });
     await writeFile(destinationPath, data, { mode: 0o600 });

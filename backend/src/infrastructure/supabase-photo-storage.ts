@@ -3,6 +3,7 @@ import sharp from 'sharp';
 import { ServiceUnavailableError, ValidationError } from '../errors.js';
 import type { PhotoStorage } from '../services/photo-service.js';
 import type { AssetStorage, ImageProcessor } from '../services/job-handlers.js';
+import { createWatermarkSvg } from '../utils/watermark.js';
 
 const MAX_BYTES = 50 * 1024 * 1024;
 const FORMATS: Record<string, string> = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', avif: 'image/avif', tiff: 'image/tiff', gif: 'image/gif' };
@@ -18,6 +19,8 @@ export class PhotoStorageReadinessError extends ServiceUnavailableError {
 /** Server-only credentials; clients receive object-scoped capabilities only. */
 export class SupabasePhotoStorage implements PhotoStorage, AssetStorage, ImageProcessor {
   private readonly bucket;
+  private readyUntil = 0;
+  private readyCheck: Promise<void> | null = null;
   constructor(private readonly client: StorageClient, private readonly bucketName: string, private readonly origin: string) {
     if (!/^[a-z0-9][a-z0-9_-]{0,62}$/.test(bucketName)) throw unavailable();
     const url = new URL(origin);
@@ -26,19 +29,27 @@ export class SupabasePhotoStorage implements PhotoStorage, AssetStorage, ImagePr
   }
 
   async assertReady() {
-    let result;
-    try { result = await this.client.getBucket(this.bucketName); }
-    catch { throw new PhotoStorageReadinessError('provider_unavailable', 'The studio must check its storage connection and retry.'); }
-    const { data, error } = result;
-    if (error || !data) {
-      const status = error && 'status' in error ? Number(error.status) : 0;
-      if (status === 401 || status === 403) throw new PhotoStorageReadinessError('credentials_rejected', 'The studio must check the server storage credential and Supabase project.');
-      if (status === 404) throw new PhotoStorageReadinessError('bucket_not_found', 'The studio must create its configured private photo bucket in the intended Supabase project.');
-      throw new PhotoStorageReadinessError('provider_unavailable', 'The studio must check that its private bucket exists and that the server storage credential belongs to the same Supabase project.');
-    }
-    if (data.public !== false) throw new PhotoStorageReadinessError('bucket_public', 'The studio must make the photo bucket private before uploading.');
-    if (!data.file_size_limit || data.file_size_limit > MAX_BYTES || data.file_size_limit < 1) throw new PhotoStorageReadinessError('file_limit_invalid', 'The studio must set the bucket file-size limit to 50 MB or less in Supabase Storage.');
-    if (!data.allowed_mime_types?.includes('image/webp') || data.allowed_mime_types.some(type => !Object.values(FORMATS).includes(type))) throw new PhotoStorageReadinessError('mime_policy_invalid', 'The studio must allow image/webp and restrict the bucket to supported image MIME types.');
+    if (Date.now() < this.readyUntil) return;
+    if (this.readyCheck) return this.readyCheck;
+    this.readyCheck = (async () => {
+      let result;
+      try { result = await this.client.getBucket(this.bucketName); }
+      catch { throw new PhotoStorageReadinessError('provider_unavailable', 'The studio must check its storage connection and retry.'); }
+      const { data, error } = result;
+      if (error || !data) {
+        const status = error && 'status' in error ? Number(error.status) : 0;
+        if (status === 401 || status === 403) throw new PhotoStorageReadinessError('credentials_rejected', 'The studio must check the server storage credential and Supabase project.');
+        if (status === 404) throw new PhotoStorageReadinessError('bucket_not_found', 'The studio must create its configured private photo bucket in the intended Supabase project.');
+        throw new PhotoStorageReadinessError('provider_unavailable', 'The studio must check that its private bucket exists and that the server storage credential belongs to the same Supabase project.');
+      }
+      if (data.public !== false) throw new PhotoStorageReadinessError('bucket_public', 'The studio must make the photo bucket private before uploading.');
+      if (!data.file_size_limit || data.file_size_limit > MAX_BYTES || data.file_size_limit < 1) throw new PhotoStorageReadinessError('file_limit_invalid', 'The studio must set the bucket file-size limit to 50 MB or less in Supabase Storage.');
+      if (!data.allowed_mime_types?.includes('image/webp') || data.allowed_mime_types.some(type => !Object.values(FORMATS).includes(type))) throw new PhotoStorageReadinessError('mime_policy_invalid', 'The studio must allow image/webp and restrict the bucket to supported image MIME types.');
+      this.readyUntil = Date.now() + 60_000;
+    })().finally(() => {
+      this.readyCheck = null;
+    });
+    return this.readyCheck;
   }
 
   private key(key: string) {
@@ -113,20 +124,25 @@ export class SupabasePhotoStorage implements PhotoStorage, AssetStorage, ImagePr
     catch { throw unavailable(); }
   }
 
-  private async derivative(source: string, destination: string, size: number, quality: number) {
+  private async derivative(source: string, destination: string, size: number, quality: number, options?: { watermark?: boolean }) {
     this.key(destination);
     if (!/^studios\/assets\/[a-zA-Z0-9_-]+\/(preview|thumbnail)-[a-zA-Z0-9_-]+$/.test(destination)) throw unavailable();
     const bytes = await this.bytes(source);
     if (!bytes) throw unavailable();
     try {
-      const { data, info } = await sharp(bytes, { limitInputPixels: 60_000_000 }).rotate().resize(size, size, { fit: 'inside', withoutEnlargement: true }).webp({ quality }).toBuffer({ resolveWithObject: true });
+      const resized = await sharp(bytes, { limitInputPixels: 60_000_000 }).rotate().resize(size, size, { fit: 'inside', withoutEnlargement: true }).toBuffer({ resolveWithObject: true });
+      let pipeline = sharp(resized.data);
+      if (options?.watermark) {
+        pipeline = pipeline.composite([{ input: createWatermarkSvg(resized.info.width, resized.info.height), gravity: 'center' }]);
+      }
+      const { data, info } = await pipeline.webp({ quality }).toBuffer({ resolveWithObject: true });
       const result = await this.bucket.upload(destination, data, { contentType: 'image/webp', upsert: true, cacheControl: '0' });
       if (result.error) throw unavailable();
       return { mimeType: 'image/webp', fileSize: data.length, width: info.width, height: info.height };
     } catch { throw unavailable(); }
   }
-  createPreview(source: string, destination: string) { return this.derivative(source, destination, 2048, 84); }
-  createThumbnail(source: string, destination: string) { return this.derivative(source, destination, 480, 78); }
+  createPreview(source: string, destination: string, options?: { watermark?: boolean }) { return this.derivative(source, destination, 2048, 84, options); }
+  createThumbnail(source: string, destination: string, options?: { watermark?: boolean }) { return this.derivative(source, destination, 480, 78, options); }
 }
 
 export function configuredSupabaseStorage(config: { SUPABASE_URL?: string; SUPABASE_SERVICE_ROLE_KEY?: string; SUPABASE_STORAGE_BUCKET?: string }) {

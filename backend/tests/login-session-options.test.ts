@@ -54,7 +54,7 @@ describe('Photographer session preferences', () => {
     const transactionalDatabase = { ...database, connect: async () => transaction };
     const auth = new PhotographerAuthService(transactionalDatabase as never, { verify: async () => ({ userId: 'owner' }) });
     const before = Date.now(); const result = await auth.login('owner@example.test', 'synthetic-password', rememberMe);
-    const duration = (rememberMe ? 30 * 24 : 8) * 3600_000;
+    const duration = (rememberMe ? 7 * 24 : 8) * 3600_000;
     expect(result.expiresAt.getTime() - before).toBeGreaterThanOrEqual(duration);
     expect(result.expiresAt.getTime() - before).toBeLessThan(duration + 1000);
     expect(inserts[0][2]).not.toBe(result.sessionToken);

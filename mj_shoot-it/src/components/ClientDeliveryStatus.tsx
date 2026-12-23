@@ -14,6 +14,8 @@ export function ClientDeliveryStatus({
   selectedCount = 0,
   selectionEnabled = true,
   selectionSaving = false,
+  onDownloadAll,
+  downloading = false,
 }: {
   galleryId: string;
   canDownload: boolean;
@@ -26,6 +28,8 @@ export function ClientDeliveryStatus({
   selectedCount?: number;
   selectionEnabled?: boolean;
   selectionSaving?: boolean;
+  onDownloadAll?: () => void;
+  downloading?: boolean;
 }) {
   const verified = !loading && !error;
   const reviewNext =
@@ -42,14 +46,14 @@ export function ClientDeliveryStatus({
         <div>
           <h2>
             {reviewNext
-              ? "Your favourites, ready for a final look"
+              ? "Shortlist"
               : downloadPaused
-                ? "Downloads paused by your photographer"
+                ? "Downloads paused"
                 : verified && released
-                  ? "Your final photographs are ready"
+                  ? "Final photos"
                   : canDownload
-                    ? "Keep the photos you love"
-                    : "Review your photographs"}
+                    ? "Downloads"
+                    : "Gallery"}
           </h2>
         </div>
         <div className="session-status-group">
@@ -87,6 +91,20 @@ export function ClientDeliveryStatus({
               <span aria-hidden="true"> →</span>
             </Link>
           )
+        ) : canDownload && onDownloadAll ? (
+          <button
+            type="button"
+            className="primary-button"
+            disabled={downloading}
+            onClick={onDownloadAll}
+          >
+            {downloading
+              ? "Downloading…"
+              : released && verified
+                ? "Download final photos"
+                : "Download photos"}
+            <span aria-hidden="true"> ↓</span>
+          </button>
         ) : canDownload || (verified && released) ? (
           <Link
             className="primary-button"
@@ -125,30 +143,7 @@ export function ClientDeliveryStatus({
           </button>
         ) : null}
       </div>
-      <output aria-live="polite">
-        {downloadPaused
-          ? "Downloads are paused. You can still browse and send a photo note."
-          : loading
-            ? "Checking final photo availability…"
-            : error
-              ? ""
-              : released
-                ? canDownload
-                  ? "Final photographs are ready to download."
-                  : "Final photographs are ready to view. This link is view only."
-                : canDownload
-                  ? selectionEnabled && !submitted
-                    ? "Download individual files now. Photographer review is optional."
-                    : "Download individual files now. Photo notes remain available."
-                  : "Your invitation permits viewing only. Ask your photographer for download access."}
-      </output>
-      {error ? (
-        <p role="alert">
-          We couldn’t check whether your final photos are ready. Your saved
-          choices are unchanged by this check. Retry above; if access has
-          expired, reopen your latest invitation.
-        </p>
-      ) : null}
+      {error ? <p role="alert">Retry above.</p> : null}
       <details className="action-details">
         <summary>Permissions and delivery details</summary>
         {!error ? (

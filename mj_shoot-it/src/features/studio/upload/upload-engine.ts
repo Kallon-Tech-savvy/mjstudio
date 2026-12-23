@@ -100,11 +100,11 @@ export async function runUploads(
   options: EngineOptions = {},
 ): Promise<EngineResult> {
   const {
-    concurrency = 3,
+    concurrency = 8,
     retryDelaysMs = [1000, 3000, 9000],
     stallAfter = 3,
     processingTimeoutMs = 120_000,
-    processingPollMs = 3000,
+    processingPollMs = 500,
   } = options;
   const items = new Map(initial.map((item) => [item.id, { ...item }]));
   const set = (id: string, patch: Partial<EngineItem>) => {

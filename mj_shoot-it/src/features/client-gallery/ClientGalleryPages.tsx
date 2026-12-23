@@ -134,12 +134,7 @@ function ClientAccessPage() {
       >
         <div className="panel auth-panel">
           <div className="panel-header">
-            <p className="eyebrow">Private gallery</p>
-            <h1>Your gallery is just a step away.</h1>
-            <p className="muted">
-              Use the private gallery link and six-digit PIN your photographer
-              shared. You don’t need to create an account.
-            </p>
+            <h1>Open gallery</h1>
           </div>
 
           <form className="stack" onSubmit={handleSubmit}>
@@ -173,15 +168,12 @@ function ClientAccessPage() {
                   ref={accessKeyInput}
                   value={secret}
                   onChange={(event) => setSecret(event.target.value)}
-                  placeholder="Paste your gallery link"
-                  aria-describedby="access-key-help"
+                  placeholder="Paste private gallery link"
+                  title="Paste the complete private link shared with you."
                   autoCapitalize="none"
                   spellCheck={false}
                   required
                 />
-                <small id="access-key-help">
-                  Paste the complete private link shared with you.
-                </small>
               </label>
             )}
 
@@ -242,6 +234,39 @@ function ClientAccessPage() {
         </div>
       </section>
     </main>
+  );
+}
+
+function DownloadThankYouModal({
+  downloaded,
+  onClose,
+}: {
+  downloaded: { photoId: string; filename: string } | null;
+  onClose: () => void;
+}) {
+  if (!downloaded) return null;
+  return (
+    <ModalDialog
+      className="confirm-backdrop"
+      label="Thank you for downloading"
+      onRequestClose={onClose}
+    >
+      <div className="confirm-sheet thank-you-sheet panel" aria-live="polite">
+        <p className="eyebrow">Download started</p>
+        <h2>Thank you for downloading!</h2>
+        <p
+          className="muted"
+          title="Your photograph is saving directly to your device."
+        >
+          <strong>{downloaded.filename}</strong>
+        </p>
+        <div className="confirm-actions">
+          <button type="button" className="primary-button" onClick={onClose}>
+            Continue
+          </button>
+        </div>
+      </div>
+    </ModalDialog>
   );
 }
 
@@ -752,6 +777,7 @@ function ClientSelectionReviewPage() {
   const [removingPhotoId, setRemovingPhotoId] = useState<string | null>(null);
   const [selectionStatus, setSelectionStatus] =
     useState<ClientSelection["status"]>("draft");
+  const [deliveryIsReleased, setDeliveryIsReleased] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const retryLoad = useRetryableLoad(
@@ -761,10 +787,12 @@ function ClientSelectionReviewPage() {
         setLoading(true);
         setLoadError("");
         try {
-          const [gallery, selectionResponse] = await Promise.all([
-            getClientGallery(galleryId),
-            getClientSelection(galleryId),
-          ]);
+          const [gallery, selectionResponse, deliveryResponse] =
+            await Promise.all([
+              getClientGallery(galleryId),
+              getClientSelection(galleryId),
+              getClientDelivery(galleryId).catch(() => null),
+            ]);
 
           const selectedIds = new Set(
             selectionResponse.items
@@ -787,6 +815,7 @@ function ClientSelectionReviewPage() {
           setPhotos(loadedPhotos);
           setSelectedPhotoIds(selectedIds);
           setSelectionStatus(selectionResponse.status);
+          setDeliveryIsReleased(Boolean(deliveryResponse?.isReleased));
         } catch (caughtError) {
           if (isCurrent())
             setLoadError(
@@ -820,7 +849,7 @@ function ClientSelectionReviewPage() {
       isSubmitting ||
       loading ||
       loadError ||
-      selectionStatus === "submitted" ||
+      deliveryIsReleased ||
       !selectionEnabled
     )
       return;
@@ -861,7 +890,7 @@ function ClientSelectionReviewPage() {
       loading ||
       loadError ||
       selectedPhotoIds.size === 0 ||
-      selectionStatus === "submitted" ||
+      deliveryIsReleased ||
       !selectionEnabled
     )
       return;
@@ -1050,7 +1079,7 @@ function ClientSelectionReviewPage() {
                   disabled={
                     Boolean(removingPhotoId) ||
                     isSubmitting ||
-                    selectionStatus === "submitted" ||
+                    deliveryIsReleased ||
                     !selectionEnabled
                   }
                   aria-label={`Remove photograph ${photo.position + 1} from your selection`}
@@ -1063,9 +1092,9 @@ function ClientSelectionReviewPage() {
         )}
 
         <div className="selection-review-actions">
-          {selectionStatus === "submitted" ? (
+          {deliveryIsReleased ? (
             <output className="muted" aria-live="polite">
-              Your selection has been sent to the photographer.
+              Final photographs released. Selection is locked.
             </output>
           ) : (
             <>
@@ -1091,6 +1120,14 @@ function ClientSelectionReviewPage() {
           )}
         </div>
       </div>
+      <DownloadThankYouModal
+        downloaded={downloads.lastDownloadedPhoto}
+        onClose={downloads.dismissThankYou}
+      />
+      <DownloadThankYouModal
+        downloaded={downloads.lastDownloadedPhoto}
+        onClose={downloads.dismissThankYou}
+      />
     </main>
   );
 }
@@ -1099,6 +1136,8 @@ function ClientSelectionCompletionPage() {
   const { galleryId } = useParams();
   const navigate = useNavigate();
   const [galleryName, setGalleryName] = useState("Gallery");
+  const [selectedCount, setSelectedCount] = useState(0);
+  const [voterCount, setVoterCount] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [error, setError] = useState("");
@@ -1120,6 +1159,12 @@ function ClientSelectionCompletionPage() {
           return;
         }
 
+        setSelectedCount(
+          selection.items.filter((item) => item.selected).length,
+        );
+        setVoterCount(
+          typeof selection.voterCount === "number" ? selection.voterCount : 1,
+        );
         setIsSubmitted(true);
       } catch (caughtError) {
         setError(
@@ -1174,14 +1219,14 @@ function ClientSelectionCompletionPage() {
         <p className="eyebrow">Selection sent</p>
         <h1>You're all set.</h1>
         <p className="completion-lead">
-          Your selection from <strong>{galleryName}</strong> has been sent to
-          your photographer.
+          {selectedCount} {selectedCount === 1 ? "photo" : "photos"} ·{" "}
+          <strong>{galleryName}</strong>
         </p>
-        <p className="gallery-intro">
-          Your photographer can now review your choices and prepare the next
-          step. Return to your gallery to download any permitted photographs or
-          add a note. Sending a selection does not change download permission.
-        </p>
+        {voterCount !== null ? (
+          <output className="action-feedback" aria-live="polite">
+            {voterCount} {voterCount === 1 ? "voter" : "voters"}
+          </output>
+        ) : null}
 
         <div className="completion-actions">
           <Link to={`/client/gallery/${galleryId}`} className="primary-button">
@@ -1532,6 +1577,14 @@ function ClientDeliveryWorkspace() {
           ))}
         </div>
       </div>
+      <DownloadThankYouModal
+        downloaded={downloads.lastDownloadedPhoto}
+        onClose={downloads.dismissThankYou}
+      />
+      <DownloadThankYouModal
+        downloaded={downloads.lastDownloadedPhoto}
+        onClose={downloads.dismissThankYou}
+      />
     </main>
   );
 }
@@ -1697,7 +1750,7 @@ function ClientGalleryWorkspace() {
       !galleryId ||
       sending ||
       selectedPhotoIds.size === 0 ||
-      selectionStatus === "submitted" ||
+      deliveryIsReleased ||
       !selectionEnabled
     )
       return;
@@ -1757,12 +1810,7 @@ function ClientGalleryWorkspace() {
   }, [saveAllStage]);
 
   const handleSelectionToggle = async (photoId: string) => {
-    if (
-      !galleryId ||
-      savingPhotoId ||
-      selectionStatus === "submitted" ||
-      !selectionEnabled
-    )
+    if (!galleryId || savingPhotoId || deliveryIsReleased || !selectionEnabled)
       return;
 
     const wasSelected = selectedPhotoIds.has(photoId);
@@ -1996,27 +2044,14 @@ function ClientGalleryWorkspace() {
         <header className="gallery-header">
           <div>
             <h1>{galleryName}</h1>
-            {selectionStatus === "submitted" ? (
-              <p className="gallery-intro">
-                Selection sent. Browse the gallery or leave a note.
-              </p>
-            ) : null}
           </div>
         </header>
 
-        <ClientDeliveryStatus
-          galleryId={galleryId}
-          canDownload={canDownload && !downloads.blocked}
-          downloadPaused={downloadPaused || downloads.blocked}
-          released={deliveryIsReleased}
-          submitted={selectionStatus === "submitted"}
-          loading={deliveryLoading}
-          error={deliveryError}
-          onRefresh={retryDelivery}
-          selectedCount={selectedPhotoIds.size}
-          selectionEnabled={selectionEnabled}
-          selectionSaving={Boolean(savingPhotoId)}
-        />
+        {error && !viewerPhotoId ? (
+          <div className="error-box" role="alert">
+            {error}
+          </div>
+        ) : null}
         {downloads.error ? (
           <p className="error-box" role="alert">
             {downloads.error}
@@ -2029,66 +2064,10 @@ function ClientGalleryWorkspace() {
             browser. Check your browser to confirm they saved.
           </output>
         ) : null}
-
-        {error && !viewerPhotoId ? (
-          <div className="error-box" role="alert">
-            {error}
-          </div>
-        ) : null}
         {feedbackStatus ? (
           <output className="action-feedback" aria-live="polite">
             {feedbackStatus}
           </output>
-        ) : null}
-
-        {canDownload && totalPhotos > 1 ? (
-          <div className="save-all-bar">
-            {downloads.busy ? (
-              <>
-                <output aria-live="polite">
-                  {downloads.completedCount} of {totalPhotos} saved
-                </output>
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={downloads.pause}
-                >
-                  Pause
-                </button>
-              </>
-            ) : (
-              <>
-                <output aria-live="polite">
-                  {downloads.hasAttempted
-                    ? downloads.completedCount >= totalPhotos
-                      ? `All ${totalPhotos} saved`
-                      : `${downloads.completedCount} of ${totalPhotos} saved`
-                    : "Saved one by one, never a ZIP"}
-                </output>
-                <button
-                  type="button"
-                  className="secondary-button"
-                  disabled={
-                    saveAllStage === "loading" ||
-                    downloads.blocked ||
-                    downloads.secondsUntilRetry > 0
-                  }
-                  onClick={() => void startSaveAll()}
-                >
-                  {saveAllStage === "loading"
-                    ? "Preparing…"
-                    : downloads.secondsUntilRetry > 0
-                      ? `Wait ${downloads.secondsUntilRetry}s`
-                      : downloads.completedCount >= totalPhotos &&
-                          downloads.hasAttempted
-                        ? "Save all again"
-                        : downloads.hasAttempted
-                          ? "Resume"
-                          : `Save all ${totalPhotos}`}
-                </button>
-              </>
-            )}
-          </div>
         ) : null}
 
         <div className="gallery-summary" aria-live="polite">
@@ -2186,7 +2165,7 @@ function ClientGalleryWorkspace() {
                           }
                           disabled={
                             Boolean(savingPhotoId) ||
-                            selectionStatus === "submitted" ||
+                            deliveryIsReleased ||
                             !selectionEnabled
                           }
                           aria-pressed={selected}
@@ -2254,48 +2233,72 @@ function ClientGalleryWorkspace() {
           </div>
         ) : null}
 
-        <section className="journey-guidance" aria-label="Selection guidance">
-          <details className="session-guidance-details">
-            <summary>Selection and retouch guidance</summary>
-            <strong>
-              {!selectionEnabled
-                ? "Selection closed"
-                : selectionStatus === "submitted"
-                  ? "Your selection is with your photographer"
-                  : "Choose what happens next"}
-            </strong>
-            <p id="gallery-action-boundary">
-              {!selectionEnabled
-                ? "Your photographer has closed selection. Saved choices are kept; you can still request retouching."
-                : selectionStatus === "submitted"
-                  ? "Selections are locked after sending. You can still browse and leave notes."
-                  : "Select photos, download a file, or request retouching. Choices save as you go. Only Send to photographer submits them."}{" "}
-              {downloadPaused
-                ? "Downloads are paused by your photographer."
-                : !canDownload
-                  ? "This invitation allows viewing only."
-                  : "Downloads save individual files, never a ZIP."}
-            </p>
-            {selectionEnabled ? (
-              <details className="session-review-journey">
-                <summary>How optional photographer review works</summary>
-                <p>
-                  Follow these steps only if you want to send a shortlist.
-                  Enabled downloads do not require a selection or final release.
-                </p>
-                <GalleryJourney
-                  stage={
-                    deliveryIsReleased && !deliveryError && !deliveryLoading
-                      ? "delivery"
-                      : selectionStatus === "submitted"
-                        ? "waiting"
-                        : "choose"
+        <ClientDeliveryStatus
+          galleryId={galleryId}
+          canDownload={canDownload && !downloads.blocked}
+          downloadPaused={downloadPaused || downloads.blocked}
+          released={deliveryIsReleased}
+          submitted={selectionStatus === "submitted"}
+          loading={deliveryLoading}
+          error={deliveryError}
+          onRefresh={retryDelivery}
+          selectedCount={selectedPhotoIds.size}
+          selectionEnabled={selectionEnabled}
+          selectionSaving={Boolean(savingPhotoId)}
+          onDownloadAll={() => void startSaveAll()}
+          downloading={downloads.busy || saveAllStage === "loading"}
+        />
+
+        {canDownload && totalPhotos > 1 ? (
+          <div className="save-all-bar">
+            {downloads.busy ? (
+              <>
+                <output aria-live="polite">
+                  {downloads.completedCount} of {totalPhotos} saved
+                </output>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={downloads.pause}
+                >
+                  Pause
+                </button>
+              </>
+            ) : (
+              <>
+                <output
+                  aria-live="polite"
+                  title="Saved one by one, never a ZIP"
+                >
+                  {downloads.hasAttempted
+                    ? `${downloads.completedCount} / ${totalPhotos}`
+                    : `${totalPhotos} photos`}
+                </output>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  disabled={
+                    saveAllStage === "loading" ||
+                    downloads.blocked ||
+                    downloads.secondsUntilRetry > 0
                   }
-                />
-              </details>
-            ) : null}
-          </details>
-        </section>
+                  onClick={() => void startSaveAll()}
+                >
+                  {saveAllStage === "loading"
+                    ? "Preparing…"
+                    : downloads.secondsUntilRetry > 0
+                      ? `Wait ${downloads.secondsUntilRetry}s`
+                      : downloads.completedCount >= totalPhotos &&
+                          downloads.hasAttempted
+                        ? "Save all again"
+                        : downloads.hasAttempted
+                          ? "Resume"
+                          : `Save all ${totalPhotos}`}
+                </button>
+              </>
+            )}
+          </div>
+        ) : null}
 
         {deliveryIsReleased &&
         !deliveryLoading &&
@@ -2429,14 +2432,14 @@ function ClientGalleryWorkspace() {
               <Link
                 to={`/client/gallery/${galleryId}/selection`}
                 className={`selection-review-link ${
-                  selectionEnabled && selectionStatus !== "submitted"
+                  selectionEnabled && !deliveryIsReleased
                     ? "secondary-button"
                     : "primary-button"
                 }`}
               >
                 Review selection
               </Link>
-              {selectionEnabled && selectionStatus !== "submitted" ? (
+              {selectionEnabled && !deliveryIsReleased ? (
                 <button
                   type="button"
                   className="primary-button"
@@ -2467,10 +2470,6 @@ function ClientGalleryWorkspace() {
               Send {selectedPhotoIds.size}{" "}
               {selectedPhotoIds.size === 1 ? "pick" : "picks"}?
             </h2>
-            <p className="muted">
-              Your photographer is told right away. You can still browse and
-              leave notes.
-            </p>
             {sendError ? (
               <p className="error-box" role="alert">
                 {sendError}
@@ -2508,7 +2507,7 @@ function ClientGalleryWorkspace() {
           actionError={error}
           selectionSaving={Boolean(savingPhotoId)}
           selectionConfirmed={choiceFeedback.confirmed === viewerPhotoId}
-          selectionLocked={selectionStatus === "submitted"}
+          selectionLocked={deliveryIsReleased}
           selectionEnabled={selectionEnabled}
           requestChanges={requestChanges}
           onSelectToggle={(id) => void handleSelectionToggle(id)}
@@ -2534,6 +2533,10 @@ function ClientGalleryWorkspace() {
           onSave={(id) => void downloads.downloadSingle(id)}
         />
       ) : null}
+      <DownloadThankYouModal
+        downloaded={downloads.lastDownloadedPhoto}
+        onClose={downloads.dismissThankYou}
+      />
     </main>
   );
 }

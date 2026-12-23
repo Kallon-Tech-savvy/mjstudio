@@ -51,7 +51,7 @@ export class PhotographerAuthService {
   async login(email: string, password: string, rememberMe = false) {
     const sessionToken = randomBytes(32).toString('base64url');
     const sessionId = this.createId();
-    const expiresAt = new Date(Date.now() + (rememberMe === true ? 30 * 24 : 8) * 60 * 60 * 1000);
+    const expiresAt = new Date(Date.now() + (rememberMe === true ? 7 * 24 : 8) * 60 * 60 * 1000);
     await inTransaction(this.database, async transaction => {
       await lockAccountIdentity(transaction, email);
       const identity = await this.passwords.verify(email, password, transaction);

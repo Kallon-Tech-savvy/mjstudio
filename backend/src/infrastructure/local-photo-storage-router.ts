@@ -27,7 +27,7 @@ export function localPhotoStorageRouter(storage: LocalDevelopmentPhotoStorage, a
     try {
       const { filePath, object } = await storage.resolveReadCapability(req.query.capability as string | undefined, 'view');
       res.set({
-        'Cache-Control': 'private, max-age=60',
+        'Cache-Control': 'private, no-store',
         'Content-Disposition': 'inline',
         'Content-Length': String(object.fileSize),
         'Content-Type': object.mimeType,

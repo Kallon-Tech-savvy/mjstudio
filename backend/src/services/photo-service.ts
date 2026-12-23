@@ -81,8 +81,11 @@ export class PhotoService {
   }
 
   private async catalogList(actor: PhotographerContext, galleryId: string, page: number, limit: number, filters: PhotoFilters) {
-    const { CatalogService } = await import('./catalog-service.js');
-    return new CatalogService(this.database).listPhotos(actor, galleryId, page, limit, filters);
+    const [{ CatalogService }, { PhotoRepresentationService }] = await Promise.all([
+      import('./catalog-service.js'),
+      import('./photo-representation-service.js'),
+    ]);
+    return new CatalogService(this.database, new PhotoRepresentationService(this.storage)).listPhotos(actor, galleryId, page, limit, filters);
   }
 
   async update(actor: PhotographerContext, galleryId: string, photoId: string, input: { filename: string }) {
