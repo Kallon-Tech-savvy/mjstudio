@@ -50,7 +50,7 @@ export function UploadSummary({
         />
       ) : null}
       {counts.skipped ? (
-        <small>{counts.skipped} already uploaded, skipped.</small>
+        <small>{counts.skipped} already in this gallery, skipped.</small>
       ) : null}
       {stalled ? (
         <small>Connection lost. Nothing was lost; press Continue.</small>

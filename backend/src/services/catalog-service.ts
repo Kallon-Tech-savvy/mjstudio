@@ -345,7 +345,7 @@ export class CatalogService {
     const offset = (page - 1) * limit;
     const [items, count] = await Promise.all([
       this.database.query(
-        `SELECT p.id, p.position, p.filename, r.photo_id IS NOT NULL AS recommended,
+        `SELECT p.id, p.position, p.filename, p.average_color AS "averageColor", r.photo_id IS NOT NULL AS recommended,
                 pa.storage_key AS "thumbnailStorageKey", pa.width AS "thumbnailWidth",
                 pa.height AS "thumbnailHeight", pa.mime_type AS "thumbnailMimeType"
            FROM photos p LEFT JOIN recommendations r ON r.photo_id = p.id AND r.gallery_id = p.gallery_id
@@ -377,6 +377,7 @@ export class CatalogService {
       filename: item.filename,
       position: item.position,
       recommended: item.recommended,
+      averageColor: item.averageColor ?? undefined,
       thumbnail: await this.photoRepresentations!.createView({
         storageKey: item.thumbnailStorageKey,
         width: item.thumbnailWidth,

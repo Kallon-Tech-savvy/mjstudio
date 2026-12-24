@@ -4,6 +4,7 @@ import { ServiceUnavailableError, ValidationError } from '../errors.js';
 import type { PhotoStorage } from '../services/photo-service.js';
 import type { AssetStorage, ImageProcessor } from '../services/job-handlers.js';
 import { createWatermarkSvg } from '../utils/watermark.js';
+import { averageColor, buildDownloadCopy, sha256Hex } from './image-copies.js';
 
 const MAX_BYTES = 50 * 1024 * 1024;
 const FORMATS: Record<string, string> = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', avif: 'image/avif', tiff: 'image/tiff', gif: 'image/gif' };
@@ -100,7 +101,7 @@ export class SupabasePhotoStorage implements PhotoStorage, AssetStorage, ImagePr
       const mimeType = metadata.format === 'heif' && metadata.compression === 'av1'
         ? 'image/avif' : metadata.format && FORMATS[metadata.format];
       if (!mimeType || !metadata.width || !metadata.height) return null;
-      return { storageKey: key, mimeType, fileSize: bytes.length, width: metadata.width, height: metadata.height };
+      return { storageKey: key, mimeType, fileSize: bytes.length, width: metadata.width, height: metadata.height, sha256: sha256Hex(bytes) };
     } catch { return null; }
   }
 
@@ -126,7 +127,7 @@ export class SupabasePhotoStorage implements PhotoStorage, AssetStorage, ImagePr
 
   private async derivative(source: string, destination: string, size: number, quality: number, options?: { watermark?: boolean }) {
     this.key(destination);
-    if (!/^studios\/assets\/[a-zA-Z0-9_-]+\/(preview|thumbnail)-[a-zA-Z0-9_-]+$/.test(destination)) throw unavailable();
+    if (!/^studios\/assets\/[a-zA-Z0-9_-]+\/(preview|thumbnail|download)-[a-zA-Z0-9_-]+$/.test(destination)) throw unavailable();
     const bytes = await this.bytes(source);
     if (!bytes) throw unavailable();
     try {
@@ -138,11 +139,24 @@ export class SupabasePhotoStorage implements PhotoStorage, AssetStorage, ImagePr
       const { data, info } = await pipeline.webp({ quality }).toBuffer({ resolveWithObject: true });
       const result = await this.bucket.upload(destination, data, { contentType: 'image/webp', upsert: true, cacheControl: '0' });
       if (result.error) throw unavailable();
-      return { mimeType: 'image/webp', fileSize: data.length, width: info.width, height: info.height };
+      return { mimeType: 'image/webp', fileSize: data.length, width: info.width, height: info.height, averageColor: await averageColor(data) };
     } catch { throw unavailable(); }
   }
   createPreview(source: string, destination: string, options?: { watermark?: boolean }) { return this.derivative(source, destination, 2048, 84, options); }
   createThumbnail(source: string, destination: string, options?: { watermark?: boolean }) { return this.derivative(source, destination, 480, 78, options); }
+
+  async createDownloadCopy(source: string, destination: string) {
+    this.key(destination);
+    if (!/^studios\/assets\/[a-zA-Z0-9_-]+\/download-[a-zA-Z0-9_-]+$/.test(destination)) throw unavailable();
+    const bytes = await this.bytes(source);
+    if (!bytes) throw unavailable();
+    try {
+      const copy = await buildDownloadCopy(bytes);
+      const result = await this.bucket.upload(destination, copy.data, { contentType: copy.mimeType, upsert: true, cacheControl: '0' });
+      if (result.error) throw unavailable();
+      return { mimeType: copy.mimeType, fileSize: copy.data.length, width: copy.width, height: copy.height };
+    } catch { throw unavailable(); }
+  }
 }
 
 export function configuredSupabaseStorage(config: { SUPABASE_URL?: string; SUPABASE_SERVICE_ROLE_KEY?: string; SUPABASE_STORAGE_BUCKET?: string }) {

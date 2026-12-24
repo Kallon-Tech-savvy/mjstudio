@@ -122,6 +122,7 @@ function harness(overrides: Partial<UploadDeps> = {}) {
     async photoStatus() {
       return "active";
     },
+    fingerprint: async () => undefined,
     sleep: async () => undefined,
     waitOnline: async () => undefined,
     ...overrides,
@@ -244,5 +245,43 @@ test.describe("upload engine", () => {
     expect(result.accepted).toBe(1);
     expect(h.log.removes).toEqual(["saved-photo"]);
     expect(h.log.creates).toHaveLength(1);
+  });
+
+  test("identical files in one batch are sent once", async () => {
+    const h = harness({
+      fingerprint: async (item) =>
+        item.id === "i2" ? "same" : item.id === "i0" ? "same" : item.id,
+    });
+    const result = await h.run(items(4));
+    expect(h.log.creates).toEqual(["i0", "i1", "i3"]);
+    expect(result.accepted).toBe(3);
+    expect(h.states.get("i2")).toMatchObject({
+      status: "complete",
+      duplicate: true,
+    });
+  });
+
+  test("a photo the gallery already holds is skipped and counted as a duplicate", async () => {
+    const h = harness({
+      fingerprint: async () => "abc",
+      create: async () => ({ duplicate: true as const, photoId: "existing" }),
+    });
+    const result = await h.run(items(1));
+    expect(h.log.puts).toHaveLength(0);
+    expect(result.accepted).toBe(0);
+    expect(h.states.get("i0")).toMatchObject({
+      status: "complete",
+      duplicate: true,
+    });
+  });
+
+  test("a browser that cannot fingerprint still uploads everything", async () => {
+    const h = harness({
+      fingerprint: async () => {
+        throw new Error("no subtle crypto");
+      },
+    });
+    const result = await h.run(items(3));
+    expect(result.accepted).toBe(3);
   });
 });

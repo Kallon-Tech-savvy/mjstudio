@@ -13,7 +13,7 @@ function createDatabase() {
   const query = vi.fn(async (sql: string) => {
     if (sql.includes('SELECT id, downloads_enabled')) return { rows: [{ id: 'gallery-1', downloads_enabled: true }] };
     if (sql.includes('SELECT 1 FROM client_sessions')) return { rows: [{ '?column?': 1 }] };
-    if (sql.includes('SELECT pa.storage_key')) return { rows: [{ storage_key: 'studios/studio-1/galleries/gallery-1/photos/photo-1/original', photo_id: 'photo-1', filename: 'portrait.jpg' }] };
+    if (sql.includes('SELECT pa.id AS source_asset_id')) return { rows: [{ source_asset_id: 'asset-1', download_key: 'studios/assets/photo-1/download-asset-9', photo_id: 'photo-1', filename: 'portrait.jpg' }] };
     return { rows: [], rowCount: 1 };
   });
   const transaction = { query, release: vi.fn() };
@@ -44,7 +44,7 @@ describe('DownloadService', () => {
     database.transaction.query.mockImplementation(async (sql: string) => {
       if (sql.includes('SELECT id, downloads_enabled')) return { rows: [{ id: 'gallery-1', downloads_enabled: true }] };
       if (sql.includes('SELECT 1 FROM client_sessions')) return { rows: [{ '?column?': 1 }] };
-      if (sql.includes('SELECT pa.storage_key')) return { rows: [{ storage_key: 'studios/studio-1/galleries/gallery-1/photos/photo-1/original', photo_id: 'photo-1', filename: 'portrait.jpg' }] };
+      if (sql.includes('SELECT pa.id AS source_asset_id')) return { rows: [{ source_asset_id: 'asset-1', download_key: 'studios/assets/photo-1/download-asset-9', photo_id: 'photo-1', filename: 'portrait.jpg' }] };
       if (sql.includes('INSERT INTO photo_downloads')) order.push('record');
       return { rows: [], rowCount: 1 };
     });

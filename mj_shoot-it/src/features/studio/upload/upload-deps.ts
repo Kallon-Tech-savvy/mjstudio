@@ -45,8 +45,21 @@ export function apiUploadDeps(galleryId: string): UploadDeps {
         galleryId,
         { name: item.file.name, size: item.file.size, type: item.file.type },
         item.mimeType,
+        item.hash,
       );
+      if ("duplicate" in created)
+        return { duplicate: true as const, photoId: created.photo.id };
       return { photoId: created.photo.id, upload: created.upload };
+    },
+    async fingerprint(item) {
+      const subtle = globalThis.crypto?.subtle;
+      if (!subtle) return undefined;
+      const digest = new Uint8Array(
+        await subtle.digest("SHA-256", await item.file.arrayBuffer()),
+      );
+      return Array.from(digest, (byte) =>
+        byte.toString(16).padStart(2, "0"),
+      ).join("");
     },
     put: (upload, item, onProgress, signal) =>
       uploadPhotoFile(upload, item.file, onProgress, {

@@ -5,7 +5,7 @@ import { inTransaction } from './service-common.js';
 import { NotFoundError } from '../errors.js';
 
 export const jobPayloadSchemas = {
-  PROCESS_PHOTO_ASSETS: z.object({ photoId: z.string().uuid(), sourceAssetId: z.string().uuid(), regenerate: z.boolean().optional() }).strict(),
+  PROCESS_PHOTO_ASSETS: z.object({ photoId: z.string().uuid(), sourceAssetId: z.string().uuid(), regenerate: z.boolean().optional(), only: z.literal('download').optional() }).strict(),
   CLEANUP_PHOTO_ASSETS: z.object({ photoId: z.string().uuid() }).strict(),
   RECONCILE_PHOTO_ASSET: z.object({ assetId: z.string().uuid() }).strict(),
 } as const;
@@ -88,7 +88,7 @@ export class JobService implements JobQueue {
   private dedupeKey(type: JobType, payload: unknown) {
     const value = payload as Record<string, string>;
     switch (type) {
-      case 'PROCESS_PHOTO_ASSETS': return value.sourceAssetId;
+      case 'PROCESS_PHOTO_ASSETS': return value.only ? `${value.sourceAssetId}:${value.only}` : value.sourceAssetId;
       case 'CLEANUP_PHOTO_ASSETS': return value.photoId;
       case 'RECONCILE_PHOTO_ASSET': return value.assetId;
     }

@@ -162,6 +162,8 @@ export type ClientPhoto = {
   position: number;
   recommended: boolean;
   thumbnail: PhotoRepresentation;
+  /** "#rrggbb" shown behind the photo while it loads. */
+  averageColor?: string;
 };
 
 export type ClientPhotoDetail = {
@@ -738,6 +740,7 @@ export async function getStudioPhotoStatus(
 }
 
 type PhotoUploadCapability = {
+  duplicate?: undefined;
   photo: { id: string; position: number; status: string };
   upload: {
     method: "PUT" | "POST";
@@ -751,13 +754,17 @@ export async function createPhotoUpload(
   galleryId: string,
   file: { name: string; size: number; type: string },
   mimeType: string = file.type,
-): Promise<PhotoUploadCapability> {
-  return apiRequest<PhotoUploadCapability>(`/galleries/${galleryId}/photos`, {
+  contentHash?: string,
+): Promise<PhotoUploadCapability | { duplicate: true; photo: { id: string } }> {
+  return apiRequest<
+    PhotoUploadCapability | { duplicate: true; photo: { id: string } }
+  >(`/galleries/${galleryId}/photos`, {
     method: "POST",
     body: JSON.stringify({
       filename: file.name,
       mimeType,
       ...(file.size > 0 ? { fileSize: file.size } : {}),
+      ...(contentHash ? { contentHash } : {}),
     }),
   });
 }
@@ -1172,6 +1179,11 @@ export async function listClientPhotos(
       filename: typeof item.filename === "string" ? item.filename : undefined,
       recommended: Boolean(item.recommended),
       thumbnail: item.thumbnail as PhotoRepresentation,
+      averageColor:
+        typeof item.averageColor === "string" &&
+        /^#[0-9a-f]{6}$/i.test(item.averageColor)
+          ? item.averageColor
+          : undefined,
     }),
   );
 }

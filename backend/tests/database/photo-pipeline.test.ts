@@ -11,6 +11,7 @@ import request from 'supertest';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { buildPhotographerContext } from '../../src/auth/context.js';
+import { sha256Hex } from '../../src/infrastructure/image-copies.js';
 import { LocalDevelopmentPhotoStorage } from '../../src/infrastructure/local-photo-storage.js';
 import { GalleryService } from '../../src/services/gallery-service.js';
 import { PhotoService, type PhotoStorage } from '../../src/services/photo-service.js';
@@ -328,7 +329,9 @@ describe('real image, storage and PostgreSQL pipeline', () => {
     const original = await binaryResponse(f.app, capability.url);
     expect(original.status).toBe(200);
     expect(original.headers['content-disposition']).toContain('attachment');
-    expect(Buffer.compare(original.body, f.image)).toBe(0);
+    // Clients receive the location-free copy; the stored original is never touched.
+    expect(await sharp(original.body).metadata()).toMatchObject({ format: 'png', width: 1200, height: 800 });
+    expect((await f.storage.verifyObject(f.sourceKey))?.sha256).toBe(sha256Hex(f.image));
     await f.photos.delete(f.actor, f.galleryId, f.photoId);
     await new JobWorker(f.jobs, new CleanupPhotoAssetsHandler(f.storage)).runOne();
     expect(await f.storage.verifyObject(f.sourceKey)).toBeNull();
@@ -500,7 +503,8 @@ describe('Supabase processing with the real PostgreSQL queue', () => {
       connection.release();
     }
     expect(await photoState(f.photoId)).toBe('active');
-    const derivatives = await pool.query("SELECT storage_key, mime_type, processing_status FROM photo_assets WHERE photo_id = $1 AND type <> 'original'", [f.photoId]);
+    const derivatives = await pool.query("SELECT storage_key, mime_type, processing_status FROM photo_assets WHERE photo_id = $1 AND type IN ('preview', 'thumbnail')", [f.photoId]);
+    expect((await pool.query("SELECT 1 FROM photo_assets WHERE photo_id = $1 AND type = 'download' AND processing_status = 'ready'", [f.photoId])).rowCount).toBe(1);
     expect(derivatives.rows).toHaveLength(2);
     for (const asset of derivatives.rows) {
       expect(asset).toMatchObject({ mime_type: 'image/webp', processing_status: 'ready' });
@@ -512,5 +516,96 @@ describe('Supabase processing with the real PostgreSQL queue', () => {
     await expect(runtime.run()).rejects.toThrow('Private photo storage is unavailable');
     expect(await runtime.ready()).toBe(false);
     await pool.query("DELETE FROM photo_worker_heartbeats WHERE runtime = 'supabase'");
+  });
+});
+
+describe('duplicate detection, location-free download copy and placeholder colour', () => {
+  async function processed() {
+    const f = await fixture();
+    await f.photos.uploadComplete(f.actor, f.galleryId, f.photoId);
+    expect(await new JobWorker(f.jobs, new ProcessPhotoAssetsHandler(f.storage, f.storage)).runOne()).toBe(true);
+    return f;
+  }
+  async function clientFor(f: Awaited<ReturnType<typeof fixture>>) {
+    const access = new GalleryAccessService(pool, { deliver: async () => undefined, resend: async () => undefined });
+    const grant = await access.create(f.actor, f.galleryId, { permission: 'view_download' });
+    await f.galleries.publish(f.actor, f.galleryId);
+    const sessions = new ClientSessionService(pool, { assertAllowed: async () => undefined });
+    const session = await sessions.create(grant.secretToken, grant.pin, randomUUID());
+    return sessions.resolve(session.sessionToken);
+  }
+
+  it('stores the server-computed fingerprint and the average colour', async () => {
+    const f = await processed();
+    const row = await pool.query('SELECT content_hash, average_color FROM photos WHERE id = $1', [f.photoId]);
+    expect(row.rows[0].content_hash).toBe(sha256Hex(f.image));
+    // Measured on the compressed thumbnail, so a channel may differ by a level or two.
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(row.rows[0].average_color.slice(i, i + 2), 16));
+    expect([Math.abs(r! - 0x34), Math.abs(g! - 0x58), Math.abs(b! - 0x46)].every((d) => d <= 3)).toBe(true);
+  });
+
+  it('skips a photo the server has already verified, and only that', async () => {
+    const f = await processed();
+    const hash = sha256Hex(f.image);
+    const duplicate = await f.photos.create(f.actor, f.galleryId, { filename: 'again.png', mimeType: 'image/png', contentHash: hash.toUpperCase() });
+    expect(duplicate).toMatchObject({ duplicate: true, photo: { id: f.photoId } });
+    const before = await pool.query('SELECT COUNT(*)::int AS n FROM photos WHERE gallery_id = $1', [f.galleryId]);
+    expect(before.rows[0].n).toBe(1);
+    const other = await f.photos.create(f.actor, f.galleryId, { filename: 'new.png', mimeType: 'image/png', contentHash: sha256Hex(Buffer.from('different')) });
+    expect('duplicate' in other).toBe(false);
+  });
+
+  it('does not treat an unfinished upload or a deleted photo as a duplicate, even with a claimed hash', async () => {
+    const f = await fixture();
+    const hash = sha256Hex(f.image);
+    // Unfinished: the bytes were never verified by the server.
+    expect('duplicate' in await f.photos.create(f.actor, f.galleryId, { filename: 'x.png', mimeType: 'image/png', contentHash: hash })).toBe(false);
+    await f.photos.uploadComplete(f.actor, f.galleryId, f.photoId);
+    expect('duplicate' in await f.photos.create(f.actor, f.galleryId, { filename: 'y.png', mimeType: 'image/png', contentHash: hash })).toBe(true);
+    await f.photos.delete(f.actor, f.galleryId, f.photoId);
+    expect('duplicate' in await f.photos.create(f.actor, f.galleryId, { filename: 'z.png', mimeType: 'image/png', contentHash: hash })).toBe(false);
+  });
+
+  it('never matches a photograph in another gallery', async () => {
+    const a = await processed();
+    const b = await fixture();
+    const result = await b.photos.create(b.actor, b.galleryId, { filename: 'same.png', mimeType: 'image/png', contentHash: sha256Hex(a.image) });
+    expect('duplicate' in result).toBe(false);
+  });
+
+  it('serves clients the download copy, never the original, and prepares a missing copy on request', async () => {
+    const f = await processed();
+    const client = await clientFor(f);
+    await pool.query("UPDATE photo_assets SET state = 'superseded' WHERE photo_id = $1 AND type = 'download'", [f.photoId]);
+    const downloads = new DownloadService(pool, f.storage, undefined, f.jobs);
+    await expect(downloads.create(client, f.photoId)).rejects.toMatchObject({ code: 'DOWNLOAD_NOT_READY' });
+    expect((await pool.query('SELECT COUNT(*)::int AS n FROM photo_downloads WHERE photo_id = $1', [f.photoId])).rows[0].n).toBe(0);
+    const worker = new JobWorker(f.jobs, new ProcessPhotoAssetsHandler(f.storage, f.storage));
+    expect(await worker.runOne()).toBe(true);
+    const capability = await downloads.create(client, f.photoId);
+    const served = await binaryResponse(f.app, capability.url);
+    expect(served.status).toBe(200);
+    const original = await pool.query("SELECT storage_key FROM photo_assets WHERE photo_id = $1 AND type = 'original'", [f.photoId]);
+    const copy = await pool.query("SELECT storage_key FROM photo_assets WHERE photo_id = $1 AND type = 'download' AND state = 'current'", [f.photoId]);
+    expect(copy.rows[0].storage_key).not.toBe(original.rows[0].storage_key);
+    expect(capability.url).not.toContain(encodeURIComponent(original.rows[0].storage_key));
+  });
+
+  it('a failed download copy never stops the photo going live and is retried on request', async () => {
+    const f = await fixture();
+    await f.photos.uploadComplete(f.actor, f.galleryId, f.photoId);
+    const failing = {
+      createPreview: (s: string, d: string) => f.storage.createPreview(s, d),
+      createThumbnail: (s: string, d: string) => f.storage.createThumbnail(s, d),
+      createDownloadCopy: async () => { throw new Error('copy failed'); },
+    };
+    expect(await new JobWorker(f.jobs, new ProcessPhotoAssetsHandler(failing, f.storage)).runOne()).toBe(true);
+    expect(await photoState(f.photoId)).toBe('active');
+    expect((await pool.query("SELECT COUNT(*)::int AS n FROM photo_assets WHERE photo_id = $1 AND type = 'download'", [f.photoId])).rows[0].n).toBe(0);
+    const client = await clientFor(f);
+    const downloads = new DownloadService(pool, f.storage, undefined, f.jobs);
+    await expect(downloads.create(client, f.photoId)).rejects.toMatchObject({ code: 'DOWNLOAD_NOT_READY' });
+    expect(await new JobWorker(f.jobs, new ProcessPhotoAssetsHandler(f.storage, f.storage)).runOne()).toBe(true);
+    await expect(downloads.create(client, f.photoId)).resolves.toMatchObject({ url: expect.any(String) });
   });
 });

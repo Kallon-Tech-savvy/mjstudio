@@ -7,7 +7,7 @@ import { ConflictError, NotFoundError, ValidationError } from '../errors.js';
 import { inTransaction, resolveGalleryMembership, type Database } from './service-common.js';
 import { JobService } from './job-service.js';
 
-export type VerifiedStoredObject = { storageKey: string; mimeType: string; fileSize: number; width?: number; height?: number };
+export type VerifiedStoredObject = { storageKey: string; mimeType: string; fileSize: number; width?: number; height?: number; sha256?: string };
 export interface PhotoStorage {
   createUploadCapability(storageKey: string, expiresInSeconds: number, contentType: string): Promise<{ url: string; expiresAt: Date; method?: 'PUT' | 'POST'; headers?: Record<string, string> }>;
   verifyObject(storageKey: string): Promise<VerifiedStoredObject | null>;
@@ -22,12 +22,21 @@ export class PhotoService {
     private readonly createId: () => string = randomUUID,
   ) {}
 
-  async create(actor: PhotographerContext, galleryId: string, input: { filename: string; mimeType: string; fileSize?: number }) {
+  async create(actor: PhotographerContext, galleryId: string, input: { filename: string; mimeType: string; fileSize?: number; contentHash?: string }) {
     const membership = await resolveGalleryMembership(this.database, actor, galleryId);
     ensureGalleryPermission(actor, membership, membership.galleryRole, 'photo.create');
     if (membership.archivedAt) throw new ConflictError('INVALID_GALLERY_STATE', 'Cannot add photos to an archived gallery.');
     const filename = input.filename.trim();
     if (!filename || filename.length > 255 || !input.mimeType.trim() || (input.fileSize !== undefined && (!Number.isSafeInteger(input.fileSize) || input.fileSize < 1))) throw new ValidationError('INVALID_PHOTO_DATA', 'A valid filename, MIME type, and file size are required.');
+    if (input.contentHash) {
+      // Only photos whose bytes the server itself verified count as the same photo.
+      const same = await this.database.query<{ id: string; position: number }>(
+        `SELECT p.id, p.position FROM photos p JOIN photo_assets pa ON pa.photo_id = p.id
+          WHERE p.gallery_id = $1 AND p.content_hash = $2 AND p.deleted_at IS NULL
+            AND pa.type = 'original' AND pa.state = 'current' AND pa.upload_status = 'uploaded'
+          ORDER BY p.position LIMIT 1`, [galleryId, input.contentHash.toLowerCase()]);
+      if (same.rows[0]) return { duplicate: true as const, photo: { id: same.rows[0].id, position: same.rows[0].position } };
+    }
     const photoId = this.createId();
     const assetId = this.createId();
     const storageKey = `studios/${actor.studioId}/galleries/${galleryId}/photos/${photoId}/original`;
@@ -192,7 +201,7 @@ export class PhotoService {
         await transaction.query("UPDATE photo_assets SET upload_status = 'pending', updated_at = NOW() WHERE id = $1", [asset.id]);
       }
       await transaction.query("UPDATE photo_assets SET upload_status = 'uploaded', mime_type = $2, file_size = $3, updated_at = NOW() WHERE id = $1", [asset.id, verified.mimeType, verified.fileSize]);
-      await transaction.query("UPDATE photos SET status = 'processing', updated_at = NOW() WHERE id = $1", [photoId]);
+      await transaction.query("UPDATE photos SET status = 'processing', content_hash = $2, updated_at = NOW() WHERE id = $1", [photoId, verified.sha256 ?? null]);
       const job = await this.jobs.enqueueInTransaction(transaction, {
         type: 'PROCESS_PHOTO_ASSETS', payload: { photoId, sourceAssetId: asset.id },
       });

@@ -23,6 +23,10 @@ export type EngineItem = {
   error?: string;
   /** Link for the photo created in this session; never saved. */
   upload?: UploadCapability;
+  /** SHA-256 of the chosen file, used only to skip photos already in the gallery. */
+  hash?: string;
+  /** The gallery already holds this photo, so nothing was sent. */
+  duplicate?: boolean;
 };
 
 export type UploadCapability = {
@@ -35,7 +39,12 @@ export type UploadCapability = {
 export type UploadDeps = {
   create(
     item: EngineItem,
-  ): Promise<{ photoId: string; upload: UploadCapability }>;
+  ): Promise<
+    | { photoId: string; upload: UploadCapability }
+    | { duplicate: true; photoId: string }
+  >;
+  /** Undefined when the browser cannot fingerprint; the photo is then sent normally. */
+  fingerprint(item: EngineItem): Promise<string | undefined>;
   put(
     upload: UploadCapability,
     item: EngineItem,
@@ -116,6 +125,7 @@ export async function runUploads(
   let accepted = 0;
   let stalled = false;
   let exhaustedInARow = 0;
+  const seenHashes = new Set<string>();
 
   async function pause(ms: number) {
     if (signal.aborted) throw new Stop();
@@ -161,7 +171,16 @@ export async function runUploads(
       for (;;) {
         set(id, { status: "uploading", progress: 0, error: undefined });
         if (!photoId) {
+          if (!item.hash) {
+            const hash = await deps.fingerprint(item).catch(() => undefined);
+            if (hash) {
+              set(id, { hash });
+              if (seenHashes.has(hash)) return finishDuplicate(id);
+              seenHashes.add(hash);
+            }
+          }
           const created = await retrying(() => deps.create(item));
+          if ("duplicate" in created) return finishDuplicate(id);
           photoId = created.photoId;
           set(id, { photoId, upload: created.upload });
         }
@@ -268,6 +287,17 @@ export async function runUploads(
       return true;
     }
     return false;
+  }
+
+  function finishDuplicate(id: string): "ok" {
+    exhaustedInARow = 0;
+    set(id, {
+      status: "complete",
+      progress: 100,
+      error: undefined,
+      duplicate: true,
+    });
+    return "ok";
   }
 
   function finishSent(id: string): "ok" {

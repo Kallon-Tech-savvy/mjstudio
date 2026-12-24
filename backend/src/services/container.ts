@@ -67,7 +67,7 @@ export function createApplicationServices(providers: ServiceProviders): Applicat
     clientSessions: new ClientSessionService(providers.database, providers.pinAttemptLimiter),
     selections: new SelectionService(providers.database),
     recommendations: new RecommendationService(providers.database),
-    downloads: new DownloadService(providers.database, providers.photoStorage),
+    downloads: new DownloadService(providers.database, providers.photoStorage, undefined, new JobService(providers.database)),
     feedback: new FeedbackService(providers.database),
     proofing: new ProofingService(providers.database),
     portfolioConsent: new PortfolioConsentService(providers.database),

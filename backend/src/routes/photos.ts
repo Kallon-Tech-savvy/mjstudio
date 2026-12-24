@@ -6,7 +6,7 @@ import type { ApplicationServices } from '../services/container.js';
 import { collectionEnvelope, successEnvelope } from '../utils/response.js';
 import { galleryParamSchema, paginationSchema, parseInput, photoParamSchema, requireJsonBody } from '../http/validation.js';
 
-const createSchema = z.object({ filename: z.string().trim().min(1).max(255), mimeType: z.string().trim().regex(/^image\/[a-z0-9.+-]+$/i).max(150), fileSize: z.number().int().min(1).max(50 * 1024 * 1024).optional() }).strict();
+const createSchema = z.object({ filename: z.string().trim().min(1).max(255), mimeType: z.string().trim().regex(/^image\/[a-z0-9.+-]+$/i).max(150), fileSize: z.number().int().min(1).max(50 * 1024 * 1024).optional(), contentHash: z.string().regex(/^[0-9a-f]{64}$/i).optional() }).strict();
 const updateSchema = z.object({ filename: z.string().trim().min(1).max(255) }).strict();
 const reorderSchema = z.object({ photoIds: z.array(z.string().uuid()).min(1).max(500) }).strict();
 
@@ -14,7 +14,7 @@ export function photosRouter(services: ApplicationServices) {
   const router = Router();
   const auth = requirePhotographerAuth(services);
   router.post('/galleries/:galleryId/photos', auth, async (req: AuthenticatedRequest, res, next) => {
-    try { const { galleryId } = parseInput(galleryParamSchema, req.params); requireJsonBody(req.body); const input = parseInput(createSchema, req.body, 'INVALID_PHOTO_DATA'); res.status(201).json(successEnvelope(await services.photos.create(req.user!, galleryId, input))); }
+    try { const { galleryId } = parseInput(galleryParamSchema, req.params); requireJsonBody(req.body); const input = parseInput(createSchema, req.body, 'INVALID_PHOTO_DATA'); const created = await services.photos.create(req.user!, galleryId, input); res.status('duplicate' in created ? 200 : 201).json(successEnvelope(created)); }
     catch (error) { next(error); }
   });
   router.get('/galleries/:galleryId/selected-photos', auth, async (req: AuthenticatedRequest, res, next) => {

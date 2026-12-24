@@ -4,6 +4,7 @@ import { ensureGalleryPermission } from '../application/policies/gallery.policy.
 import { canDownloadFromGallery, canReadClientGallery } from '../application/policies/client-gallery.policy.js';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../errors.js';
 import type { PhotoStorage } from './photo-service.js';
+import type { JobService } from './job-service.js';
 import { inTransaction, resolveGalleryMembership, type Database } from './service-common.js';
 
 export class SelectionService {
@@ -219,13 +220,13 @@ export class RecommendationService {
 }
 
 export class DownloadService {
-  constructor(private readonly database: Database, private readonly storage: PhotoStorage, private readonly createId: () => string = randomUUID) {}
+  constructor(private readonly database: Database, private readonly storage: PhotoStorage, private readonly createId: () => string = randomUUID, private readonly jobs?: Pick<JobService, 'enqueue'>) {}
 
   async create(client: ClientContext, photoId: string) {
     canReadClientGallery(client, client.galleryId);
     canDownloadFromGallery(client, client.galleryId);
 
-    return inTransaction(this.database, async (transaction) => {
+    const outcome = await inTransaction(this.database, async (transaction) => {
       // Match invitation reset's gallery-first lock order. Keep these locks
       // until the signed capability is created and its audit row is committed.
       const gallery = await transaction.query(
@@ -254,10 +255,12 @@ export class DownloadService {
         throw new ForbiddenError('Your photographer has paused downloads. Your saved choices are unchanged.', 'DOWNLOADS_DISABLED');
       }
 
-      const result = await transaction.query<{ storage_key: string; photo_id: string; filename: string }>(
-        `SELECT pa.storage_key, p.id AS photo_id, p.filename
+      const result = await transaction.query<{ source_asset_id: string; download_key: string | null; photo_id: string; filename: string }>(
+        `SELECT pa.id AS source_asset_id, dl.storage_key AS download_key, p.id AS photo_id, p.filename
            FROM photos p
            JOIN photo_assets pa ON pa.photo_id = p.id
+           LEFT JOIN photo_assets dl ON dl.photo_id = p.id AND dl.type = 'download' AND dl.state = 'current'
+             AND dl.upload_status = 'uploaded' AND dl.processing_status = 'ready'
           WHERE p.id = $1 AND p.gallery_id = $2 AND p.deleted_at IS NULL AND p.status = 'active'
             AND pa.type = 'original' AND pa.state = 'current'
             AND pa.upload_status = 'uploaded' AND pa.processing_status = 'not_required'
@@ -276,13 +279,19 @@ export class DownloadService {
       const photo = result.rows[0];
       if (!photo) throw new NotFoundError('DOWNLOAD_NOT_READY', 'Photo is not available for download.');
 
-      const capability = await this.storage.createDownloadCapability(photo.storage_key, 120, photo.filename);
+      // Clients get the copy without location data, never the untouched original.
+      if (!photo.download_key) return { capability: undefined, pending: { photoId: photo.photo_id, sourceAssetId: photo.source_asset_id } };
+      const capability = await this.storage.createDownloadCapability(photo.download_key, 120, photo.filename);
       await transaction.query(
         'INSERT INTO photo_downloads (id, gallery_access_id, client_session_id, photo_id) VALUES ($1, $2, $3, $4)',
         [this.createId(), client.galleryAccessId, client.clientSessionId, photoId],
       );
-      return capability;
+      return { capability, pending: undefined };
     });
+    if (outcome.capability) return outcome.capability;
+    // Photos uploaded before download copies existed are prepared on first request.
+    await this.jobs?.enqueue({ type: 'PROCESS_PHOTO_ASSETS', payload: { ...outcome.pending!, only: 'download' as const } });
+    throw new NotFoundError('DOWNLOAD_NOT_READY', 'This photo is being prepared for download. Try again in a moment.');
   }
 }
 export class FeedbackService {
