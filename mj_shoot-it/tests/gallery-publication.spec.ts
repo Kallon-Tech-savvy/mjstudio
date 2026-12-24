@@ -126,10 +126,9 @@ test("prepare access, recover from publication failure, then open for client rev
   await expect(
     page.getByLabel("Client access link", { exact: true }),
   ).toBeVisible();
-  await expect(workflow.getByRole("link", { name: "Publish", exact: true })).toHaveAttribute(
-    "href",
-    "#gallery-publication",
-  );
+  await expect(
+    workflow.getByRole("link", { name: "Publish", exact: true }),
+  ).toHaveAttribute("href", "#gallery-publication");
   await expect(publish).toBeEnabled();
   await publish.click();
   await expect(page.getByRole("alert")).toContainText(
