@@ -174,15 +174,15 @@ test("reopening resumes: finished photos are skipped and the rest are sent", asy
       "input[type=file]",
     ) as HTMLInputElement;
     const transfer = new DataTransfer();
-    list.forEach((name, index) =>
+    for (const [index, name] of list.entries()) {
       // Same size, different bytes: identical files would be skipped as duplicates.
       transfer.items.add(
         new File([`1234${index}`], name, {
           type: "image/jpeg",
           lastModified: 1000,
         }),
-      ),
-    );
+      );
+    }
     input.files = transfer.files;
     input.dispatchEvent(new Event("change", { bubbles: true }));
   }, names);
