@@ -53,7 +53,12 @@ for (const width of [320, 390, 768, 1440]) {
             position: 0,
             preview: image(800, 600),
           });
-        return ok({ id: "bounds", name, permission: "view_download" });
+        return ok({
+          id: "bounds",
+          name,
+          permission: "view_download",
+          deliveryReleased: true,
+        });
       });
       const noOverflow = async () =>
         expect(
@@ -192,7 +197,7 @@ for (const width of [320, 390, 768, 1440]) {
         .getByRole("button", { name: "Refresh delivery status", exact: true })
         .click();
       await expect(
-        page.getByRole("button", { name: /Download final photos/ }),
+        page.getByRole("button", { name: /Save final photos/ }),
       ).toBeVisible();
       await page.goto("/client/gallery/bounds/delivery");
       await page.addStyleTag({ content: `html { font-size: ${textSize}px; }` });

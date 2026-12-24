@@ -75,6 +75,7 @@ async function clientFixture(
       id: galleryId,
       name: "Mohamed · Portraits",
       permission: "view_download",
+      deliveryReleased: true,
     });
   });
   await page.route("**/fixture-*.svg", (route) =>

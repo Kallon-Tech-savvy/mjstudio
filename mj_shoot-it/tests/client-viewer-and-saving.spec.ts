@@ -33,7 +33,12 @@ async function open(page: Page, permission = "view_download") {
         preview: shape(1200, 800),
       });
     if (path.endsWith("/photos")) return ok(photos);
-    return ok({ id: "viewer", name: "Aya and Kofi", permission });
+    return ok({
+      id: "viewer",
+      name: "Aya and Kofi",
+      permission,
+      deliveryReleased: true,
+    });
   });
   await page.route("**/synthetic-final-file", (route) =>
     route.fulfill({ contentType: "text/plain", body: "synthetic" }),
@@ -92,7 +97,9 @@ test("one tap saves the photograph, and view-only galleries show no Save", async
   const downloads = await open(page);
   await page.getByRole("button", { name: "Open photograph 1" }).click();
   const dialog = page.getByRole("dialog", { name: "Photograph viewer" });
-  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await dialog
+    .getByRole("button", { name: "Save photograph", exact: true })
+    .click();
   await expect.poll(() => downloads.length).toBe(1);
 });
 
@@ -102,7 +109,7 @@ test("view-only galleries have no Save or Save all", async ({ page }) => {
   await page.getByRole("button", { name: "Open photograph 1" }).click();
   const dialog = page.getByRole("dialog", { name: "Photograph viewer" });
   await expect(
-    dialog.getByRole("button", { name: "Save", exact: true }),
+    dialog.getByRole("button", { name: "Save photograph", exact: true }),
   ).toHaveCount(0);
 });
 
@@ -185,4 +192,25 @@ test("Save all runs in the background with a counter, can pause, and never build
   await expect(
     page.getByRole("button", { name: "Save all again" }),
   ).toBeVisible();
+});
+
+test("no save controls appear before the final photographs are released", async ({
+  page,
+}) => {
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const ok = (data: unknown) => route.fulfill({ json: { data } });
+    if (path.endsWith("/selection")) return ok({ status: "draft", items: [] });
+    if (path.endsWith("/delivery")) return ok({ isReleased: false, items: [] });
+    if (path.endsWith("/photos")) return ok([]);
+    return ok({
+      id: "pre",
+      name: "Aya and Kofi",
+      permission: "view_download",
+      deliveryReleased: false,
+    });
+  });
+  await page.goto("/client/gallery/pre");
+  await expect(page.getByRole("button", { name: /Save/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Download/ })).toHaveCount(0);
 });

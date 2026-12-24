@@ -40,7 +40,12 @@ for (const width of [390, 1440]) {
                   ]
                 : path.endsWith("/selection")
                   ? { status: "submitted", items: [] }
-                  : { id: "flow", name: "Portrait session", permission };
+                  : {
+                      id: "flow",
+                      name: "Portrait session",
+                      permission,
+                      deliveryReleased: released,
+                    };
           if (path.endsWith("/download")) downloads.push(path);
           return route.fulfill({ json: { data } });
         });
@@ -61,7 +66,7 @@ for (const width of [390, 1440]) {
           name: "Final photograph downloads",
         });
         await expect(status).toContainText(
-          permission === "view_download"
+          permission === "view_download" && released
             ? "Downloads allowed"
             : "View-only link",
         );
@@ -71,7 +76,7 @@ for (const width of [390, 1440]) {
         if (released) {
           if (permission === "view_download") {
             const action = status.getByRole("button", {
-              name: /Download final photos/,
+              name: /Save final photos/,
             });
             if (width === 390)
               await page.screenshot({
@@ -100,31 +105,20 @@ for (const width of [390, 1440]) {
             expect(downloads).toHaveLength(0);
           }
         } else {
-          if (permission === "view_download") {
-            const action = status.getByRole("button", {
-              name: /Download photos/,
-            });
-            const received = page.waitForEvent("download");
-            await action.click();
-            expect((await received).suggestedFilename()).toMatch(
-              /^photograph-1/,
-            );
-            expect(downloads).toHaveLength(1);
-          } else {
-            await expect(
-              status.getByRole("button", { name: "Download final photos" }),
-            ).toBeDisabled();
-            await status.locator("summary").click();
-            await status
-              .getByRole("link", { name: "View delivery status" })
-              .click();
-            await expect(
-              page.getByRole("heading", {
-                name: "Your photographs are being prepared",
-              }),
-            ).toBeVisible();
-            expect(downloads).toHaveLength(0);
-          }
+          // Nothing can be saved before the photographer releases the final photos.
+          await expect(
+            status.getByRole("button", { name: /Save|Download/ }),
+          ).toHaveCount(0);
+          await status.locator("summary").click();
+          await status
+            .getByRole("link", { name: "View delivery status" })
+            .click();
+          await expect(
+            page.getByRole("heading", {
+              name: "Your photographs are being prepared",
+            }),
+          ).toBeVisible();
+          expect(downloads).toHaveLength(0);
         }
         expect(
           await page.evaluate(
@@ -172,7 +166,11 @@ test("checking for release reveals downloads without losing a saved favourite", 
                 },
               },
             ]
-          : { name: "Synthetic portraits", permission: "view_download" };
+          : {
+              name: "Synthetic portraits",
+              permission: "view_download",
+              deliveryReleased: released,
+            };
     return route.fulfill({ json: { data } });
   });
   await page.goto("/client/gallery/flow");
@@ -191,7 +189,7 @@ test("checking for release reveals downloads without losing a saved favourite", 
     .click();
   await status.getByRole("button", { name: "Refresh delivery status" }).click();
   await expect(
-    status.getByRole("button", { name: /Download final photos/ }),
+    status.getByRole("button", { name: /Save final photos/ }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Selected photograph 1", exact: true }),

@@ -255,6 +255,15 @@ export class DownloadService {
         throw new ForbiddenError('Your photographer has paused downloads. Your saved choices are unchanged.', 'DOWNLOADS_DISABLED');
       }
 
+      // Downloads open only after the photographer releases the final photographs.
+      const released = await transaction.query(
+        'SELECT 1 FROM gallery_deliveries WHERE gallery_id = $1 AND released_at IS NOT NULL FOR SHARE',
+        [client.galleryId],
+      );
+      if (!released.rows[0]) {
+        throw new ForbiddenError('Downloads open when your photographer sends the final photos.', 'DOWNLOAD_NOT_RELEASED');
+      }
+
       const result = await transaction.query<{ source_asset_id: string; download_key: string | null; photo_id: string; filename: string }>(
         `SELECT pa.id AS source_asset_id, dl.storage_key AS download_key, p.id AS photo_id, p.filename
            FROM photos p
@@ -273,6 +282,11 @@ export class DownloadService {
               SELECT 1 FROM photo_assets pt
                WHERE pt.photo_id = p.id AND pt.type = 'thumbnail' AND pt.state = 'current'
                  AND pt.upload_status = 'uploaded' AND pt.processing_status = 'ready'
+            )
+            AND EXISTS (
+              SELECT 1 FROM gallery_delivery_items di JOIN gallery_deliveries gd ON gd.id = di.delivery_id
+               WHERE di.photo_id = p.id AND gd.gallery_id = p.gallery_id
+                 AND gd.released_at IS NOT NULL AND di.status = 'ready'
             )`,
         [photoId, client.galleryId],
       );

@@ -14,7 +14,11 @@ test.beforeEach(async ({ page }) => {
         ? { status: "draft", items: [] }
         : path.endsWith("/delivery")
           ? { isReleased: false, items: [] }
-          : { name: "Portrait session", permission: "view_download" };
+          : {
+              name: "Portrait session",
+              permission: "view_download",
+              deliveryReleased: true,
+            };
     return route.fulfill({ json: { data } });
   });
 });
@@ -136,7 +140,7 @@ test("retries delivery independently without resetting a saved choice", async ({
   failed = false;
   await page.getByRole("button", { name: "Check delivery again" }).click();
   await expect(
-    page.getByRole("button", { name: /Download final photos/ }),
+    page.getByRole("button", { name: /Save final photos/ }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Selected photograph 1", exact: true }),
