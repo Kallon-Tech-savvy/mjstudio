@@ -27,7 +27,7 @@ export function photoFilters(input: PhotoFilters) {
   return parsed.data;
 }
 export const galleryOrder = { newest: 'g.created_at DESC, g.id', oldest: 'g.created_at ASC, g.id', name_asc: 'lower(g.name) ASC, g.id', name_desc: 'lower(g.name) DESC, g.id' } as const;
-export const photoOrder = { position: 'position, id', newest: 'created_at DESC, id', oldest: 'created_at ASC, id', name_asc: 'lower(filename) ASC, id', name_desc: 'lower(filename) DESC, id' } as const;
+export const photoOrder = { position: 'p.position, p.id', newest: 'p.created_at DESC, p.id', oldest: 'p.created_at ASC, p.id', name_asc: 'lower(p.filename) ASC, p.id', name_desc: 'lower(p.filename) DESC, p.id' } as const;
 export const clientPhotoOrder = { position: 'p.position, p.id', newest: 'p.created_at DESC, p.id', oldest: 'p.created_at ASC, p.id', name_asc: 'lower(p.filename) ASC, p.id', name_desc: 'lower(p.filename) DESC, p.id' } as const;
 
 export function clientPhotoFilters(input: ClientPhotoFilters) {

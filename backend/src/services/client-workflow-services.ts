@@ -40,6 +40,9 @@ export class SelectionService {
     return inTransaction(this.database, async (transaction) => {
       await this.assertCurrentGrant(transaction, client, true);
       const selection = await this.ensureSelection(transaction, client);
+      if (selection.status === 'submitted') {
+        throw new ConflictError('SELECTION_ALREADY_SUBMITTED', 'Selection has already been submitted.');
+      }
       const delivery = await transaction.query<{ released_at: Date | null }>(
         'SELECT released_at FROM gallery_deliveries WHERE gallery_id = $1',
         [client.galleryId],

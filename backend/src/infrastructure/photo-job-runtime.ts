@@ -14,7 +14,7 @@ export function photoJobRuntime(database: Database, jobs: JobService, storage: S
   ];
   return {
     async run() {
-      await storage.assertReady();
+      await storage.assertReady(true);
       let attempted = 0;
       const deadline = Date.now() + 40_000;
       // At most five rounds, with a soft time budget checked before each claim.
