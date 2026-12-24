@@ -2136,7 +2136,10 @@ function ClientGalleryWorkspace() {
                       <button
                         type="button"
                         className="photo-thumb"
-                        style={{ aspectRatio: thumbnailAspect }}
+                        style={{
+                          aspectRatio: thumbnailAspect,
+                          backgroundColor: photo.averageColor,
+                        }}
                         onClick={() => {
                           setError("");
                           setRequestChanges(false);

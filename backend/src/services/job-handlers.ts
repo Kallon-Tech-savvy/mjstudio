@@ -3,10 +3,12 @@ import type { Transaction } from './service-common.js';
 import type { JobHandler, ClaimedJob, ProcessPhotoAssetsPayload, CleanupPhotoAssetsPayload, ReconcilePhotoAssetPayload, JobService } from './job-service.js';
 import { PermanentJobError, TransientJobError } from './job-service.js';
 
-export type DerivativeObject = { mimeType: string; fileSize: number; width: number; height: number };
+export type DerivativeObject = { mimeType: string; fileSize: number; width: number; height: number; averageColor?: string; sha256?: string };
 export interface ImageProcessor {
   createPreview(sourceKey: string, destinationKey: string, options?: { watermark?: boolean }): Promise<DerivativeObject>;
   createThumbnail(sourceKey: string, destinationKey: string, options?: { watermark?: boolean }): Promise<DerivativeObject>;
+  /** Same pixels as the original, without location data. */
+  createDownloadCopy(sourceKey: string, destinationKey: string): Promise<DerivativeObject>;
 }
 export interface AssetStorage {
   verifyObject(storageKey: string): Promise<DerivativeObject | null>;
@@ -18,7 +20,7 @@ export class ProcessPhotoAssetsHandler implements JobHandler<'PROCESS_PHOTO_ASSE
   constructor(private readonly processor: ImageProcessor, private readonly storage: AssetStorage) {}
 
   async execute(job: ClaimedJob<'PROCESS_PHOTO_ASSETS'>, transaction: Transaction) {
-    const { photoId, sourceAssetId, regenerate } = job.payload;
+    const { photoId, sourceAssetId, regenerate, only } = job.payload;
     const source = await transaction.query<{ gallery_id: string; storage_key: string; upload_status: string; state: string; deleted_at: Date | null }>(
       `SELECT p.gallery_id, pa.storage_key, pa.upload_status, pa.state, p.deleted_at
          FROM photos p JOIN photo_assets pa ON pa.photo_id = p.id
@@ -26,6 +28,11 @@ export class ProcessPhotoAssetsHandler implements JobHandler<'PROCESS_PHOTO_ASSE
     const sourceRow = source.rows[0];
     if (!sourceRow || sourceRow.deleted_at || sourceRow.upload_status !== 'uploaded' || sourceRow.state !== 'current') {
       throw new PermanentJobError('Source asset is not a current verified original.');
+    }
+    if (only === 'download') {
+      // Prepared on request for photos that have no download copy yet.
+      await this.prepareDownloadCopy(transaction, photoId, sourceRow.storage_key);
+      return;
     }
     const gallerySettings = await transaction.query<{ watermark_enabled?: boolean }>(
       'SELECT watermark_enabled FROM galleries WHERE id = $1',
@@ -102,6 +109,9 @@ export class ProcessPhotoAssetsHandler implements JobHandler<'PROCESS_PHOTO_ASSE
           `UPDATE photo_assets SET upload_status = 'uploaded', processing_status = 'ready',
                   mime_type = $2, file_size = $3, width = $4, height = $5, updated_at = NOW() WHERE id = $1`,
           [assetId, verified.mimeType, verified.fileSize, verified.width, verified.height]);
+        if (derivative.type === 'thumbnail' && generated.averageColor) {
+          await transaction.query('UPDATE photos SET average_color = $2 WHERE id = $1', [photoId, generated.averageColor]);
+        }
       }
       const readiness = await transaction.query(
         `SELECT COUNT(*) FILTER (WHERE type = 'preview' AND upload_status = 'uploaded' AND processing_status = 'ready' AND state = 'current') = 1
@@ -109,12 +119,47 @@ export class ProcessPhotoAssetsHandler implements JobHandler<'PROCESS_PHOTO_ASSE
            FROM photo_assets WHERE photo_id = $1`, [photoId]);
       if (!readiness.rows[0]?.ready) throw new Error('Required derivatives are not ready.');
       await transaction.query("UPDATE photos SET status = 'active', updated_at = NOW() WHERE id = $1 AND deleted_at IS NULL", [photoId]);
+      // The location-free download copy must never stop a photo going live. If it
+      // fails, the photo is still shown and the copy is retried when first requested.
+      await transaction.query('SAVEPOINT download_copy');
+      try {
+        await this.prepareDownloadCopy(transaction, photoId, sourceRow.storage_key);
+        await transaction.query('RELEASE SAVEPOINT download_copy');
+      } catch {
+        await transaction.query('ROLLBACK TO SAVEPOINT download_copy');
+      }
     } catch (error) {
       // Database rollback cannot remove files written by a failed processing attempt.
       const cleanup = await Promise.allSettled(generatedKeys.map((key) => this.storage.deleteObject(key)));
       if (cleanup.some((result) => result.status === 'rejected')) {
         throw new TransientJobError('Partial image cleanup was interrupted and needs retry.');
       }
+      throw error;
+    }
+  }
+
+  /** Builds the copy clients download: same pixels, no location data. */
+  private async prepareDownloadCopy(transaction: Transaction, photoId: string, sourceKey: string) {
+    const existing = await transaction.query(
+      `SELECT 1 FROM photo_assets WHERE photo_id = $1 AND type = 'download' AND state = 'current'
+          AND upload_status = 'uploaded' AND processing_status = 'ready'`, [photoId]);
+    if (existing.rows[0]) return;
+    const assetId = randomUUID();
+    const destinationKey = `studios/assets/${photoId}/download-${assetId}`;
+    try {
+      const generated = await this.processor.createDownloadCopy(sourceKey, destinationKey);
+      const verified = await this.storage.verifyObject(destinationKey);
+      if (!verified || verified.fileSize <= 0 || verified.mimeType !== generated.mimeType) {
+        throw new PermanentJobError('Generated download copy did not pass object verification.');
+      }
+      // Any older, unfinished download row is replaced rather than reused.
+      await transaction.query("UPDATE photo_assets SET state = 'superseded', updated_at = NOW() WHERE photo_id = $1 AND type = 'download' AND state = 'current'", [photoId]);
+      await transaction.query(
+        `INSERT INTO photo_assets (id, photo_id, type, state, storage_key, mime_type, file_size, width, height, upload_status, processing_status)
+         VALUES ($1, $2, 'download', 'current', $3, $4, $5, $6, $7, 'uploaded', 'ready')`,
+        [assetId, photoId, destinationKey, verified.mimeType, verified.fileSize, verified.width, verified.height]);
+    } catch (error) {
+      await this.storage.deleteObject(destinationKey).catch(() => undefined);
       throw error;
     }
   }
@@ -162,9 +207,10 @@ export class ReconcilePhotoAssetHandler implements JobHandler<'RECONCILE_PHOTO_A
       "UPDATE photo_assets SET upload_status = 'uploaded', mime_type = $2, file_size = $3, width = $4, height = $5, updated_at = NOW() WHERE id = $1",
       [assetId, object.mimeType, object.fileSize, object.width, object.height],
     );
-    await transaction.query("UPDATE photos SET status = 'processing', updated_at = NOW() WHERE id = $1", [asset.photo_id]);
+    await transaction.query("UPDATE photos SET status = 'processing', content_hash = $2, updated_at = NOW() WHERE id = $1", [asset.photo_id, object.sha256 ?? null]);
     await this.jobs.enqueueInTransaction(transaction, {
       type: 'PROCESS_PHOTO_ASSETS', payload: { photoId: asset.photo_id, sourceAssetId: asset.id },
     });
+
   }
 }

@@ -14,6 +14,8 @@ async function open(page: Page, count: number, permission = "view_download") {
     photoId: `p${index}`,
     position: index,
     recommended: false,
+    averageColor:
+      index === 0 ? "#345846" : index === 1 ? "not-a-colour" : undefined,
     thumbnail:
       index % 3 === 0
         ? shape(800, 1000)
@@ -128,3 +130,17 @@ for (const width of [320, 1280]) {
     expect(results.violations).toEqual([]);
   });
 }
+
+test("a photo shows its average colour while it loads, and a bad value is ignored", async ({
+  page,
+}) => {
+  await open(page, 3);
+  const colours = await page
+    .locator(".photo-wall .photo-thumb")
+    .evaluateAll((thumbs) =>
+      thumbs.map((thumb) => getComputedStyle(thumb).backgroundColor),
+    );
+  expect(colours[0]).toBe("rgb(52, 88, 70)");
+  expect(colours[1]).not.toBe("rgb(52, 88, 70)");
+  expect(colours[2]).not.toBe("rgb(52, 88, 70)");
+});

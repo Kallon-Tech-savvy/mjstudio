@@ -1,9 +1,10 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
 import sharp, { type Metadata } from 'sharp';
 import { ForbiddenError, NotFoundError, ValidationError } from '../errors.js';
 import type { ImageProcessor, DerivativeObject, AssetStorage } from '../services/job-handlers.js';
+import { averageColor, buildDownloadCopy, sha256Hex } from './image-copies.js';
 import type { PhotoStorage, VerifiedStoredObject } from '../services/photo-service.js';
 import { createWatermarkSvg } from '../utils/watermark.js';
 
@@ -62,6 +63,7 @@ export class LocalDevelopmentPhotoStorage implements PhotoStorage, AssetStorage 
         fileSize: fileStats.size,
         width: metadata.width,
         height: metadata.height,
+        sha256: sha256Hex(await readFile(filePath)),
       };
     } catch (error) {
       if (isMissingFile(error)) return null;
@@ -155,7 +157,15 @@ export class LocalDevelopmentPhotoStorage implements PhotoStorage, AssetStorage 
       .webp({ quality })
       .toBuffer({ resolveWithObject: true });
     await writeFile(destinationPath, data, { mode: 0o600 });
-    return { mimeType: 'image/webp', fileSize: info.size, width: info.width, height: info.height };
+    return { mimeType: 'image/webp', fileSize: info.size, width: info.width, height: info.height, averageColor: await averageColor(data) };
+  }
+
+  async createDownloadCopy(sourceKey: string, destinationKey: string): Promise<DerivativeObject> {
+    const destinationPath = this.resolveObjectPath(destinationKey);
+    await mkdir(dirname(destinationPath), { recursive: true });
+    const copy = await buildDownloadCopy(await readFile(this.resolveObjectPath(sourceKey)));
+    await writeFile(destinationPath, copy.data, { mode: 0o600 });
+    return { mimeType: copy.mimeType, fileSize: copy.data.length, width: copy.width, height: copy.height };
   }
 
   private createToken(capability: Capability) {

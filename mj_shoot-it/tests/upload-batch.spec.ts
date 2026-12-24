@@ -7,7 +7,10 @@ const jpeg = (name: string, body = "x") => ({
   buffer: Buffer.from(body + name),
 });
 
-async function workspace(page: Page, options: { slow?: boolean } = {}) {
+async function workspace(
+  page: Page,
+  options: { slow?: boolean; knownNames?: string[] } = {},
+) {
   const log = {
     stored: new Set<string>(),
     creates: [] as string[],
@@ -43,6 +46,8 @@ async function workspace(page: Page, options: { slow?: boolean } = {}) {
       const body = route.request().postDataJSON();
       log.bodies.push(body);
       log.creates.push(body.filename);
+      if (options.knownNames?.includes(body.filename))
+        return ok({ duplicate: true, photo: { id: "existing-photo" } });
       return ok({
         photo: { id: `p-${log.creates.length}` },
         upload: {
@@ -179,7 +184,9 @@ test("reopening resumes: finished photos are skipped and the rest are sent", asy
   await expect(page.locator(".upload-summary-line")).toHaveText(
     "3 of 3 uploaded",
   );
-  await expect(page.getByText("1 already uploaded, skipped.")).toBeVisible();
+  await expect(
+    page.getByText("1 already in this gallery, skipped."),
+  ).toBeVisible();
   expect(log.creates).toEqual(["b.jpg", "c.jpg"]);
   expect(log.puts).toBe(2);
 });
@@ -293,4 +300,32 @@ test("the upload summary has no accessibility violations on a phone and a deskto
       ),
     ).toBe(true);
   }
+});
+
+test("photos the gallery already holds are skipped and counted", async ({
+  page,
+}) => {
+  const log = await workspace(page, { knownNames: ["already-there.jpg"] });
+  const same = Buffer.from("identical bytes");
+  await page.getByLabel("Select photos to upload").setInputFiles([
+    {
+      name: "already-there.jpg",
+      mimeType: "image/jpeg",
+      buffer: Buffer.from("known"),
+    },
+    { name: "copy-1.jpg", mimeType: "image/jpeg", buffer: same },
+    { name: "copy-2.jpg", mimeType: "image/jpeg", buffer: same },
+  ]);
+  await expect(page.locator(".upload-summary-line")).toHaveText(
+    "1 of 1 uploaded",
+  );
+  await expect(
+    page.getByText("2 already in this gallery, skipped."),
+  ).toBeVisible();
+  expect(log.puts).toBe(1);
+  expect(log.creates).toHaveLength(2);
+  const hashes = log.bodies.map(
+    (body) => (body as { contentHash?: string }).contentHash,
+  );
+  expect(hashes.every((hash) => /^[0-9a-f]{64}$/.test(hash ?? ""))).toBe(true);
 });

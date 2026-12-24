@@ -448,7 +448,7 @@ function PhotographerGalleryWorkspace() {
   const batchEntries = useMemo(() => {
     const merged = new Map(savedEntries.map((entry) => [entry.key, entry]));
     for (const item of photoUploads) {
-      if (item.status === "failed" && !item.photoId) {
+      if ((item.status === "failed" && !item.photoId) || item.duplicate) {
         merged.delete(item.key);
         continue;
       }
@@ -486,7 +486,8 @@ function PhotographerGalleryWorkspace() {
     problems:
       batchEntries.filter((entry) => entry.state === "problem").length +
       refusedCount,
-    skipped: skippedCount,
+    skipped:
+      skippedCount + photoUploads.filter((item) => item.duplicate).length,
   };
 
   const publishLock = useRef(false);
