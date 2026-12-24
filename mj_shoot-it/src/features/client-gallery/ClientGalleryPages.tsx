@@ -35,6 +35,7 @@ import {
   getClientPhoto,
   getClientSelection,
   listClientPhotos,
+  reopenSelection,
   setSelection,
   submitSelection,
   verifyClientAccess,
@@ -787,6 +788,8 @@ function ClientSelectionReviewPage() {
   const [removingPhotoId, setRemovingPhotoId] = useState<string | null>(null);
   const [selectionStatus, setSelectionStatus] =
     useState<ClientSelection["status"]>("draft");
+  const [selectionLimit, setSelectionLimit] = useState<number | null>(null);
+  const [selectionApproved, setSelectionApproved] = useState(false);
   const [deliveryIsReleased, setDeliveryIsReleased] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -826,6 +829,8 @@ function ClientSelectionReviewPage() {
           setPhotos(loadedPhotos);
           setSelectedPhotoIds(selectedIds);
           setSelectionStatus(selectionResponse.status);
+          setSelectionLimit(selectionResponse.selectionLimit ?? null);
+          setSelectionApproved(Boolean(selectionResponse.approvedAt));
           setDeliveryIsReleased(Boolean(deliveryResponse?.isReleased));
         } catch (caughtError) {
           if (isCurrent())
@@ -896,10 +901,37 @@ function ClientSelectionReviewPage() {
     }
   };
 
+  const overPackage =
+    selectionLimit !== null && selectedPhotoIds.size > selectionLimit;
+
+  const handleReopen = async () => {
+    if (!galleryId || isSubmitting) return;
+    setIsSubmitting(true);
+    setError("");
+    try {
+      await reopenSelection(galleryId);
+      setSelectionStatus("draft");
+    } catch (caughtError) {
+      if (
+        caughtError instanceof ApiError &&
+        caughtError.code === "SELECTION_APPROVED"
+      )
+        setSelectionApproved(true);
+      setError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Your selection could not be reopened.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const handleSubmit = async () => {
     if (
       !galleryId ||
       isSubmitting ||
+      overPackage ||
       removingPhotoId ||
       loading ||
       loadError ||
@@ -981,8 +1013,10 @@ function ClientSelectionReviewPage() {
             <h1>{galleryName}</h1>
             <p className="gallery-intro">
               {selectionStatus === "submitted"
-                ? "Your choices have been sent. Contact your photographer if you need to change them."
-                : "A final look before sending. Remove photos or go back to add more; sending locks your shortlist."}
+                ? selectionApproved
+                  ? "Your photographer approved your choices. Talk to your photographer if you need to change them."
+                  : "Your choices have been sent. You can change them until your photographer approves."
+                : "A final look before sending. Remove photos or go back to add more."}
             </p>
           </div>
           {removingPhotoId || isSubmitting ? (
@@ -1028,7 +1062,11 @@ function ClientSelectionReviewPage() {
           </output>
         ) : null}
         <div className="gallery-summary" aria-live="polite">
-          <strong>{selectedPhotoIds.size} selected</strong>
+          <strong>
+            {selectionLimit !== null
+              ? `${selectedPhotoIds.size} of ${selectionLimit} selected`
+              : `${selectedPhotoIds.size} selected`}
+          </strong>
           <span>
             {removingPhotoId
               ? "Saving your change…"
@@ -1094,6 +1132,7 @@ function ClientSelectionReviewPage() {
                     Boolean(removingPhotoId) ||
                     isSubmitting ||
                     selectionFinalLocked ||
+                    selectionStatus === "submitted" ||
                     !selectionEnabled
                   }
                   aria-label={`Remove photograph ${photo.position + 1} from your selection`}
@@ -1112,24 +1151,46 @@ function ClientSelectionReviewPage() {
             </output>
           ) : (
             <>
-              <p className="muted">
-                Sending finishes your selection and locks further changes. Check
-                your favourites before you send. Your photographer can help if
-                you need a change afterwards.
-              </p>
-              <button
-                type="button"
-                className="primary-button"
-                onClick={() => void handleSubmit()}
-                disabled={
-                  isSubmitting ||
-                  Boolean(removingPhotoId) ||
-                  selectedPhotoIds.size === 0 ||
-                  !selectionEnabled
-                }
-              >
-                {isSubmitting ? "Sending…" : "Send to photographer"}
-              </button>
+              {overPackage ? (
+                <p className="error-box" role="alert">
+                  Your package includes {selectionLimit}{" "}
+                  {selectionLimit === 1 ? "photo" : "photos"}. Remove{" "}
+                  {selectedPhotoIds.size - (selectionLimit ?? 0)} to send, or
+                  talk to your photographer to choose more.
+                </p>
+              ) : (
+                <p className="muted">
+                  {selectionStatus === "submitted"
+                    ? "Sent. You can still change your choices until your photographer approves them."
+                    : "Check your favourites before you send. You can change them until your photographer approves."}
+                </p>
+              )}
+              {selectionStatus === "submitted" && !selectionApproved ? (
+                <button
+                  type="button"
+                  className="secondary-button"
+                  disabled={isSubmitting}
+                  onClick={() => void handleReopen()}
+                >
+                  Change my choices
+                </button>
+              ) : null}
+              {selectionStatus === "submitted" ? null : (
+                <button
+                  type="button"
+                  className="primary-button"
+                  onClick={() => void handleSubmit()}
+                  disabled={
+                    isSubmitting ||
+                    Boolean(removingPhotoId) ||
+                    selectedPhotoIds.size === 0 ||
+                    overPackage ||
+                    !selectionEnabled
+                  }
+                >
+                  {isSubmitting ? "Sending…" : "Send to photographer"}
+                </button>
+              )}
             </>
           )}
         </div>
@@ -1677,6 +1738,8 @@ function ClientGalleryWorkspace() {
   const [savingPhotoId, setSavingPhotoId] = useState<string | null>(null);
   const [selectionStatus, setSelectionStatus] =
     useState<ClientSelection["status"]>("draft");
+  const [selectionLimit, setSelectionLimit] = useState<number | null>(null);
+  const [selectionApproved, setSelectionApproved] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -1718,6 +1781,7 @@ function ClientGalleryWorkspace() {
             ),
           );
           setSelectionStatus(selectionResponse.status);
+          setSelectionLimit(selectionResponse.selectionLimit ?? null);
         } catch (caughtError) {
           if (isCurrent())
             setLoadError(
@@ -2484,7 +2548,11 @@ function ClientGalleryWorkspace() {
           aria-label="Selection status"
         >
           <div>
-            <strong>{selectedPhotoIds.size} selected</strong>
+            <strong>
+              {selectionLimit !== null
+                ? `${selectedPhotoIds.size} of ${selectionLimit} selected`
+                : `${selectedPhotoIds.size} selected`}
+            </strong>
             <span className="selection-bar-note">
               {savingPhotoId
                 ? "Saving your choice…"

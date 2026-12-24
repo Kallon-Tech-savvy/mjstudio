@@ -294,6 +294,7 @@ function PhotographerGalleryWorkspace() {
   const [selectionEnabled, setSelectionEnabled] = useState(true);
   const [downloadsEnabled, setDownloadsEnabled] = useState(true);
   const [watermarkEnabled, setWatermarkEnabled] = useState(true);
+  const [selectionLimitText, setSelectionLimitText] = useState("");
   const [galleryExpiry, setGalleryExpiry] = useState("");
   const [linkExpiry, setLinkExpiry] = useState("");
   const settingsFeedback = useSuccessFeedback();
@@ -1068,6 +1069,11 @@ function PhotographerGalleryWorkspace() {
           setSelectionEnabled(galleryResponse.selectionEnabled !== false);
           setDownloadsEnabled(galleryResponse.downloadsEnabled !== false);
           setWatermarkEnabled(galleryResponse.watermarkEnabled !== false);
+          setSelectionLimitText(
+            galleryResponse.selectionLimit
+              ? String(galleryResponse.selectionLimit)
+              : "",
+          );
           setGalleryExpiry(
             toLocalDateTimeInput(
               typeof galleryResponse.expiresAt === "string"
@@ -1312,6 +1318,16 @@ function PhotographerGalleryWorkspace() {
   async function handleSaveSettings(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const name = settingsName.trim();
+    const limitValue = selectionLimitText.trim()
+      ? Number(selectionLimitText)
+      : null;
+    if (
+      limitValue !== null &&
+      (!Number.isInteger(limitValue) || limitValue < 1 || limitValue > 10000)
+    ) {
+      setSettingsError("Package maximum must be a whole number of 1 or more.");
+      return;
+    }
     if (!name) {
       setSettingsError("Enter a gallery name.");
       setSettingsStatus("");
@@ -1342,6 +1358,7 @@ function PhotographerGalleryWorkspace() {
         selectionEnabled,
         downloadsEnabled,
         watermarkEnabled,
+        selectionLimit: limitValue,
       });
       setGallery((current) => ({ ...current, ...updated }));
       setSettingsName(name);
@@ -2073,6 +2090,28 @@ function PhotographerGalleryWorkspace() {
                     >
                       Allow photo selection
                     </label>
+                  </div>
+                </div>
+                <div className="settings-choice">
+                  <div className="settings-choice-text">
+                    <label
+                      htmlFor="setting-selection-limit"
+                      className="settings-choice-label"
+                    >
+                      Package maximum (photos)
+                    </label>
+                    <input
+                      id="setting-selection-limit"
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={10000}
+                      placeholder="No limit"
+                      value={selectionLimitText}
+                      onChange={(event) =>
+                        setSelectionLimitText(event.target.value)
+                      }
+                    />
                   </div>
                 </div>
                 <div
