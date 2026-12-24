@@ -28,8 +28,8 @@ export class SupabasePhotoStorage implements PhotoStorage, AssetStorage, ImagePr
     this.bucket = client.from(bucketName);
   }
 
-  async assertReady() {
-    if (Date.now() < this.readyUntil) return;
+  async assertReady(force = false) {
+    if (!force && Date.now() < this.readyUntil) return;
     if (this.readyCheck) return this.readyCheck;
     this.readyCheck = (async () => {
       let result;

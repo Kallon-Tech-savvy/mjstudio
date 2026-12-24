@@ -107,6 +107,14 @@ describe('Safe storage readiness diagnosis', () => {
     const f = fixture({ policy: { ...bucket, file_size_limit: megabytes * 1024 * 1024 } });
     await expect(f.storage.assertReady()).resolves.toBeUndefined();
   });
+  it('can force a readiness recheck after a successful cached check', async () => {
+    const policy = { ...bucket };
+    const f = fixture({ policy });
+    await f.storage.assertReady();
+    policy.public = true;
+    await expect(f.storage.assertReady(true)).rejects.toMatchObject({ reason: 'bucket_public' });
+    expect(f.calls).toHaveLength(2);
+  });
   it('refuses a bucket limit above 50 MB', async () => {
     const f = fixture({ policy: { ...bucket, file_size_limit: 51 * 1024 * 1024 } });
     await expect(f.storage.assertReady()).rejects.toMatchObject({ reason: 'file_limit_invalid' });
