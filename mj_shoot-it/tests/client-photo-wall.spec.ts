@@ -29,7 +29,12 @@ async function open(page: Page, count: number, permission = "view_download") {
     if (path.endsWith("/selection")) return ok({ status: "draft", items: [] });
     if (path.endsWith("/delivery")) return ok({ isReleased: false, items: [] });
     if (path.endsWith("/photos")) return ok(photos);
-    return ok({ id: "wall", name: "Aya and Kofi", permission });
+    return ok({
+      id: "wall",
+      name: "Aya and Kofi",
+      permission,
+      deliveryReleased: true,
+    });
   });
   await page.goto("/client/gallery/wall");
   await expect(page.locator(".photo-wall .photo-card").first()).toBeVisible();

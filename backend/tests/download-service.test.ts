@@ -13,6 +13,7 @@ function createDatabase() {
   const query = vi.fn(async (sql: string) => {
     if (sql.includes('SELECT id, downloads_enabled')) return { rows: [{ id: 'gallery-1', downloads_enabled: true }] };
     if (sql.includes('SELECT 1 FROM client_sessions')) return { rows: [{ '?column?': 1 }] };
+    if (sql.includes('FROM gallery_deliveries')) return { rows: [{ '?column?': 1 }] };
     if (sql.includes('SELECT pa.id AS source_asset_id')) return { rows: [{ source_asset_id: 'asset-1', download_key: 'studios/assets/photo-1/download-asset-9', photo_id: 'photo-1', filename: 'portrait.jpg' }] };
     return { rows: [], rowCount: 1 };
   });
@@ -44,7 +45,8 @@ describe('DownloadService', () => {
     database.transaction.query.mockImplementation(async (sql: string) => {
       if (sql.includes('SELECT id, downloads_enabled')) return { rows: [{ id: 'gallery-1', downloads_enabled: true }] };
       if (sql.includes('SELECT 1 FROM client_sessions')) return { rows: [{ '?column?': 1 }] };
-      if (sql.includes('SELECT pa.id AS source_asset_id')) return { rows: [{ source_asset_id: 'asset-1', download_key: 'studios/assets/photo-1/download-asset-9', photo_id: 'photo-1', filename: 'portrait.jpg' }] };
+      if (sql.includes('FROM gallery_deliveries')) return { rows: [{ '?column?': 1 }] };
+    if (sql.includes('SELECT pa.id AS source_asset_id')) return { rows: [{ source_asset_id: 'asset-1', download_key: 'studios/assets/photo-1/download-asset-9', photo_id: 'photo-1', filename: 'portrait.jpg' }] };
       if (sql.includes('INSERT INTO photo_downloads')) order.push('record');
       return { rows: [], rowCount: 1 };
     });
@@ -60,5 +62,19 @@ describe('DownloadService', () => {
     expect(order).toEqual(['capability', 'record']);
     expect(database.transaction.query).toHaveBeenCalledWith('COMMIT');
     expect(database.transaction.release).toHaveBeenCalledOnce();
+  });
+
+  it('refuses downloads until the final photographs are released', async () => {
+    const database = createDatabase();
+    database.transaction.query.mockImplementation(async (sql: string) => {
+      if (sql.includes('SELECT id, downloads_enabled')) return { rows: [{ id: 'gallery-1', downloads_enabled: true }] };
+      if (sql.includes('SELECT 1 FROM client_sessions')) return { rows: [{ '?column?': 1 }] };
+      if (sql.includes('FROM gallery_deliveries WHERE')) return { rows: [] };
+      return { rows: [], rowCount: 1 };
+    });
+    const storage = { createDownloadCapability: vi.fn() };
+    const service = new DownloadService(database as never, storage as never);
+    await expect(service.create(client as never, 'photo-1')).rejects.toMatchObject({ code: 'DOWNLOAD_NOT_RELEASED' });
+    expect(storage.createDownloadCapability).not.toHaveBeenCalled();
   });
 });

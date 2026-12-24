@@ -64,6 +64,18 @@ async function publishedFixture(permission: 'view' | 'view_download' = 'view_dow
   return { ...context, photoId, client, session };
 }
 
+/** The photographer has released the final photographs, which opens downloads. */
+async function releaseFinalPhotos(f: { galleryId: string; photoId: string }) {
+  const delivery = randomUUID();
+  await pool.query(
+    `INSERT INTO gallery_deliveries (id, gallery_id, client_id, status, ready_at, released_at)
+     SELECT $1, g.id, g.client_id, 'ready', NOW(), NOW() FROM galleries g WHERE g.id = $2`, [delivery, f.galleryId]);
+  await pool.query(
+    `INSERT INTO gallery_delivery_items (id, delivery_id, photo_id, asset_id, status)
+     SELECT $1, $2, $3, pa.id, 'ready' FROM photo_assets pa WHERE pa.photo_id = $3 AND pa.type = 'original'`,
+    [randomUUID(), delivery, f.photoId]);
+}
+
 async function waitForBlockedRequest(blockerPid: number, settled: () => boolean) {
   const deadline = Date.now() + 5_000;
   while (!settled() && Date.now() < deadline) {
@@ -124,6 +136,7 @@ describe('PostgreSQL gallery journey', () => {
     expect(calls).toBe(0);
     await expect(selections.setSelection(f.client, f.photoId, true)).resolves.toMatchObject({ selected: true });
     expect((await galleries.get(f.actor, f.galleryId)).downloadsEnabled).toBe(false);
+    await releaseFinalPhotos(f);
     await galleries.update(f.actor, f.galleryId, { downloadsEnabled: true });
     await expect(download.create(f.client, f.photoId)).resolves.toMatchObject({ url: 'https://example.test/original' });
     expect(calls).toBe(1);
@@ -136,21 +149,29 @@ describe('PostgreSQL gallery journey', () => {
     expect((await galleries.get(f.actor, f.galleryId)).downloadsEnabled).toBe(true);
   });
 
-  it('downloads first published uploads before selection, preparation or release', async () => {
+  it('keeps downloads closed until the final photographs are released, then opens them for the released photographs only', async () => {
     const f = await publishedFixture();
     const sign = { createDownloadCapability: async () => ({ url: 'https://example.test/original.jpg', expiresAt: new Date() }) };
     const downloads = new DownloadService(pool, sign as PhotoStorage);
-    const available = await deliveries.getClientDelivery(f.client, f.galleryId);
-    expect(available.isReleased).toBe(false);
-    expect(available.items.map(item => item.photoId)).toEqual([f.photoId]);
+    const before = await deliveries.getClientDelivery(f.client, f.galleryId);
+    expect(before.isReleased).toBe(false);
+    await expect(downloads.create(f.client, f.photoId)).rejects.toMatchObject({ code: 'DOWNLOAD_NOT_RELEASED', statusCode: 403 });
+    expect((await pool.query('SELECT COUNT(*)::int AS n FROM photo_downloads WHERE photo_id = $1', [f.photoId])).rows[0].n).toBe(0);
+    expect((await new CatalogService(pool).getClientGallery(f.client, f.galleryId)).deliveryReleased).toBe(false);
+
+    await releaseFinalPhotos(f);
+    expect((await new CatalogService(pool).getClientGallery(f.client, f.galleryId)).deliveryReleased).toBe(true);
     await expect(downloads.create(f.client, f.photoId)).resolves.toMatchObject({ url: 'https://example.test/original.jpg' });
-    const records = await pool.query('SELECT COUNT(*)::int AS count FROM gallery_deliveries WHERE gallery_id = $1', [f.galleryId]);
-    expect(records.rows[0].count).toBe(0);
+
+    // A photograph that is not part of the released set stays closed.
+    const other = await readyPhoto(f.galleryId, false, 1);
+    await expect(downloads.create(f.client, other)).rejects.toMatchObject({ code: 'DOWNLOAD_NOT_READY' });
   });
 
   it.each(['view-only', 'expired', 'gallery-expired', 'session-expired', 'revoked', 'session-revoked', 'unpublished', 'archived', 'deleted', 'unfinished', 'foreign-photo'] as const)(
     'rejects first-upload downloads across the %s boundary', async boundary => {
       const f = await publishedFixture(boundary === 'view-only' ? 'view' : 'view_download');
+      await releaseFinalPhotos(f);
       let photoId = f.photoId;
       if (boundary === 'expired') await pool.query("UPDATE gallery_access SET created_at = NOW() - INTERVAL '1 day', expires_at = NOW() - INTERVAL '1 second' WHERE id = $1", [f.client.galleryAccessId]);
       if (boundary === 'gallery-expired') await pool.query("UPDATE galleries SET created_at = NOW() - INTERVAL '1 day', expires_at = NOW() - INTERVAL '1 second' WHERE id = $1", [f.galleryId]);
@@ -499,6 +520,7 @@ describe('PostgreSQL gallery journey', () => {
 
   it('finishes download capability issuance before an overlapping invitation reset', async () => {
     const f = await publishedFixture();
+    await releaseFinalPhotos(f);
     let markSignerStarted!: () => void;
     let releaseSigner!: (value: { url: string; expiresAt: Date }) => void;
     const signerStarted = new Promise<void>((resolve) => { markSignerStarted = resolve; });

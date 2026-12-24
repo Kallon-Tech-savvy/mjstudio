@@ -1,4 +1,11 @@
-import { Check, Download, Heart, MessageSquare } from "lucide-react";
+import {
+  Check,
+  Download,
+  Heart,
+  MessageSquare,
+  Pause,
+  Play,
+} from "lucide-react";
 import {
   type FormEvent,
   useCallback,
@@ -617,6 +624,8 @@ function ClientPhotoViewer({
               busy={saveBusy}
               type="button"
               className="viewer-save"
+              aria-label="Save photograph"
+              title="Save photograph"
               onClick={() => onSave(photoId)}
               disabled={
                 !photo ||
@@ -625,7 +634,10 @@ function ClientPhotoViewer({
                 selectionSaving
               }
             >
-              {saveBusy ? "Saving…" : "Save"}
+              <Icon icon={Download} size="sm" />
+              <span className="visually-hidden">
+                {saveBusy ? "Saving" : "Save photograph"}
+              </span>
             </ActionButton>
           ) : null}
 
@@ -808,7 +820,8 @@ function ClientSelectionReviewPage() {
           setSelectionEnabled(gallery.selectionEnabled !== false);
           setCanDownload(
             gallery.permission === "view_download" &&
-              gallery.downloadsEnabled !== false,
+              gallery.downloadsEnabled !== false &&
+              gallery.deliveryReleased === true,
           );
           setPhotos(loadedPhotos);
           setSelectedPhotoIds(selectedIds);
@@ -992,7 +1005,7 @@ function ClientSelectionReviewPage() {
 
         <p id="gallery-action-boundary" className="field-help">
           {canDownload
-            ? "Download photos, or send your selection for review. Downloading doesn’t submit it."
+            ? "Save photos with the download icon, or send your selection for review. Saving doesn’t submit it."
             : "Downloads aren’t available here. You can still send choices when selection is open."}
         </p>
         {!selectionEnabled ? (
@@ -1284,7 +1297,8 @@ function ClientDeliveryWorkspace() {
           setGalleryName(String(galleryRes.name ?? "Gallery"));
           setCanDownload(
             galleryRes.permission === "view_download" &&
-              galleryRes.downloadsEnabled !== false,
+              galleryRes.downloadsEnabled !== false &&
+              galleryRes.deliveryReleased === true,
           );
           setDownloadPaused(galleryRes.downloadsEnabled === false);
           setDelivery(deliveryRes);
@@ -1366,7 +1380,8 @@ function ClientDeliveryWorkspace() {
             disabled
             aria-describedby="delivery-wait-help"
           >
-            Download final photos
+            <Icon icon={Download} size="sm" />
+            <span className="visually-hidden">Download unavailable yet</span>
           </button>
 
           <div style={{ marginTop: "20px" }}>
@@ -1439,9 +1454,12 @@ function ClientDeliveryWorkspace() {
                   downloads.secondsUntilRetry > 0 ||
                   downloadIds.size === 0
                 }
+                aria-label={`Save ${downloadIds.size} selected`}
+                title="Save selected"
                 onClick={() => void downloads.downloadSelected(downloadIds)}
               >
-                Download selected ({downloadIds.size})
+                <Icon icon={Download} size="sm" />
+                <span aria-hidden="true">{downloadIds.size}</span>
               </button>
             ) : null}
             {canDownload && deliveredItems.length > 0 ? (
@@ -1449,19 +1467,31 @@ function ClientDeliveryWorkspace() {
                 type="button"
                 className="primary-button"
                 onClick={() => void downloads.downloadAll()}
+                aria-label={
+                  downloads.busy
+                    ? "Preparing"
+                    : downloads.completedCount === delivery.items.length
+                      ? "Save all again"
+                      : downloads.hasAttempted
+                        ? "Resume saving"
+                        : "Save all"
+                }
+                title="Save all"
                 disabled={
                   downloads.busy ||
                   downloads.blocked ||
                   downloads.secondsUntilRetry > 0
                 }
               >
-                {downloads.busy
-                  ? "Preparing downloads…"
-                  : downloads.completedCount === delivery.items.length
-                    ? "Download all again"
-                    : downloads.hasAttempted
-                      ? "Resume remaining downloads"
-                      : "Download all"}
+                <Icon
+                  icon={
+                    downloads.hasAttempted &&
+                    downloads.completedCount < delivery.items.length
+                      ? Play
+                      : Download
+                  }
+                  size="sm"
+                />
               </button>
             ) : null}
           </div>
@@ -1469,7 +1499,7 @@ function ClientDeliveryWorkspace() {
 
         {canDownload ? (
           <p className="field-help">
-            Tick the photographs you want, then choose Download selected. Saved
+            Tick the photographs you want, then use the save icon. Saved
             favourites are preselected when available. These download choices do
             not change the favourites sent to your photographer.
           </p>
@@ -1478,9 +1508,11 @@ function ClientDeliveryWorkspace() {
           <button
             className="secondary-button"
             type="button"
+            aria-label="Pause saving"
+            title="Pause saving"
             onClick={downloads.pause}
           >
-            Pause downloads
+            <Icon icon={Pause} size="sm" />
           </button>
         ) : null}
         {downloads.error ? (
@@ -1509,10 +1541,10 @@ function ClientDeliveryWorkspace() {
         ) : null}
         {canDownload && deliveredItems.length > 1 ? (
           <p className="muted">
-            Download all and Download selected save individual photographs,
-            never a ZIP. Your browser may ask to allow multiple downloads. Files
-            are prepared gradually. Keep this page open to preserve progress;
-            check your browser to confirm each file was saved.
+            Save all and Save selected save individual photographs, never a ZIP.
+            Your browser may ask to allow multiple downloads. Files are prepared
+            gradually. Keep this page open to preserve progress; check your
+            browser to confirm each file was saved.
           </p>
         ) : null}
 
@@ -1568,9 +1600,7 @@ function ClientDeliveryWorkspace() {
                     onClick={() => void downloads.downloadSingle(item.photoId)}
                     aria-label={`Download photograph ${item.position + 1}`}
                   >
-                    {downloads.downloadingPhotoId === item.photoId
-                      ? "Preparing…"
-                      : "Download"}
+                    <Icon icon={Download} size="sm" />
                   </button>
                 ) : null}
               </div>
@@ -1613,6 +1643,7 @@ function ClientGalleryWorkspace() {
     [],
   );
   const [photos, setPhotos] = useState<ClientPhoto[]>([]);
+  const downloadPolicyAllows = useRef(false);
   const [deliveryIsReleased, setDeliveryIsReleased] = useState(false);
   const [canDownload, setCanDownload] = useState(false);
   const [selectionEnabled, setSelectionEnabled] = useState(true);
@@ -1668,9 +1699,11 @@ function ClientGalleryWorkspace() {
           );
           if (!isCurrent()) return;
           setGalleryName(String(gallery.name ?? "Gallery"));
-          setCanDownload(
+          downloadPolicyAllows.current =
             gallery.permission === "view_download" &&
-              gallery.downloadsEnabled !== false,
+            gallery.downloadsEnabled !== false;
+          setCanDownload(
+            downloadPolicyAllows.current && gallery.deliveryReleased === true,
           );
           setSelectionEnabled(gallery.selectionEnabled !== false);
           setDownloadPaused(gallery.downloadsEnabled === false);
@@ -1709,7 +1742,12 @@ function ClientGalleryWorkspace() {
         setDeliveryError("");
         try {
           const response = await getClientDelivery(galleryId);
-          if (isCurrent()) setDeliveryIsReleased(response.isReleased);
+          if (isCurrent()) {
+            setDeliveryIsReleased(response.isReleased);
+            // Saving opens as soon as the photographer sends the final photos.
+            if (response.isReleased && downloadPolicyAllows.current)
+              setCanDownload(true);
+          }
         } catch (caughtError) {
           if (isCurrent())
             setDeliveryError(
@@ -1779,6 +1817,17 @@ function ClientGalleryWorkspace() {
       if (activeGallery.current) setSending(false);
     }
   };
+
+  const saveAllLabel =
+    saveAllStage === "loading"
+      ? "Preparing"
+      : downloads.secondsUntilRetry > 0
+        ? `Wait ${downloads.secondsUntilRetry} seconds`
+        : downloads.completedCount >= totalPhotos && downloads.hasAttempted
+          ? "Save all again"
+          : downloads.hasAttempted
+            ? "Resume saving"
+            : `Save all ${totalPhotos}`;
 
   const startSaveAll = async () => {
     if (!galleryId || saveAllStage === "loading") return;
@@ -2269,10 +2318,12 @@ function ClientGalleryWorkspace() {
                 </output>
                 <button
                   type="button"
-                  className="secondary-button"
+                  className="secondary-button icon-only-button"
+                  aria-label="Pause saving"
+                  title="Pause saving"
                   onClick={downloads.pause}
                 >
-                  Pause
+                  <Icon icon={Pause} size="sm" />
                 </button>
               </>
             ) : (
@@ -2287,7 +2338,9 @@ function ClientGalleryWorkspace() {
                 </output>
                 <button
                   type="button"
-                  className="secondary-button"
+                  className="secondary-button icon-only-button"
+                  aria-label={saveAllLabel}
+                  title={saveAllLabel}
                   disabled={
                     saveAllStage === "loading" ||
                     downloads.blocked ||
@@ -2295,16 +2348,20 @@ function ClientGalleryWorkspace() {
                   }
                   onClick={() => void startSaveAll()}
                 >
-                  {saveAllStage === "loading"
-                    ? "Preparing…"
-                    : downloads.secondsUntilRetry > 0
-                      ? `Wait ${downloads.secondsUntilRetry}s`
-                      : downloads.completedCount >= totalPhotos &&
-                          downloads.hasAttempted
-                        ? "Save all again"
-                        : downloads.hasAttempted
-                          ? "Resume"
-                          : `Save all ${totalPhotos}`}
+                  <Icon
+                    icon={
+                      downloads.hasAttempted &&
+                      downloads.completedCount < totalPhotos
+                        ? Play
+                        : Download
+                    }
+                    size="sm"
+                  />
+                  {downloads.secondsUntilRetry > 0 ? (
+                    <span aria-hidden="true">
+                      {downloads.secondsUntilRetry}s
+                    </span>
+                  ) : null}
                 </button>
               </>
             )}

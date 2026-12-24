@@ -63,6 +63,7 @@ async function session(page: Page, state: State) {
       id: "session",
       name: "A day to remember",
       permission: state === "view-only" ? "view" : "view_download",
+      deliveryReleased: true,
       selectionEnabled: state !== "closed",
       downloadsEnabled: state !== "closed",
     });
@@ -106,10 +107,9 @@ for (const width of [320, 1440]) {
           }),
         ).toBeDisabled();
       } else {
-        await expect(action).toHaveText(
-          state === "released"
-            ? "Download final photos ↓"
-            : "Download photos ↓",
+        await expect(action).toHaveAttribute(
+          "aria-label",
+          state === "released" ? "Save final photos" : "Save photos",
         );
       }
       await expect(guide.locator(".state-label")).toHaveCount(2);
@@ -206,7 +206,7 @@ for (const width of [320, 1440]) {
       ),
     );
     await expect(
-      page.getByRole("button", { name: /Download final photos/ }),
+      page.getByRole("button", { name: /Save final photos/ }),
     ).toBeVisible();
   });
 }

@@ -274,7 +274,8 @@ export class CatalogService {
   async getClientGallery(client: ClientContext, galleryId: string) {
     if (client.galleryId !== galleryId) throw new NotFoundError('GALLERY_NOT_FOUND', 'Gallery not found.');
     const result = await this.database.query(
-      `SELECT g.id, g.name, g.selection_enabled AS "selectionEnabled", g.downloads_enabled AS "downloadsEnabled", g.watermark_enabled AS "watermarkEnabled", g.expires_at AS "expiresAt", g.published_at AS "publishedAt", c.name AS "clientName"
+      `SELECT g.id, g.name, g.selection_enabled AS "selectionEnabled", g.downloads_enabled AS "downloadsEnabled", g.watermark_enabled AS "watermarkEnabled", g.expires_at AS "expiresAt", g.published_at AS "publishedAt", c.name AS "clientName",
+              EXISTS (SELECT 1 FROM gallery_deliveries gd WHERE gd.gallery_id = g.id AND gd.released_at IS NOT NULL) AS "deliveryReleased"
          FROM galleries g JOIN clients c ON c.id = g.client_id
         WHERE g.id = $1 AND g.publication_status = 'published' AND g.archived_at IS NULL
           AND EXISTS (SELECT 1 FROM client_sessions cs JOIN gallery_access ga ON ga.id = cs.gallery_access_id

@@ -1,5 +1,7 @@
+import { Download, Eye } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Badge as StatusBadge } from "@/design-system/Badge";
+import { Icon } from "@/design-system/Icon";
 
 /** Keep the next action visible; progressively disclose policy details. */
 export function ClientDeliveryStatus({
@@ -94,43 +96,33 @@ export function ClientDeliveryStatus({
         ) : canDownload && onDownloadAll ? (
           <button
             type="button"
-            className="primary-button"
+            className="primary-button icon-only-button"
             disabled={downloading}
+            aria-label={
+              downloading
+                ? "Preparing"
+                : released && verified
+                  ? "Save final photos"
+                  : "Save photos"
+            }
+            title="Save photos"
             onClick={onDownloadAll}
           >
-            {downloading
-              ? "Downloading…"
-              : released && verified
-                ? "Download final photos"
-                : "Download photos"}
-            <span aria-hidden="true"> ↓</span>
+            <Icon icon={Download} size="sm" />
           </button>
         ) : canDownload || (verified && released) ? (
           <Link
-            className="primary-button"
+            className="primary-button icon-only-button"
             to={`/client/gallery/${galleryId}/delivery`}
+            aria-label={canDownload ? "Save final photos" : "View final photos"}
+            title={canDownload ? "Save final photos" : "View final photos"}
           >
-            {canDownload
-              ? released && verified
-                ? "Download final photos"
-                : "Download photos"
-              : "View final photos"}
-            <span aria-hidden="true"> ↓</span>
+            <Icon icon={canDownload ? Download : Eye} size="sm" />
           </Link>
         ) : (
-          <>
-            <a className="primary-button" href="#gallery-photos">
-              View photos
-            </a>
-            <button
-              type="button"
-              className="secondary-button"
-              disabled
-              aria-describedby="download-boundary-help"
-            >
-              Download final photos
-            </button>
-          </>
+          <a className="primary-button" href="#gallery-photos">
+            View photos
+          </a>
         )}
         {error ? (
           <button

@@ -70,6 +70,7 @@ export type GalleryRecord = {
   permission?: "view" | "view_download";
   selectionEnabled?: boolean;
   downloadsEnabled?: boolean;
+  deliveryReleased?: boolean;
   watermarkEnabled?: boolean;
   createdAt?: string;
   [key: string]: unknown;

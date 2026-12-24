@@ -86,6 +86,7 @@ async function client(
       id: "actions",
       name: "Portraits",
       permission: "view_download",
+      deliveryReleased: true,
       selectionEnabled,
       downloadsEnabled,
     });

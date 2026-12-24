@@ -105,6 +105,18 @@ function gate() {
   return { promise, release };
 }
 
+
+async function releaseFinalPhotos(galleryId: string, photoId: string) {
+  const delivery = randomUUID();
+  await pool.query(
+    `INSERT INTO gallery_deliveries (id, gallery_id, client_id, status, ready_at, released_at)
+     SELECT $1, g.id, g.client_id, 'ready', NOW(), NOW() FROM galleries g WHERE g.id = $2`, [delivery, galleryId]);
+  await pool.query(
+    `INSERT INTO gallery_delivery_items (id, delivery_id, photo_id, asset_id, status)
+     SELECT $1, $2, $3, pa.id, 'ready' FROM photo_assets pa WHERE pa.photo_id = $3 AND pa.type = 'original'`,
+    [randomUUID(), delivery, photoId]);
+}
+
 describe('real image, storage and PostgreSQL pipeline', () => {
   it('fails an abandoned final attempt once and rejects every stale lease operation', async () => {
     const f = await fixture();
@@ -316,8 +328,7 @@ describe('real image, storage and PostgreSQL pipeline', () => {
     expect(preview.status).toBe(200);
     expect(await sharp(preview.body).metadata()).toMatchObject({ format: 'webp', width: 1200, height: 800 });
     const downloads = new DownloadService(pool, f.storage);
-    const firstUpload = await downloads.create(client, f.photoId);
-    expect((await binaryResponse(f.app, firstUpload.url)).status).toBe(200);
+    await expect(downloads.create(client, f.photoId)).rejects.toMatchObject({ code: 'DOWNLOAD_NOT_RELEASED' });
     const selections = new SelectionService(pool);
     await selections.setSelection(client, f.photoId, true);
     await selections.submitSelection(client);
@@ -530,6 +541,7 @@ describe('duplicate detection, location-free download copy and placeholder colou
     const access = new GalleryAccessService(pool, { deliver: async () => undefined, resend: async () => undefined });
     const grant = await access.create(f.actor, f.galleryId, { permission: 'view_download' });
     await f.galleries.publish(f.actor, f.galleryId);
+    await releaseFinalPhotos(f.galleryId, f.photoId);
     const sessions = new ClientSessionService(pool, { assertAllowed: async () => undefined });
     const session = await sessions.create(grant.secretToken, grant.pin, randomUUID());
     return sessions.resolve(session.sessionToken);
