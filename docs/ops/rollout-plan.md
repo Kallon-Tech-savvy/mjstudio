@@ -47,3 +47,10 @@ Never paste connection strings, keys or client data into chat, issues or this fi
 ## After
 - Re-run `production_audit_readonly.sql`; keep the output (counts only, no content) with the date.
 - Record the date, the commit and the migration ledger in the runbook's contacts section.
+
+## Performance and overload settings
+- `DB_POOL_MAX` (optional): connections per server instance. Default is 4 on Vercel and 20 elsewhere. Serverless starts many instances, so keep it small and use Supabase's pooled connection string (transaction pooler, port 6543).
+- `DB_STATEMENT_TIMEOUT_MS` (optional): cancel runaway queries. It is sent as a connection startup parameter; if your pooler rejects it, set it on the database role instead: `ALTER ROLE postgres SET statement_timeout = '15s';`.
+- Keep the Supabase project and the Vercel functions in the same region; each query is a network round trip.
+- After a very large import or backfill, run `ANALYZE;` so the query planner has fresh statistics.
+- Migration 037 adds plain (non-concurrent) indexes. They are small and quick today; on a much larger database, create them with `CREATE INDEX CONCURRENTLY` by hand first.

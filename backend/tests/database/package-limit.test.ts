@@ -105,3 +105,40 @@ describe('revising a sent selection', () => {
     expect((await selections.getSelection(client)).status).toBe('submitted');
   });
 });
+
+describe('round trips (each is a network hop to the database in production)', () => {
+  function counted() {
+    let count = 0;
+    const wrapped = new WeakSet<object>();
+    const db = {
+      query: (...args: unknown[]) => { count++; return (pool.query as (...a: unknown[]) => unknown)(...args); },
+      connect: async () => {
+        const client = await pool.connect();
+        if (!wrapped.has(client)) {
+          wrapped.add(client);
+          const original = client.query.bind(client) as (...a: unknown[]) => unknown;
+          (client as unknown as { query: unknown }).query = (...args: unknown[]) => { count++; return original(...args); };
+        }
+        return client;
+      },
+    };
+    return { db: db as never, count: () => count, reset: () => { count = 0; } };
+  }
+
+  it('toggling a choice and reading the selection stay within a small query budget', async () => {
+    const { photoIds, client } = await setup(3);
+    const probe = counted();
+    const service = new SelectionService(probe.db);
+    await service.setSelection(client, photoIds[0], true); // first call also creates the selection row
+    probe.reset();
+    await service.setSelection(client, photoIds[1], true);
+    const writes = probe.count();
+    probe.reset();
+    await service.getSelection(client);
+    const reads = probe.count();
+    // BEGIN + grant (2) + selection + check + upsert + COMMIT
+    expect(writes).toBeLessThanOrEqual(7);
+    // BEGIN + grant (2) + selection + items/voters + COMMIT
+    expect(reads).toBeLessThanOrEqual(6);
+  });
+});
