@@ -166,6 +166,8 @@ export type ClientPhoto = {
   thumbnail: PhotoRepresentation;
   /** "#rrggbb" shown behind the photo while it loads. */
   averageColor?: string;
+  /** Set once the photographer approves the selection. */
+  reviewStatus?: "pending" | "approved" | "needs_revision";
 };
 
 export type ClientPhotoDetail = {
@@ -206,6 +208,8 @@ export type PhotoRecord = {
   position?: number;
   thumbnail?: PhotoRepresentation;
   preview?: PhotoRepresentation;
+  /** Null until the selection is approved; then chosen or not by the client. */
+  selectionState?: "selected" | "not_selected" | null;
   [key: string]: unknown;
 };
 
@@ -686,6 +690,24 @@ export async function createGallery(input: {
 export async function getGallery(galleryId: string): Promise<GalleryRecord> {
   return normalizeGallery(
     await apiRequest<Record<string, unknown>>(`/galleries/${galleryId}`),
+  );
+}
+
+export async function approveClientSelection(
+  galleryId: string,
+): Promise<{ id: string; approvedAt: string; selectedCount: number }> {
+  return apiRequest(
+    `/galleries/${encodeURIComponent(galleryId)}/selection/approve`,
+    { method: "POST" },
+  );
+}
+
+export async function withdrawSelectionApproval(
+  galleryId: string,
+): Promise<{ withdrawn: number }> {
+  return apiRequest(
+    `/galleries/${encodeURIComponent(galleryId)}/selection/withdraw-approval`,
+    { method: "POST" },
   );
 }
 
@@ -1184,6 +1206,12 @@ export async function listClientPhotos(
       filename: typeof item.filename === "string" ? item.filename : undefined,
       recommended: Boolean(item.recommended),
       thumbnail: item.thumbnail as PhotoRepresentation,
+      reviewStatus:
+        item.reviewStatus === "pending" ||
+        item.reviewStatus === "approved" ||
+        item.reviewStatus === "needs_revision"
+          ? item.reviewStatus
+          : undefined,
       averageColor:
         typeof item.averageColor === "string" &&
         /^#[0-9a-f]{6}$/i.test(item.averageColor)

@@ -14,10 +14,18 @@ import type {
 
 export function StudioSelectionReview({
   submittedAt,
+  approvedAt,
+  approving = false,
+  onApprove,
+  onWithdraw,
   selection,
   onSelect,
 }: {
   submittedAt?: string | null;
+  approvedAt?: string | null;
+  approving?: boolean;
+  onApprove?: () => void;
+  onWithdraw?: () => void;
   selection: StudioSelectedPhoto[];
   onSelect: (index: number) => void;
 }) {
@@ -36,7 +44,39 @@ export function StudioSelectionReview({
             Review these choices before preparing delivery.
           </p>
         </div>
-        <span className="tag">Selection received</span>
+        <span className="tag">
+          {approvedAt ? "Selection approved" : "Selection received"}
+        </span>
+      </div>
+
+      <div className="inline-actions">
+        {approvedAt ? (
+          <>
+            <p className="muted">
+              Photographs the client did not choose are hidden from them. They
+              stay here, marked “Not selected”.
+            </p>
+            {onWithdraw ? (
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={approving}
+                onClick={onWithdraw}
+              >
+                Withdraw approval
+              </button>
+            ) : null}
+          </>
+        ) : onApprove && selection.length > 0 ? (
+          <button
+            type="button"
+            className="primary-button"
+            disabled={approving}
+            onClick={onApprove}
+          >
+            {approving ? "Approving…" : "Approve selection"}
+          </button>
+        ) : null}
       </div>
 
       {selection.length === 0 ? (
@@ -371,7 +411,10 @@ export function StudioPhotoList({
                 : "4 / 3";
             const isReady = photo.status === "active" || !photo.status;
             return (
-              <article key={photo.photoId} className="photo-card panel">
+              <article
+                key={photo.photoId}
+                className={`photo-card panel${photo.selectionState === "not_selected" ? " is-not-selected" : ""}`}
+              >
                 {photo.thumbnail && isReady ? (
                   <button
                     type="button"
@@ -403,6 +446,11 @@ export function StudioPhotoList({
                 )}
                 <div className="photo-meta">
                   <strong>{photo.filename}</strong>
+                  {photo.selectionState === "not_selected" ? (
+                    <span className="status-tag status-pending">
+                      Not selected
+                    </span>
+                  ) : null}
                   <small>
                     {photo.status === "failed"
                       ? "Failed"

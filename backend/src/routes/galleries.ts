@@ -67,6 +67,18 @@ export function galleriesRouter(services: ApplicationServices) {
       res.json(collectionEnvelope(await services.proofing.list(req.user!, galleryId)));
     } catch (error) { next(error); }
   });
+  router.post('/:galleryId/selection/approve', auth, async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const { galleryId } = parseInput(galleryParamSchema, req.params);
+      res.json(successEnvelope(await services.proofing.approveSelection(req.user!, galleryId)));
+    } catch (error) { next(error); }
+  });
+  router.post('/:galleryId/selection/withdraw-approval', auth, async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const { galleryId } = parseInput(galleryParamSchema, req.params);
+      res.json(successEnvelope(await services.proofing.withdrawApproval(req.user!, galleryId)));
+    } catch (error) { next(error); }
+  });
   router.put('/:galleryId/selected-photos/:photoId/review', auth, async (req: AuthenticatedRequest, res, next) => {
     try {
       const { galleryId, photoId } = parseInput(

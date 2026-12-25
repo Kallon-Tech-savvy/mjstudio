@@ -2278,6 +2278,18 @@ function ClientGalleryWorkspace() {
                         </span>
                       ) : null}
 
+                      {photo.reviewStatus ? (
+                        <span
+                          className={`photo-review-status tag status-${photo.reviewStatus}`}
+                        >
+                          {photo.reviewStatus === "approved"
+                            ? "Approved"
+                            : photo.reviewStatus === "needs_revision"
+                              ? "Being revised"
+                              : "Awaiting approval"}
+                        </span>
+                      ) : null}
+
                       <div className="photo-action-row">
                         <ActionButton
                           busy={savingPhotoId === photo.photoId}

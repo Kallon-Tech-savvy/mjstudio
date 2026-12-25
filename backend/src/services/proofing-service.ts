@@ -58,6 +58,51 @@ export class ProofingService {
     });
   }
 
+  /**
+   * Approve the client's sent selection. From then on the photographs the client
+   * did not choose are hidden from the client (kept, not deleted).
+   */
+  async approveSelection(actor: PhotographerContext, galleryId: string) {
+    const membership = await resolveGalleryMembership(this.database, actor, galleryId);
+    ensureGalleryPermission(actor, membership, membership.galleryRole, 'proofing.review');
+    return inTransaction(this.database, async (transaction) => {
+      await transaction.query('SELECT id FROM galleries WHERE id = $1 FOR UPDATE', [galleryId]);
+      const current = await transaction.query<{ selection_id: string; status: string }>(
+        'SELECT selection_id, status FROM gallery_current_selections WHERE gallery_id = $1', [galleryId]);
+      if (current.rows[0]?.status !== 'submitted') {
+        throw new ConflictError('SELECTION_NOT_SUBMITTED', 'The client has not sent a selection yet.');
+      }
+      const selectionId = current.rows[0].selection_id;
+      const count = await transaction.query<{ count: number }>(
+        'SELECT COUNT(*)::int AS count FROM gallery_selection_items WHERE gallery_selection_id = $1 AND selected = TRUE', [selectionId]);
+      if (!count.rows[0].count) throw new ConflictError('SELECTION_EMPTY', 'The client selected no photographs.');
+      const result = await transaction.query(
+        `UPDATE gallery_selections
+            SET approved_at = COALESCE(approved_at, NOW()), approved_by = COALESCE(approved_by, $2), updated_at = NOW()
+          WHERE id = $1
+          RETURNING id, approved_at AS "approvedAt"`, [selectionId, actor.userId]);
+      return { ...result.rows[0], selectedCount: count.rows[0].count };
+    });
+  }
+
+  /** Undo approval: the client sees every photograph again and may revise the selection. */
+  async withdrawApproval(actor: PhotographerContext, galleryId: string) {
+    const membership = await resolveGalleryMembership(this.database, actor, galleryId);
+    ensureGalleryPermission(actor, membership, membership.galleryRole, 'proofing.review');
+    return inTransaction(this.database, async (transaction) => {
+      await transaction.query('SELECT id FROM galleries WHERE id = $1 FOR UPDATE', [galleryId]);
+      const released = await transaction.query('SELECT 1 FROM gallery_deliveries WHERE gallery_id = $1 AND released_at IS NOT NULL', [galleryId]);
+      if (released.rows[0]) throw new ConflictError('DELIVERY_ALREADY_RELEASED', 'The final photographs were already sent, so approval cannot be withdrawn.');
+      const result = await transaction.query(
+        `UPDATE gallery_selections gs
+            SET approved_at = NULL, approved_by = NULL, updated_at = NOW()
+           FROM gallery_access ga
+          WHERE ga.id = gs.gallery_access_id AND ga.gallery_id = $1 AND gs.approved_at IS NOT NULL
+          RETURNING gs.id`, [galleryId]);
+      return { withdrawn: result.rowCount ?? 0 };
+    });
+  }
+
   async list(actor: PhotographerContext, galleryId: string) {
     const membership = await resolveGalleryMembership(this.database, actor, galleryId);
     ensureGalleryPermission(actor, membership, membership.galleryRole, 'gallery.view');
