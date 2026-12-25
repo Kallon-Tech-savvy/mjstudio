@@ -288,7 +288,6 @@ export default function StudioSettingsPage() {
       user={user}
       studioName={studio?.name}
       mainClassName="page-shell studio-library"
-      onLogout={handleLogout}
     >
       <header className="library-heading">
         <div>

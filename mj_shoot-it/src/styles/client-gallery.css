@@ -392,3 +392,69 @@
   min-width: 44px;
   min-height: 44px;
 }
+
+/* Photo first: icon controls, large touch targets. */
+.viewer-controls button,
+.viewer-close {
+  min-width: 44px;
+  min-height: 44px;
+}
+.viewer-select.is-selected .icon {
+  fill: currentColor;
+}
+@media (hover: none) {
+  .client-gallery-shell .client-gallery .photo-wall .photo-request-button {
+    display: inline-flex;
+    opacity: 1;
+  }
+}
+
+/* Stitch photo wall: sticky title bar, icon filters, search tucked away. */
+.client-gallery-shell .client-gallery .gallery-header.wall-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  background: var(--color-background, #faf7f2);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+}
+.wall-tools {
+  display: flex;
+  gap: 8px;
+}
+.wall-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.wall-tab[aria-pressed="true"] {
+  background: var(--color-earth);
+  border-color: var(--color-earth);
+  color: #fff;
+}
+.wall-search > summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  list-style: none;
+  cursor: pointer;
+}
+.wall-search > summary::-webkit-details-marker {
+  display: none;
+}

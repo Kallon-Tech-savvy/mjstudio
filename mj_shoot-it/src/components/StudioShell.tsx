@@ -1,7 +1,6 @@
 import {
   ChevronDown,
   FolderKanban,
-  LogOut,
   MessageSquareText,
   Repeat,
   Settings,
@@ -14,13 +13,12 @@ import {
   useRef,
   useState,
 } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Icon } from "@/design-system/Icon";
 import {
   getPhotographerMe,
   getStudioSummary,
   type PhotographerUser,
-  photographerLogout,
 } from "@/lib/api";
 import { initialsFor } from "@/lib/initials";
 import { getStudioRoleMeta } from "@/lib/studio-roles";
@@ -29,7 +27,6 @@ type StudioShellProps = {
   user?: PhotographerUser | null;
   studioName?: string | null;
   mainClassName?: string;
-  onLogout?: () => Promise<void> | void;
   children: ReactNode;
 };
 
@@ -56,15 +53,12 @@ export function StudioShell({
   user: propUser,
   studioName: propStudioName,
   mainClassName = "page-shell",
-  onLogout,
   children,
 }: StudioShellProps) {
   const { pathname } = useLocation();
-  const navigate = useNavigate();
   const [fetchedUser, setFetchedUser] = useState<PhotographerUser | null>(null);
   const [fetchedStudioName, setFetchedStudioName] = useState<string>("");
   const [menuOpen, setMenuOpen] = useState(false);
-  const [loggingOut, setLoggingOut] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const tabsRef = useRef<HTMLElement>(null);
@@ -164,21 +158,6 @@ export function StudioShell({
     strip.scrollLeft =
       current.offsetLeft - (strip.clientWidth - current.offsetWidth) / 2;
   }, [pathname]);
-
-  const handleLogoutClick = async () => {
-    if (loggingOut) return;
-    setLoggingOut(true);
-    try {
-      if (onLogout) {
-        await onLogout();
-      } else {
-        await photographerLogout();
-        navigate("/photographer/login", { replace: true });
-      }
-    } finally {
-      setLoggingOut(false);
-    }
-  };
 
   return (
     <div className="studio-shell-frame">
@@ -332,16 +311,6 @@ export function StudioShell({
                     <Icon icon={Repeat} size="sm" />
                     Switch studio
                   </Link>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="studio-user-dropdown-item is-danger"
-                    disabled={loggingOut}
-                    onClick={() => void handleLogoutClick()}
-                  >
-                    <Icon icon={LogOut} size="sm" />
-                    {loggingOut ? "Logging out…" : "Log out"}
-                  </button>
                 </div>
               </div>
             ) : null}

@@ -1,4 +1,11 @@
-import { ArrowDown, ImagePlus } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  ImagePlus,
+  X,
+} from "lucide-react";
 import type { FormEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -190,7 +197,10 @@ function StudioPhotoViewerModal({
           disabled={isSaving}
           onClick={onClose}
         >
-          Close
+          <span title="Close">
+            <Icon icon={X} />
+          </span>
+          <span className="visually-hidden">Close</span>
         </button>
       </div>
 
@@ -253,7 +263,10 @@ function StudioPhotoViewerModal({
           disabled={isSaving || selectedPhotoIndex === 0}
           onClick={() => onNavigate(selectedPhotoIndex - 1)}
         >
-          Previous
+          <span title="Previous">
+            <Icon icon={ChevronLeft} />
+          </span>
+          <span className="visually-hidden">Previous</span>
         </button>
         <button
           type="button"
@@ -269,7 +282,10 @@ function StudioPhotoViewerModal({
           disabled={isSaving || selectedPhotoIndex >= totalPhotos - 1}
           onClick={() => onNavigate(selectedPhotoIndex + 1)}
         >
-          Next
+          <span title="Next">
+            <Icon icon={ChevronRight} />
+          </span>
+          <span className="visually-hidden">Next</span>
         </button>
       </div>
     </ModalDialog>
@@ -1287,7 +1303,10 @@ function PhotographerGalleryWorkspace() {
             <output>Checking your photographs and client access.</output>
           )}
           <Link className="secondary-button" to="/photographer/galleries">
-            Back to galleries
+            <span title="Back to galleries">
+              <Icon icon={ArrowLeft} />
+            </span>
+            <span className="visually-hidden">Back to galleries</span>
           </Link>
         </section>
       </main>
@@ -1395,10 +1414,6 @@ function PhotographerGalleryWorkspace() {
           id="gallery-top"
           className="panel-header compact-header gallery-workspace-header"
         >
-          <div>
-            <p className="eyebrow">Gallery workspace</p>
-            <h1>{String(gallery?.name ?? "Loading gallery…")}</h1>
-          </div>
           <button
             type="button"
             className="secondary-button"
@@ -1407,8 +1422,14 @@ function PhotographerGalleryWorkspace() {
             }
             onClick={() => navigate("/photographer/galleries")}
           >
-            Back to galleries
+            <span title="Back to galleries">
+              <Icon icon={ArrowLeft} />
+            </span>
+            <span className="visually-hidden">Back to galleries</span>
           </button>
+          <div>
+            <h1>{String(gallery?.name ?? "Loading gallery…")}</h1>
+          </div>
         </div>
 
         <nav className="gallery-section-nav" aria-label="Gallery sections">
@@ -1652,7 +1673,10 @@ function PhotographerGalleryWorkspace() {
                     }
                     onClick={() => void manageSavedPhotos(photoPage - 1)}
                   >
-                    Previous
+                    <span title="Previous">
+                      <Icon icon={ChevronLeft} />
+                    </span>
+                    <span className="visually-hidden">Previous</span>
                   </button>
                 ) : null}
                 <output>
@@ -1671,7 +1695,10 @@ function PhotographerGalleryWorkspace() {
                     }
                     onClick={() => void manageSavedPhotos(photoPage + 1)}
                   >
-                    Next
+                    <span title="Next">
+                      <Icon icon={ChevronRight} />
+                    </span>
+                    <span className="visually-hidden">Next</span>
                   </button>
                 ) : null}
               </nav>
@@ -2243,7 +2270,10 @@ function PhotographerGalleryWorkspace() {
                   className="viewer-close"
                   onClick={() => setViewingPhotoIndex(null)}
                 >
-                  Close
+                  <span title="Close">
+                    <Icon icon={X} />
+                  </span>
+                  <span className="visually-hidden">Close</span>
                 </button>
               </div>
               <div
@@ -2297,7 +2327,10 @@ function PhotographerGalleryWorkspace() {
                     )
                   }
                 >
-                  Previous
+                  <span title="Previous">
+                    <Icon icon={ChevronLeft} />
+                  </span>
+                  <span className="visually-hidden">Previous</span>
                 </button>
                 <button
                   type="button"
@@ -2311,7 +2344,10 @@ function PhotographerGalleryWorkspace() {
                     )
                   }
                 >
-                  Next
+                  <span title="Next">
+                    <Icon icon={ChevronRight} />
+                  </span>
+                  <span className="visually-hidden">Next</span>
                 </button>
               </nav>
             </div>

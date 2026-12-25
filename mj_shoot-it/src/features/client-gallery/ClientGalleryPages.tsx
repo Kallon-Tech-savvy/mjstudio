@@ -1,10 +1,19 @@
 import {
+  ArrowLeft,
   Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Download,
   Heart,
+  Images,
+  Lock,
   MessageSquare,
   Pause,
   Play,
+  Search,
+  Star,
+  X,
 } from "lucide-react";
 import {
   type FormEvent,
@@ -513,7 +522,10 @@ function ClientPhotoViewer({
               disabled={isFeedbackSubmitting || selectionSaving}
               onClick={onClose}
             >
-              Close
+              <span title="Close">
+                <Icon icon={X} />
+              </span>
+              <span className="visually-hidden">Close</span>
             </button>
           </div>
           <div className="viewer-error">
@@ -559,7 +571,10 @@ function ClientPhotoViewer({
             disabled={isFeedbackSubmitting || selectionSaving}
             onClick={onClose}
           >
-            Close
+            <span title="Close">
+              <Icon icon={X} />
+            </span>
+            <span className="visually-hidden">Close</span>
           </button>
         </div>
 
@@ -591,7 +606,10 @@ function ClientPhotoViewer({
             disabled={!previousPhoto || isFeedbackSubmitting || selectionSaving}
             aria-label="Previous photograph"
           >
-            Previous
+            <span title="Previous">
+              <Icon icon={ChevronLeft} />
+            </span>
+            <span className="visually-hidden">Previous</span>
           </button>
 
           <ActionButton
@@ -609,15 +627,20 @@ function ClientPhotoViewer({
               !selectionEnabled
             }
           >
-            {!selectionEnabled
-              ? "Selection closed"
-              : selectionLocked
-                ? "Selection sent"
-                : selectionSaving
-                  ? "Saving choice…"
-                  : isSelected
-                    ? "Selected"
-                    : "Select photograph"}
+            <span title={isSelected ? "Selected" : "Select photograph"}>
+              <Icon icon={Heart} />
+            </span>
+            <span className="visually-hidden">
+              {!selectionEnabled
+                ? "Selection closed"
+                : selectionLocked
+                  ? "Selection sent"
+                  : selectionSaving
+                    ? "Saving choice…"
+                    : isSelected
+                      ? "Selected"
+                      : "Select photograph"}
+            </span>
           </ActionButton>
 
           {canSave && onSave ? (
@@ -649,13 +672,15 @@ function ClientPhotoViewer({
             disabled={!canAdvance || isFeedbackSubmitting || selectionSaving}
             aria-label="Next photograph"
           >
-            Next
+            <span title="Next">
+              <Icon icon={ChevronRight} />
+            </span>
+            <span className="visually-hidden">Next</span>
           </button>
 
           <ActionButton
             busy={isFeedbackSubmitting}
             confirmed={Boolean(noteFeedback.confirmed)}
-            successLabel={noteFeedback.confirmed ?? undefined}
             type="button"
             className="viewer-feedback-trigger"
             onClick={() => {
@@ -665,7 +690,12 @@ function ClientPhotoViewer({
             }}
             disabled={!photo || isFeedbackSubmitting || selectionSaving}
           >
-            {isFeedbackOpen ? "Close note" : "Leave a note"}
+            <span title={isFeedbackOpen ? "Close note" : "Leave a note"}>
+              <Icon icon={MessageSquare} />
+            </span>
+            <span className="visually-hidden">
+              {isFeedbackOpen ? "Close note" : "Leave a note"}
+            </span>
           </ActionButton>
         </nav>
 
@@ -674,17 +704,16 @@ function ClientPhotoViewer({
             {actionError}
           </p>
         ) : null}
-        {!selectionEnabled ? (
-          <output className="action-feedback" aria-live="polite">
-            Your photographer has closed selection. You can still send a photo
-            note or request retouching.
+        {!selectionEnabled || selectionLocked ? (
+          <output
+            className="action-feedback"
+            title={selectionEnabled ? "Choices sent" : "Selection closed"}
+          >
+            <Icon icon={Lock} />
+            <span className="visually-hidden">
+              {selectionEnabled ? "Choices sent" : "Selection closed"}
+            </span>
           </output>
-        ) : null}
-        {selectionLocked ? (
-          <p className="muted">
-            Your choices have been sent. You can still browse and leave a note
-            for your photographer.
-          </p>
         ) : null}
         <PortfolioConsentControl galleryId={galleryId} photoId={photoId} />
         {isFeedbackOpen ? (
@@ -1026,7 +1055,10 @@ function ClientSelectionReviewPage() {
               to={`/client/gallery/${galleryId}`}
               className="secondary-button"
             >
-              Back to photographs
+              <span title="Back to photographs">
+                <Icon icon={ArrowLeft} />
+              </span>
+              <span className="visually-hidden">Back to photographs</span>
             </Link>
           )}
         </header>
@@ -1503,7 +1535,10 @@ function ClientDeliveryWorkspace() {
               to={`/client/gallery/${galleryId}`}
               className="secondary-button"
             >
-              Back to gallery
+              <span title="Back to gallery">
+                <Icon icon={ArrowLeft} />
+              </span>
+              <span className="visually-hidden">Back to gallery</span>
             </Link>
             {canDownload ? (
               <button
@@ -1688,6 +1723,7 @@ function ClientGalleryPage() {
 }
 
 function ClientGalleryWorkspace() {
+  const [picksOnly, setPicksOnly] = useState(false);
   const { galleryId } = useParams();
   const choiceFeedback = useSuccessFeedback<string>(galleryId);
   const [galleryName, setGalleryName] = useState("Gallery");
@@ -2162,10 +2198,52 @@ function ClientGalleryWorkspace() {
   return (
     <main className="page-shell client-gallery-shell">
       <div className="client-gallery">
-        <header className="gallery-header">
-          <div>
-            <h1>{galleryName}</h1>
+        <header className="gallery-header wall-header">
+          <h1>{galleryName}</h1>
+          <div className="wall-tools">
+            <button
+              type="button"
+              className="wall-tab"
+              aria-pressed={!picksOnly}
+              aria-label="Show all photographs"
+              title="Show all photographs"
+              onClick={() => setPicksOnly(false)}
+            >
+              <Icon icon={Images} />
+              <span>{totalPhotos}</span>
+            </button>
+            <button
+              type="button"
+              className="wall-tab"
+              aria-pressed={picksOnly}
+              aria-label="Show my picks"
+              title="Show my picks"
+              onClick={() => setPicksOnly(true)}
+            >
+              <Icon icon={Heart} />
+              <span>{selectedPhotoIds.size}</span>
+            </button>
+            {canDownload && totalPhotos > 1 ? (
+              <button
+                type="button"
+                className="wall-tab"
+                aria-label="Download all"
+                title="Download all"
+                disabled={
+                  downloads.busy ||
+                  saveAllStage === "loading" ||
+                  downloads.blocked ||
+                  downloads.secondsUntilRetry > 0
+                }
+                onClick={() => void startSaveAll()}
+              >
+                <Icon icon={Download} />
+              </button>
+            ) : null}
           </div>
+          <output className="visually-hidden" aria-live="polite">
+            {selectedPhotoIds.size} selected
+          </output>
         </header>
 
         {error && !viewerPhotoId ? (
@@ -2191,20 +2269,20 @@ function ClientGalleryWorkspace() {
           </output>
         ) : null}
 
-        <div className="gallery-summary" aria-live="polite">
-          <strong>{selectedPhotoIds.size} selected</strong>
-          <span>
-            {totalPhotos} {totalPhotos === 1 ? "photograph" : "photographs"}
-            {photoFilters.q ? " matching your search" : ""}
-          </span>
-        </div>
-
-        <CollectionControls
-          kind="clientPhotos"
-          value={photoFilters}
-          busy={applyingFilters || isLoadingMore || Boolean(savingPhotoId)}
-          onApply={(filters) => void applyPhotoFilters(filters)}
-        />
+        <details
+          className="wall-search"
+          open={Boolean(photoFilters.q) || undefined}
+        >
+          <summary aria-label="Search and sort" title="Search and sort">
+            <Icon icon={Search} />
+          </summary>
+          <CollectionControls
+            kind="clientPhotos"
+            value={photoFilters}
+            busy={applyingFilters || isLoadingMore || Boolean(savingPhotoId)}
+            onApply={(filters) => void applyPhotoFilters(filters)}
+          />
+        </details>
         <div
           id="gallery-photos"
           ref={setWallElement}
@@ -2225,10 +2303,15 @@ function ClientGalleryWorkspace() {
               </span>
             </div>
           ) : (
-            distributeIntoColumns(photos, wallColumns, (photo) =>
-              photo.thumbnail.width > 0 && photo.thumbnail.height > 0
-                ? photo.thumbnail.width / photo.thumbnail.height
-                : 4 / 3,
+            distributeIntoColumns(
+              picksOnly
+                ? photos.filter((p) => selectedPhotoIds.has(p.photoId))
+                : photos,
+              wallColumns,
+              (photo) =>
+                photo.thumbnail.width > 0 && photo.thumbnail.height > 0
+                  ? photo.thumbnail.width / photo.thumbnail.height
+                  : 4 / 3,
             ).map((column, columnIndex) => (
               <div
                 // biome-ignore lint/suspicious/noArrayIndexKey: columns are positional by design
@@ -2274,7 +2357,7 @@ function ClientGalleryWorkspace() {
 
                       {photo.recommended ? (
                         <span className="photo-recommended tag">
-                          Recommended
+                          <Icon icon={Star} size="sm" label="Recommended" />
                         </span>
                       ) : null}
 
@@ -2352,7 +2435,10 @@ function ClientGalleryWorkspace() {
               onClick={() => void handleLoadMore()}
               disabled={isLoadingMore || applyingFilters}
             >
-              {isLoadingMore ? "Loading…" : "Load more photographs"}
+              <Icon icon={ChevronDown} />
+              <span className="visually-hidden">
+                {isLoadingMore ? "Loading…" : "Load more photographs"}
+              </span>
             </button>
           </div>
         ) : null}
@@ -2536,7 +2622,12 @@ function ClientGalleryWorkspace() {
             aria-controls="gallery-feedback"
             onClick={() => handleOpenGalleryFeedback()}
           >
-            Leave a note for your photographer
+            <span title="Leave a note for your photographer">
+              <Icon icon={MessageSquare} />
+            </span>
+            <span className="visually-hidden">
+              Leave a note for your photographer
+            </span>
           </button>
         )}
       </div>
