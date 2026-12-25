@@ -7,7 +7,7 @@ import { sanitizeForLogging } from './logging/audit.js';
 import { logger } from './logging/logger.js';
 import { requireTrustedOrigin } from './middleware/authentication.js';
 import { UnsupportedMediaTypeError } from './errors.js';
-import { NotFoundError } from './errors.js';
+import { NotFoundError, ValidationError } from './errors.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { requestIdMiddleware } from './middleware/request-id.js';
 import { authRouter } from './routes/auth.js';
@@ -66,7 +66,7 @@ export function createApp(
         connectSrc: [
           "'self'",
           ...(env.SUPABASE_URL ? [new URL(env.SUPABASE_URL).origin] : []),
-          "http://localhost:3000",
+          ...(env.NODE_ENV === 'production' ? [] : ["http://localhost:3000"]),
           new URL(env.APP_BASE_URL ?? `http://localhost:${env.PORT}`).origin,
         ],
         objectSrc: ["'none'"],
@@ -96,6 +96,20 @@ export function createApp(
   app.use((req, _res, next) => {
     if (['POST', 'PUT', 'PATCH'].includes(req.method) && req.headers['content-type'] && !req.is('application/json')) {
       next(new UnsupportedMediaTypeError());
+      return;
+    }
+    next();
+  });
+  // Postgres cannot store a NUL character in text; it throws, which would surface as a 500.
+  // Refuse such input everywhere (query string and JSON body) before it reaches a query.
+  app.use((req, _res, next) => {
+    const hasNul = (value: unknown, depth = 0): boolean => {
+      if (typeof value === 'string') return value.includes('\u0000');
+      if (depth > 12 || value === null || typeof value !== 'object') return false;
+      return Object.entries(value as Record<string, unknown>).some(([key, item]) => key.includes('\u0000') || hasNul(item, depth + 1));
+    };
+    if (hasNul(req.query) || hasNul(req.body) || req.path.includes('\u0000') || req.originalUrl.includes('%00')) {
+      next(new ValidationError('INVALID_INPUT', 'The request contains characters that are not allowed.'));
       return;
     }
     next();

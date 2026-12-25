@@ -44,7 +44,7 @@ export type ApplicationServices = {
 };
 
 export interface RateLimitProvider {
-  assertAllowed(key: string, scope: 'login' | 'client-access' | 'access-reset' | 'download' | 'feedback' | 'account-request' | 'account-email' | 'email-change' | 'account-action' | 'public-inquiry' | 'public-inquiry-link' | 'public-inquiry-view'): Promise<void>;
+  assertAllowed(key: string, scope: 'login' | 'client-access' | 'access-reset' | 'download' | 'feedback' | 'selection-submit' | 'account-request' | 'account-email' | 'email-change' | 'account-action' | 'public-inquiry' | 'public-inquiry-link' | 'public-inquiry-view'): Promise<void>;
 }
 
 export type ServiceProviders = {
