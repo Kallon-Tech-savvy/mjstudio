@@ -8,7 +8,7 @@ import type { InquirySource } from './catalog-service.js';
 
 export type NewClientInput = { name: string; email?: string; phone?: string; preferredContactChannel?: 'none' | 'whatsapp' | 'email'; contactConsentStatus?: 'unknown' | 'opted_in' | 'opted_out'; contactConsentSource?: string; inquirySource?: InquirySource };
 export type CreateGalleryInput = { requestId?: string; clientId?: string; newClient?: NewClientInput; name: string; expiresAt?: Date | null };
-export type UpdateGalleryInput = { name?: string; expiresAt?: Date | null; selectionEnabled?: boolean; downloadsEnabled?: boolean; watermarkEnabled?: boolean };
+export type UpdateGalleryInput = { name?: string; expiresAt?: Date | null; selectionEnabled?: boolean; downloadsEnabled?: boolean; watermarkEnabled?: boolean; selectionLimit?: number | null };
 
 export class GalleryService {
   constructor(private readonly database: Database, private readonly createId: () => string = randomUUID) {}
@@ -107,7 +107,7 @@ export class GalleryService {
       `SELECT g.id, g.studio_id AS "studioId", g.client_id AS "clientId", g.name,
               g.workflow_status AS "workflowStatus", g.publication_status AS "publicationStatus",
               g.selection_enabled AS "selectionEnabled", g.downloads_enabled AS "downloadsEnabled",
-              g.watermark_enabled AS "watermarkEnabled",
+              g.watermark_enabled AS "watermarkEnabled", g.selection_limit AS "selectionLimit",
               g.expires_at AS "expiresAt", g.published_at AS "publishedAt", g.archived_at AS "archivedAt",
               c.name AS "clientName",
               ga.selection_status AS "selectionStatus",
@@ -135,7 +135,7 @@ LEFT JOIN LATERAL (
   async update(actor: PhotographerContext, galleryId: string, input: UpdateGalleryInput) {
     const membership = await resolveGalleryMembership(this.database, actor, galleryId);
     ensureGalleryPermission(actor, membership, membership.galleryRole, 'gallery.update');
-    if (input.name === undefined && input.expiresAt === undefined && input.selectionEnabled === undefined && input.downloadsEnabled === undefined && input.watermarkEnabled === undefined) throw new ValidationError('INVALID_GALLERY_DATA', 'At least one editable gallery field is required.');
+    if (input.name === undefined && input.expiresAt === undefined && input.selectionEnabled === undefined && input.downloadsEnabled === undefined && input.watermarkEnabled === undefined && input.selectionLimit === undefined) throw new ValidationError('INVALID_GALLERY_DATA', 'At least one editable gallery field is required.');
     if (input.expiresAt && input.expiresAt <= new Date()) throw new ValidationError('INVALID_GALLERY_DATA', 'Expiration must be in the future.');
     const result = await inTransaction(this.database, async (transaction) => {
       const previous = await transaction.query<{ watermark_enabled: boolean }>(
@@ -147,11 +147,12 @@ LEFT JOIN LATERAL (
         `UPDATE galleries SET name = COALESCE($3, name), expires_at = CASE WHEN $4 THEN $5 ELSE expires_at END,
                 selection_enabled = COALESCE($6, selection_enabled), downloads_enabled = COALESCE($7, downloads_enabled),
                 watermark_enabled = COALESCE($8, watermark_enabled),
+                selection_limit = CASE WHEN $9 THEN $10::int ELSE selection_limit END,
                 updated_at = NOW()
           WHERE id = $1 AND studio_id = $2 AND archived_at IS NULL
           RETURNING id, name, expires_at AS "expiresAt", workflow_status AS "workflowStatus", publication_status AS "publicationStatus",
-                    selection_enabled AS "selectionEnabled", downloads_enabled AS "downloadsEnabled", watermark_enabled AS "watermarkEnabled"`,
-        [galleryId, actor.studioId, input.name === undefined ? null : validateGalleryName(input.name), input.expiresAt !== undefined, input.expiresAt ?? null, input.selectionEnabled ?? null, input.downloadsEnabled ?? null, input.watermarkEnabled ?? null],
+                    selection_enabled AS "selectionEnabled", downloads_enabled AS "downloadsEnabled", watermark_enabled AS "watermarkEnabled", selection_limit AS "selectionLimit"`,
+        [galleryId, actor.studioId, input.name === undefined ? null : validateGalleryName(input.name), input.expiresAt !== undefined, input.expiresAt ?? null, input.selectionEnabled ?? null, input.downloadsEnabled ?? null, input.watermarkEnabled ?? null, input.selectionLimit !== undefined, input.selectionLimit ?? null],
       );
       if (!updated.rows[0]) throw new ConflictError('INVALID_GALLERY_STATE', 'Archived galleries cannot be updated.');
       if (input.watermarkEnabled !== undefined && input.watermarkEnabled !== previous.rows[0].watermark_enabled) {

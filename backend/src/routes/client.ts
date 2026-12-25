@@ -85,6 +85,14 @@ export function clientRouter(services: ApplicationServices) {
     } catch (error) { next(error); }
   });
 
+  router.post('/galleries/:galleryId/selection/reopen', auth, async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const { galleryId } = parseInput(galleryParamSchema, req.params);
+      await services.clientSessions.assertGallery(req.client!, galleryId);
+      res.json(successEnvelope(await services.selections.reopenSelection(req.client!)));
+    } catch (error) { next(error); }
+  });
+
   router.post('/galleries/:galleryId/photos/:photoId/download', auth, async (req: AuthenticatedRequest, res, next) => {
     try { const { galleryId } = parseInput(galleryParamSchema, req.params); const { photoId } = parseInput(photoParamSchema, req.params); await services.rateLimits.assertAllowed(`download:${req.client!.clientSessionId}:${req.ip}`, 'download'); await services.clientSessions.assertGallery(req.client!, galleryId); const capability = await services.downloads.create(req.client!, photoId); res.json(successEnvelope({ download_url: capability.url, expires_at: capability.expiresAt })); }
     catch (error) { next(error); }

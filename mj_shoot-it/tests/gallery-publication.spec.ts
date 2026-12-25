@@ -213,6 +213,7 @@ test("gallery settings save through the metadata update endpoint", async ({
     selectionEnabled: true,
     downloadsEnabled: true,
     watermarkEnabled: true,
+    selectionLimit: null,
   });
 });
 
