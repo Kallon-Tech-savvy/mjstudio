@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ValidationError } from '../errors.js';
 
-const query = z.string().trim().max(200).default('');
+const query = z.string().trim().max(200).refine((value) => !value.includes('\u0000'), 'Search text cannot contain control characters.').default('');
 export const galleryFiltersSchema = z.object({
   q: query,
   visibility: z.enum(['all', 'published', 'unpublished']).default('all'),

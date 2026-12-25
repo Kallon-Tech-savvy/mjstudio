@@ -13,6 +13,7 @@ const policies = {
   'access-reset': { limit: 5, windowSeconds: 3600 },
   download: { limit: 600, windowSeconds: 60 },
   feedback: { limit: 10, windowSeconds: 3600 },
+  'selection-submit': { limit: 30, windowSeconds: 3600 },
   'public-inquiry': { limit: 5, windowSeconds: 3600 },
   'public-inquiry-link': { limit: 40, windowSeconds: 3600 },
   'public-inquiry-view': { limit: 120, windowSeconds: 3600 },
@@ -32,6 +33,10 @@ export class PostgresRateLimitService implements RateLimitProvider {
        RETURNING request_count`,
       [scope, digest, policy.windowSeconds],
     );
+    // Expired buckets are useless; sweep them occasionally so the table cannot grow forever.
+    if (Math.random() < 0.01) {
+      await this.database.query("DELETE FROM api_rate_limit_buckets WHERE bucket_start < NOW() - INTERVAL '2 days'").catch(() => undefined);
+    }
     if ((result.rows[0]?.request_count ?? 0) > policy.limit) throw new RateLimitError();
   }
 }

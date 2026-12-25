@@ -80,6 +80,7 @@ export function clientRouter(services: ApplicationServices) {
   router.post('/galleries/:galleryId/selection/submit', auth, async (req: AuthenticatedRequest, res, next) => {
     try {
       const { galleryId } = parseInput(galleryParamSchema, req.params);
+      await services.rateLimits.assertAllowed(`selection-submit:${req.client!.clientSessionId}`, 'selection-submit');
       await services.clientSessions.assertGallery(req.client!, galleryId);
       res.json(successEnvelope(await services.selections.submitSelection(req.client!)));
     } catch (error) { next(error); }
@@ -88,6 +89,7 @@ export function clientRouter(services: ApplicationServices) {
   router.post('/galleries/:galleryId/selection/reopen', auth, async (req: AuthenticatedRequest, res, next) => {
     try {
       const { galleryId } = parseInput(galleryParamSchema, req.params);
+      await services.rateLimits.assertAllowed(`selection-submit:${req.client!.clientSessionId}`, 'selection-submit');
       await services.clientSessions.assertGallery(req.client!, galleryId);
       res.json(successEnvelope(await services.selections.reopenSelection(req.client!)));
     } catch (error) { next(error); }
