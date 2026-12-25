@@ -5,7 +5,11 @@ import { serializeError } from '../logging/serialize-error.js';
 
 export const db = new Pool({
   connectionString: env.DATABASE_URL,
-  max: 20,
+  // Vercel starts many short-lived instances; 20 each would exhaust Supabase's
+  // connection limit under load. Small per instance there, larger on a long-lived server.
+  max: env.DB_POOL_MAX ?? (process.env.VERCEL ? 4 : 20),
+  // Opt-in: cancel runaway queries so one bad request cannot hold locks and connections.
+  ...(env.DB_STATEMENT_TIMEOUT_MS ? { statement_timeout: env.DB_STATEMENT_TIMEOUT_MS } : {}),
   // Without this, an unreachable database makes requests hang instead of failing.
   connectionTimeoutMillis: 10_000,
 });

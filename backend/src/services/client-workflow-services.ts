@@ -7,19 +7,26 @@ import type { PhotoStorage } from './photo-service.js';
 import type { JobService } from './job-service.js';
 import { inTransaction, resolveGalleryMembership, type Database } from './service-common.js';
 
+function packageLimitError(limit: number) {
+  return new ConflictError('SELECTION_LIMIT_REACHED', `Your package includes ${limit} ${limit === 1 ? 'photo' : 'photos'}. To choose more, talk to your photographer.`);
+}
+
 export class SelectionService {
   constructor(private readonly database: Database, private readonly createId: () => string = randomUUID) {}
 
   async getSelection(client: ClientContext) {
     return inTransaction(this.database, async (transaction) => {
-      await this.assertCurrentGrant(transaction, client);
+      const grant = await this.assertCurrentGrant(transaction, client);
       const selection = await this.ensureSelection(transaction, client);
-      const items = await transaction.query(
-        `SELECT gsi.photo_id AS "photoId", gsi.selected, gsi.updated_at AS "updatedAt"
-           FROM gallery_selection_items gsi
-           JOIN photos p ON p.id = gsi.photo_id
-          WHERE gsi.gallery_selection_id = $1 AND p.gallery_id = $2 AND p.deleted_at IS NULL
-          ORDER BY p.position`,
+      // One round trip for the items and the voter count.
+      const read = await transaction.query<{ voterCount: number; items: Array<{ photoId: string; selected: boolean; updatedAt: string }> }>(
+        `SELECT (SELECT COUNT(DISTINCT gs.id)::int
+                   FROM gallery_selections gs JOIN gallery_access ga ON ga.id = gs.gallery_access_id
+                  WHERE ga.gallery_id = $2 AND gs.status = 'submitted') AS "voterCount",
+                COALESCE((SELECT json_agg(json_build_object('photoId', x.photo_id, 'selected', x.selected, 'updatedAt', x.updated_at) ORDER BY x.position)
+                            FROM (SELECT gsi.photo_id, gsi.selected, gsi.updated_at, p.position
+                                    FROM gallery_selection_items gsi JOIN photos p ON p.id = gsi.photo_id
+                                   WHERE gsi.gallery_selection_id = $1 AND p.gallery_id = $2 AND p.deleted_at IS NULL) x), '[]'::json) AS items`,
         [selection.id, client.galleryId],
       );
       return {
@@ -27,11 +34,11 @@ export class SelectionService {
         status: selection.status,
         submittedAt: selection.submitted_at,
         approvedAt: selection.approved_at,
-        selectionLimit: (await transaction.query<{ selection_limit: number | null }>('SELECT selection_limit FROM galleries WHERE id = $1', [client.galleryId])).rows[0]?.selection_limit ?? null,
+        selectionLimit: grant.selectionLimit,
         createdAt: selection.created_at,
         updatedAt: selection.updated_at,
-        voterCount: await this.countVoters(transaction, client.galleryId),
-        items: items.rows,
+        voterCount: read.rows[0].voterCount,
+        items: read.rows[0].items.map((item) => ({ ...item, updatedAt: new Date(item.updatedAt) })),
       };
     });
   }
@@ -41,42 +48,43 @@ export class SelectionService {
     if (typeof selected !== 'boolean') throw new ValidationError('INVALID_SELECTION', 'Selection value is invalid.');
 
     return inTransaction(this.database, async (transaction) => {
-      await this.assertCurrentGrant(transaction, client, true);
+      const grant = await this.assertCurrentGrant(transaction, client, true);
       const selection = await this.ensureSelection(transaction, client);
       if (selection.status === 'submitted') {
         throw new ConflictError('SELECTION_ALREADY_SUBMITTED', 'Selection has already been submitted.');
       }
-      const delivery = await transaction.query<{ released_at: Date | null }>(
-        'SELECT released_at FROM gallery_deliveries WHERE gallery_id = $1',
-        [client.galleryId],
-      );
-      if (delivery.rows[0]?.released_at) {
+      if (grant.released) {
         throw new ConflictError('SELECTION_ALREADY_SUBMITTED', 'Selection is locked after final delivery.');
       }
 
-      const photo = await transaction.query(
-        "SELECT id FROM photos WHERE id = $1 AND gallery_id = $2 AND deleted_at IS NULL AND status = 'active'",
-        [photoId, client.galleryId],
+      // One round trip: does the photo exist, how many are chosen, is this one already chosen.
+      const check = await transaction.query<{ photo_ok: boolean; chosen: number; already: boolean }>(
+        `SELECT EXISTS (SELECT 1 FROM photos WHERE id = $1 AND gallery_id = $2 AND deleted_at IS NULL AND status = 'active') AS photo_ok,
+                COUNT(*) FILTER (WHERE selected)::int AS chosen,
+                COALESCE(BOOL_OR(photo_id = $1 AND selected), FALSE) AS already
+           FROM gallery_selection_items WHERE gallery_selection_id = $3`,
+        [photoId, client.galleryId, selection.id],
       );
-      if (!photo.rows[0]) throw new NotFoundError('PHOTO_NOT_FOUND', 'Photo not found.');
+      const { photo_ok, chosen, already } = check.rows[0];
+      if (!photo_ok) throw new NotFoundError('PHOTO_NOT_FOUND', 'Photo not found.');
+      if (selected && grant.selectionLimit != null && (already ? chosen : chosen + 1) > grant.selectionLimit) {
+        throw packageLimitError(grant.selectionLimit);
+      }
 
-      if (selected) await this.assertWithinPackage(transaction, client.galleryId, selection.id, photoId);
-
+      // One round trip: both tables change together.
       const result = await transaction.query(
-        `INSERT INTO gallery_selection_items (id, gallery_selection_id, photo_id, selected)
+        `WITH legacy AS (
+           INSERT INTO photo_selections (id, gallery_access_id, photo_id, selection)
+           VALUES ($5, $6, $3, $7)
+           ON CONFLICT (gallery_access_id, photo_id)
+           DO UPDATE SET selection = EXCLUDED.selection, updated_at = NOW()
+         )
+         INSERT INTO gallery_selection_items (id, gallery_selection_id, photo_id, selected)
          VALUES ($1, $2, $3, $4)
          ON CONFLICT (gallery_selection_id, photo_id)
          DO UPDATE SET selected = EXCLUDED.selected, updated_at = NOW()
          RETURNING id, photo_id AS "photoId", selected, updated_at AS "updatedAt"`,
-        [this.createId(), selection.id, photoId, selected],
-      );
-
-      await transaction.query(
-        `INSERT INTO photo_selections (id, gallery_access_id, photo_id, selection)
-         VALUES ($1, $2, $3, $4)
-         ON CONFLICT (gallery_access_id, photo_id)
-         DO UPDATE SET selection = EXCLUDED.selection, updated_at = NOW()`,
-        [this.createId(), client.galleryAccessId, photoId, selected ? 'favourite' : 'neutral'],
+        [this.createId(), selection.id, photoId, selected, this.createId(), client.galleryAccessId, selected ? 'favourite' : 'neutral'],
       );
 
       return { ...result.rows[0], status: selection.status };
@@ -86,14 +94,10 @@ export class SelectionService {
   async submitSelection(client: ClientContext) {
     canReadClientGallery(client, client.galleryId);
     return inTransaction(this.database, async (transaction) => {
-      await this.assertCurrentGrant(transaction, client, true);
+      const grant = await this.assertCurrentGrant(transaction, client, true);
       const selection = await this.ensureSelection(transaction, client);
 
-      const delivery = await transaction.query<{ released_at: Date | null }>(
-        'SELECT released_at FROM gallery_deliveries WHERE gallery_id = $1',
-        [client.galleryId],
-      );
-      if (delivery.rows[0]?.released_at) {
+      if (grant.released) {
         return {
           id: selection.id,
           status: selection.status,
@@ -103,7 +107,9 @@ export class SelectionService {
         };
       }
 
-      await this.assertWithinPackage(transaction, client.galleryId, selection.id);
+      if (grant.selectionLimit != null && (await this.countSelected(transaction, selection.id)) > grant.selectionLimit) {
+        throw packageLimitError(grant.selectionLimit);
+      }
 
       const result = await transaction.query(
         `UPDATE gallery_selections
@@ -127,13 +133,9 @@ export class SelectionService {
   async reopenSelection(client: ClientContext) {
     canReadClientGallery(client, client.galleryId);
     return inTransaction(this.database, async (transaction) => {
-      await this.assertCurrentGrant(transaction, client, true);
+      const grant = await this.assertCurrentGrant(transaction, client, true);
       const selection = await this.ensureSelection(transaction, client);
-      const delivery = await transaction.query<{ released_at: Date | null }>(
-        'SELECT released_at FROM gallery_deliveries WHERE gallery_id = $1',
-        [client.galleryId],
-      );
-      if (delivery.rows[0]?.released_at || selection.approved_at) {
+      if (grant.released || selection.approved_at) {
         throw new ConflictError('SELECTION_APPROVED', 'Your photographer has approved this selection. Talk to your photographer to change it.');
       }
       if (selection.status !== 'submitted') {
@@ -148,24 +150,6 @@ export class SelectionService {
       );
       return result.rows[0];
     });
-  }
-
-  private async assertWithinPackage(queryable: { query: Database['query'] }, galleryId: string, selectionId: string, addingPhotoId?: string) {
-    const gallery = await queryable.query<{ selection_limit: number | null }>('SELECT selection_limit FROM galleries WHERE id = $1', [galleryId]);
-    const limit = gallery.rows[0]?.selection_limit;
-    if (limit == null) return;
-    const current = await queryable.query<{ count: number; already: boolean }>(
-      `SELECT COUNT(*)::int AS count,
-              COALESCE(BOOL_OR(photo_id = $2), FALSE) AS already
-         FROM gallery_selection_items
-        WHERE gallery_selection_id = $1 AND selected = TRUE`,
-      [selectionId, addingPhotoId ?? null],
-    );
-    const { count, already } = current.rows[0];
-    const next = addingPhotoId ? (already ? count : count + 1) : count;
-    if (next > limit) {
-      throw new ConflictError('SELECTION_LIMIT_REACHED', `Your package includes ${limit} ${limit === 1 ? 'photo' : 'photos'}. To choose more, talk to your photographer.`);
-    }
   }
 
   async getSelections(client: ClientContext) {
@@ -213,9 +197,11 @@ export class SelectionService {
     return result.rows[0]?.count ?? 0;
   }
 
-  private async assertCurrentGrant(queryable: { query: Database['query'] }, client: ClientContext, editing = false) {
+  private async assertCurrentGrant(queryable: { query: Database['query'] }, client: ClientContext, editing = false): Promise<{ selectionLimit: number | null; released: boolean }> {
     // Gallery, then access, then selection: match invitation reset lock order.
-    const gallery = await queryable.query('SELECT selection_enabled FROM galleries WHERE id = $1 FOR SHARE', [client.galleryId]);
+    const gallery = await queryable.query<{ selection_enabled: boolean; selection_limit: number | null; released: boolean }>(`SELECT selection_enabled, selection_limit,
+              EXISTS (SELECT 1 FROM gallery_deliveries gd WHERE gd.gallery_id = galleries.id AND gd.released_at IS NOT NULL) AS released
+         FROM galleries WHERE id = $1 FOR SHARE`, [client.galleryId]);
     const result = await queryable.query(
       `SELECT 1 FROM client_sessions cs JOIN gallery_access ga ON ga.id = cs.gallery_access_id
          JOIN galleries g ON g.id = ga.gallery_id
@@ -228,6 +214,7 @@ export class SelectionService {
     );
     if (!result.rows[0]) throw new ForbiddenError('INVALID_GALLERY_ACCESS');
     if (editing && gallery.rows[0]?.selection_enabled === false) throw new ForbiddenError('Your photographer has closed selection. Saved choices are preserved; you can still send a photo note.', 'SELECTION_DISABLED');
+    return { selectionLimit: gallery.rows[0]?.selection_limit ?? null, released: Boolean(gallery.rows[0]?.released) };
   }
 }
 

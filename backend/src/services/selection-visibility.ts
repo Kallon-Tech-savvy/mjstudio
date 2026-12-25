@@ -1,4 +1,7 @@
 /**
+ * Pass the gallery as a bind parameter (e.g. '$1::uuid'), never a per-row column:
+ * the approved selection is then found once per statement instead of once per photo.
+ *
  * Once the photographer approves a client's sent selection, photographs that
  * were not selected are hidden from every client view (they are kept, never
  * deleted, and stay visible to the studio, flagged as "not selected").

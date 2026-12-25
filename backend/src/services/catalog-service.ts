@@ -176,7 +176,7 @@ export class CatalogService {
     const [items, count] = await Promise.all([
       this.database.query(
         `SELECT p.id, p.gallery_id AS "galleryId", p.filename, p.status, p.position, p.created_at AS "createdAt",
-                ${studioSelectionStateSql('p.id', 'p.gallery_id')} AS "selectionState",
+                ${studioSelectionStateSql('p.id', '$1::uuid')} AS "selectionState",
                 thumb.storage_key AS "thumbnailStorageKey", thumb.width AS "thumbnailWidth",
                 thumb.height AS "thumbnailHeight", thumb.mime_type AS "thumbnailMimeType",
                 prev.storage_key AS "previewStorageKey", prev.width AS "previewWidth",
@@ -306,7 +306,7 @@ export class CatalogService {
          LEFT JOIN photo_assets thumbnail ON thumbnail.photo_id = p.id AND thumbnail.type = 'thumbnail'
            AND thumbnail.state = 'current' AND thumbnail.upload_status = 'uploaded' AND thumbnail.processing_status = 'ready'
         WHERE p.id = $1 AND p.gallery_id = $2 AND p.deleted_at IS NULL AND p.status = 'active'
-          AND ${clientVisiblePhotoSql('p.id', 'p.gallery_id')}
+          AND ${clientVisiblePhotoSql('p.id', '$2::uuid')}
           AND EXISTS (
             SELECT 1 FROM client_sessions cs
             JOIN gallery_access ga ON ga.id = cs.gallery_access_id
@@ -351,7 +351,7 @@ export class CatalogService {
     const [items, count] = await Promise.all([
       this.database.query(
         `SELECT p.id, p.position, p.filename, p.average_color AS "averageColor", r.photo_id IS NOT NULL AS recommended,
-                ${clientReviewStatusSql('p.id', 'p.gallery_id')} AS "reviewStatus",
+                ${clientReviewStatusSql('p.id', '$1::uuid')} AS "reviewStatus",
                 pa.storage_key AS "thumbnailStorageKey", pa.width AS "thumbnailWidth",
                 pa.height AS "thumbnailHeight", pa.mime_type AS "thumbnailMimeType"
            FROM photos p LEFT JOIN recommendations r ON r.photo_id = p.id AND r.gallery_id = p.gallery_id
@@ -365,7 +365,7 @@ export class CatalogService {
                 AND (g.expires_at IS NULL OR g.expires_at > NOW())
                 AND (cs.expires_at IS NULL OR cs.expires_at > NOW()) AND (ga.expires_at IS NULL OR ga.expires_at > NOW()))
             AND strpos(lower(p.filename), lower($6)) > 0
-            AND ${clientVisiblePhotoSql('p.id', 'p.gallery_id')}
+            AND ${clientVisiblePhotoSql('p.id', '$1::uuid')}
           ORDER BY ${clientPhotoOrder[options.sort]} LIMIT $2 OFFSET $3`, [galleryId, limit, offset, client.clientSessionId, client.galleryAccessId, options.q]),
       this.database.query<{ count: string }>(
         `SELECT COUNT(*)::text AS count FROM photos p WHERE p.gallery_id = $1 AND p.deleted_at IS NULL AND p.status = 'active'
@@ -378,7 +378,7 @@ export class CatalogService {
           AND EXISTS (SELECT 1 FROM photo_assets pa WHERE pa.photo_id = p.id AND pa.type = 'thumbnail' AND pa.state = 'current'
             AND pa.upload_status = 'uploaded' AND pa.processing_status = 'ready')
           AND strpos(lower(p.filename), lower($4)) > 0
-          AND ${clientVisiblePhotoSql('p.id', 'p.gallery_id')}`, [galleryId, client.clientSessionId, client.galleryAccessId, options.q]),
+          AND ${clientVisiblePhotoSql('p.id', '$1::uuid')}`, [galleryId, client.clientSessionId, client.galleryAccessId, options.q]),
     ]);
     const resolvedItems = await Promise.all(items.rows.map(async (item) => ({
       photoId: item.id,
