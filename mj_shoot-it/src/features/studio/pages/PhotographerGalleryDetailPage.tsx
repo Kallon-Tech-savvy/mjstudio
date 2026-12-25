@@ -22,6 +22,7 @@ import {
 } from "@/features/studio/components/GalleryWorkspaceSections";
 import {
   ApiError,
+  approveClientSelection,
   type ClientRecord,
   completePhotoUpload,
   createGalleryAccess,
@@ -50,6 +51,7 @@ import {
   type StudioSelectedPhoto,
   setStudioPhotoReview,
   updateGallery,
+  withdrawSelectionApproval,
 } from "@/lib/api";
 import type { PhotoFilters } from "@/lib/collection-filters";
 import { useRetryableLoad } from "@/lib/use-retryable-load";
@@ -73,6 +75,7 @@ type GalleryDetail = Record<string, unknown> & {
   name?: string;
   selectionStatus?: string | null;
   selectionSubmittedAt?: string | null;
+  selectionApprovedAt?: string | null;
 };
 
 type PhotoUploadItem = EngineItem;
@@ -972,6 +975,28 @@ function PhotographerGalleryWorkspace() {
     } finally {
       setIsPublishing(false);
       publishLock.current = false;
+    }
+  };
+
+  const [isApproving, setIsApproving] = useState(false);
+  const changeApproval = async (approve: boolean) => {
+    if (!galleryId || isApproving) return;
+    setIsApproving(true);
+    setError("");
+    try {
+      if (approve) await approveClientSelection(galleryId);
+      else await withdrawSelectionApproval(galleryId);
+      const [fresh] = await Promise.all([
+        getGallery(galleryId),
+        manageSavedPhotos(photoPage),
+      ]);
+      setGallery(fresh as GalleryDetail);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not change the approval.",
+      );
+    } finally {
+      setIsApproving(false);
     }
   };
 
@@ -1976,6 +2001,10 @@ function PhotographerGalleryWorkspace() {
           <div id="client-selection" tabIndex={-1}>
             <StudioSelectionReview
               submittedAt={gallery.selectionSubmittedAt}
+              approvedAt={gallery.selectionApprovedAt}
+              approving={isApproving}
+              onApprove={() => void changeApproval(true)}
+              onWithdraw={() => void changeApproval(false)}
               selection={selection}
               onSelect={setSelectedPhotoIndex}
             />

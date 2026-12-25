@@ -112,6 +112,7 @@ export class GalleryService {
               c.name AS "clientName",
               ga.selection_status AS "selectionStatus",
               ga.selection_submitted_at AS "selectionSubmittedAt",
+              ga.selection_approved_at AS "selectionApprovedAt",
               COALESCE(ga.selected_count, 0)::int AS "selectedCount"
          FROM galleries g
          JOIN clients c ON c.id = g.client_id
@@ -119,6 +120,7 @@ export class GalleryService {
 LEFT JOIN LATERAL (
   SELECT cs.status AS selection_status,
          cs.submitted_at AS selection_submitted_at,
+         (SELECT gs.approved_at FROM gallery_selections gs WHERE gs.id = cs.selection_id) AS selection_approved_at,
          (SELECT COUNT(*)::int FROM gallery_selection_items si
            WHERE si.gallery_selection_id = cs.selection_id AND si.selected = TRUE) AS selected_count
     FROM gallery_current_selections cs

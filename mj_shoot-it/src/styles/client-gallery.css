@@ -392,3 +392,8 @@
   min-width: 44px;
   min-height: 44px;
 }
+
+/* Photos the client did not choose, once the selection is approved. */
+.photo-card.is-not-selected .photo-thumb {
+  opacity: 0.55;
+}
