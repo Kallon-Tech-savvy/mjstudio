@@ -4,12 +4,12 @@ import {
   type AccessHistoryEvent,
   ApiError,
   type GalleryAccessSummary as GalleryAccessRecord,
+  type GalleryDownloadEvent,
   type GalleryDownloadSummary,
   getGalleryAccess,
   getGalleryDownloadSummary,
-  listGalleryDownloadHistory,
-  type GalleryDownloadEvent,
   listAccessHistory,
+  listGalleryDownloadHistory,
 } from "@/lib/api";
 
 const permissionLabel = (value: unknown) =>
@@ -183,8 +183,11 @@ export function GalleryAccessHistory({ galleryId }: { galleryId?: string }) {
   const [downloads, setDownloads] = useState<GalleryDownloadSummary | null>(
     null,
   );
-  const [downloadEvents, setDownloadEvents] = useState<GalleryDownloadEvent[] | null>(null);
-  const [downloadHistoryUnavailable, setDownloadHistoryUnavailable] = useState(false);
+  const [downloadEvents, setDownloadEvents] = useState<
+    GalleryDownloadEvent[] | null
+  >(null);
+  const [downloadHistoryUnavailable, setDownloadHistoryUnavailable] =
+    useState(false);
 
   useEffect(() => {
     if (!galleryId) return;
@@ -215,7 +218,9 @@ export function GalleryAccessHistory({ galleryId }: { galleryId?: string }) {
       })
       .catch(() => undefined);
     listGalleryDownloadHistory(galleryId)
-      .then((items) => active && Array.isArray(items) && setDownloadEvents(items))
+      .then(
+        (items) => active && Array.isArray(items) && setDownloadEvents(items),
+      )
       .catch(() => active && setDownloadHistoryUnavailable(true));
     return () => {
       active = false;
@@ -238,9 +243,15 @@ export function GalleryAccessHistory({ galleryId }: { galleryId?: string }) {
             : ""}
         </p>
       ) : null}
-      <div className="gallery-download-history" aria-labelledby="gallery-download-history-heading">
+      <section
+        className="gallery-download-history"
+        aria-labelledby="gallery-download-history-heading"
+      >
         <h3 id="gallery-download-history-heading">Download history</h3>
-        <p className="muted">Recent download records show the photograph and time. Client identity and device details are not collected here.</p>
+        <p className="muted">
+          Recent download records show the photograph and time. Client identity
+          and device details are not collected here.
+        </p>
         {downloadHistoryUnavailable ? (
           <p className="muted">Download history could not be loaded.</p>
         ) : downloadEvents === null ? (
@@ -256,7 +267,7 @@ export function GalleryAccessHistory({ galleryId }: { galleryId?: string }) {
             ))}
           </ol>
         )}
-      </div>
+      </section>
       {error ? (
         <output className="muted">{error}</output>
       ) : events === null ? (
