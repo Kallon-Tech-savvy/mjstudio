@@ -4,7 +4,7 @@ import { photoJobRuntime, photoJobEndpoint } from './infrastructure/photo-job-ru
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
-import { env } from './config/env.js';
+import { assertSignupNotificationConfiguration, env } from './config/env.js';
 import { logger } from './logging/logger.js';
 import { db, testDatabaseConnection } from './db/client.js';
 import { serializeError } from './logging/serialize-error.js';
@@ -33,15 +33,7 @@ try {
   process.exit(1);
 }
 
-const adminEmails = env.PLATFORM_ADMIN_EMAILS.split(',').map(item => item.trim().toLowerCase()).filter(Boolean);
-if (env.NODE_ENV === 'production' && env.SIGNUP_MODE === 'approval') {
-  if (adminEmails.length === 0 || adminEmails.some(email => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
-    throw new Error('Production signup approval requires valid PLATFORM_ADMIN_EMAILS.');
-  }
-  if (!env.RESEND_API_KEY || !env.ACCOUNT_EMAIL_FROM || !env.APP_BASE_URL) {
-    throw new Error('Production signup approval requires RESEND_API_KEY, ACCOUNT_EMAIL_FROM and APP_BASE_URL.');
-  }
-}
+const adminEmails = assertSignupNotificationConfiguration();
 
 const providers = unavailableProviders(db);
 providers.accountEmail = configuredAccountEmail(env);
