@@ -197,7 +197,8 @@ export default function AdminApplicationsPage() {
                   ) : null}
                 </div>
                 <div className="inline-actions">
-                  {item.source === "application" && item.notificationStatus === "failed" ? (
+                  {item.source === "application" &&
+                  item.notificationStatus === "failed" ? (
                     <ActionButton
                       type="button"
                       className="secondary-button"
@@ -205,10 +206,12 @@ export default function AdminApplicationsPage() {
                       disabled={Boolean(busyId)}
                       onClick={() =>
                         void run(`${item.id}-alert`, async () => {
-                          const result = await retrySignupApplicationAlert(item.id);
+                          const result = await retrySignupApplicationAlert(
+                              item.id,
+                            );
                           return result.failed > 0
                             ? `Notification retry: ${result.sent} sent, ${result.failed} still failed.`
-                            : `Notification sent to ${result.sent} administrator(s). `;
+                            : `Notification sent to ${result.sent} administrator(s).`;
                         })
                       }
                     >
