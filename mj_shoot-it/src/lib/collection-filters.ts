@@ -9,7 +9,7 @@ export type PhotoFilters = {
   selection?: "all" | "unselected";
   sort?: "position" | "newest" | "oldest" | "name_asc" | "name_desc";
 };
-export type ClientPhotoFilters = Omit<PhotoFilters, "status">;
+export type ClientPhotoFilters = Omit<PhotoFilters, "status" | "selection">;
 
 export function filterQuery(
   filters: GalleryFilters | PhotoFilters | ClientPhotoFilters,
