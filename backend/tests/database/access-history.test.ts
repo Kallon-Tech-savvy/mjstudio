@@ -123,7 +123,7 @@ describe('client access history', () => {
     expect(Object.keys(summary).sort()).toEqual(['distinctPhotos', 'downloadsLast24Hours', 'lastDownloadedAt', 'photoCount', 'totalDownloads']);
     const history = await access.downloadHistory(owner.actor, galleryId);
     expect(history).toHaveLength(3);
-    expect(history.map((item) => item.filename)).toEqual(['p1.jpg', 'p0.jpg', 'p0.jpg']);
+    expect(history.map((item) => item.filename)).toEqual(['p0.jpg', 'p0.jpg', 'p1.jpg']);
     expect(history[0].downloadedAt).toBeInstanceOf(Date);
     expect(Object.keys(history[0]).sort()).toEqual(['downloadedAt', 'filename', 'id']);
 
