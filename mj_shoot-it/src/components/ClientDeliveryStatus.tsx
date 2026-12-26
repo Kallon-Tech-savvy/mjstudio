@@ -1,4 +1,4 @@
-import { Download, Eye } from "lucide-react";
+import { Download } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Badge as StatusBadge } from "@/design-system/Badge";
 import { Icon } from "@/design-system/Icon";
