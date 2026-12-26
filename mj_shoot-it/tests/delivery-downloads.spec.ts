@@ -101,19 +101,33 @@ async function deliveryFixture(
 }
 
 
-test("released galleries show only final-delivery actions", async ({ page }) => {
+test("released galleries show only final-delivery actions", async ({
+  page,
+}) => {
   await deliveryFixture(page, 3, false, true, ["photo-0"]);
-  await expect(page.getByRole("button", { name: "Select photograph 1" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Download photograph 1" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Download all", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Select photograph 1" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Download photograph 1" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Download all", exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole("link", { name: /Review/ })).toHaveCount(0);
 });
 
-test("view-only clients do not see download or selection controls", async ({ page }) => {
+test("view-only clients do not see download or selection controls", async ({
+  page,
+}) => {
   await deliveryFixture(page, 2, false, true, ["photo-0"], "view", false);
-  await expect(page.getByRole("button", { name: /Select photograph/ })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: /Select photograph/ }),
+  ).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Download/ })).toHaveCount(0);
-  await expect(page.getByText("Your final photographs are shown above.")).toBeVisible();
+  await expect(
+    page.getByText("Your final photographs are shown above."),
+  ).toBeVisible();
 });
 
 for (const width of [390, 1440]) {
