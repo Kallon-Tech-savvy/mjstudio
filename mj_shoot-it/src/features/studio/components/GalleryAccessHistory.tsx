@@ -7,6 +7,8 @@ import {
   type GalleryDownloadSummary,
   getGalleryAccess,
   getGalleryDownloadSummary,
+  listGalleryDownloadHistory,
+  type GalleryDownloadEvent,
   listAccessHistory,
 } from "@/lib/api";
 
@@ -181,6 +183,7 @@ export function GalleryAccessHistory({ galleryId }: { galleryId?: string }) {
   const [downloads, setDownloads] = useState<GalleryDownloadSummary | null>(
     null,
   );
+  const [downloadEvents, setDownloadEvents] = useState<GalleryDownloadEvent[] | null>(null);
 
   useEffect(() => {
     if (!galleryId) return;
@@ -207,6 +210,9 @@ export function GalleryAccessHistory({ galleryId }: { galleryId?: string }) {
         if (active && isSummary(summary)) setDownloads(summary);
       })
       .catch(() => undefined);
+    listGalleryDownloadHistory(galleryId)
+      .then((items) => active && Array.isArray(items) && setDownloadEvents(items))
+      .catch(() => active && setDownloadEvents([]));
     return () => {
       active = false;
     };
@@ -220,7 +226,7 @@ export function GalleryAccessHistory({ galleryId }: { galleryId?: string }) {
       aria-labelledby="access-history-heading"
     >
       <h2 id="access-history-heading">Access activity</h2>
-      {downloads ? (
+      {downloads && downloads.totalDownloads > 0 ? (
         <p className="muted" data-testid="download-summary">
           {describeDownloads(downloads)}
           {downloads.lastDownloadedAt
@@ -228,6 +234,23 @@ export function GalleryAccessHistory({ galleryId }: { galleryId?: string }) {
             : ""}
         </p>
       ) : null}
+      <div className="gallery-download-history" aria-labelledby="gallery-download-history-heading">
+        <h3 id="gallery-download-history-heading">Download history</h3>
+        <p className="muted">Recent download records show the photograph and time. Client identity and device details are not collected here.</p>
+        {downloadEvents === null ? (
+          <p className="muted">Loading download history…</p>
+        ) : downloadEvents.length === 0 ? (
+          <p className="muted">Nothing has been downloaded yet.</p>
+        ) : (
+          <ol className="plain-list">
+            {downloadEvents.map((item) => (
+              <li key={item.id}>
+                <strong>{item.filename}</strong> · {when(item.downloadedAt)}
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
       {error ? (
         <output className="muted">{error}</output>
       ) : events === null ? (
