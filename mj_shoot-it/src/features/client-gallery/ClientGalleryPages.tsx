@@ -15,6 +15,7 @@ import {
   Play,
   RotateCw,
   Send,
+  SendHorizontal,
   Star,
   Trash2,
   X,
@@ -66,6 +67,24 @@ import { useSuccessFeedback } from "@/lib/use-success-feedback";
 import { PortfolioConsentControl } from "./PortfolioConsentControl";
 import { distributeIntoColumns, useColumnCount } from "./photo-wall";
 import { useViewerGestures } from "./viewer-gestures";
+
+type FeedbackIntent = "gallery" | "enquiry";
+type FeedbackSentiment = "positive" | "neutral" | "needs_attention" | null;
+
+const GALLERY_FEEDBACK_MAX_CHARS = 5000;
+const ENQUIRY_PREFIX = "New session enquiry: ";
+const ENQUIRY_BODY_MAX_CHARS =
+  GALLERY_FEEDBACK_MAX_CHARS - ENQUIRY_PREFIX.length;
+
+function formatFeedbackPayload(
+  intent: FeedbackIntent,
+  rawMessage: string,
+  sentiment: FeedbackSentiment,
+) {
+  const trimmed = rawMessage.trim();
+  const body = intent === "enquiry" ? `${ENQUIRY_PREFIX}${trimmed}` : trimmed;
+  return sentiment ? `[rating:${sentiment}] ${body}` : body;
+}
 
 function ClientAccessPage() {
   useEffect(() => {
@@ -146,8 +165,8 @@ function ClientAccessPage() {
   return (
     <main className="auth-layout-shell client-access-shell">
       <aside className="auth-layout-visual" aria-hidden="true">
-        <div className="auth-layout-mark">
-          MJ <span>STUDIO</span>
+        <div className="brand-logo">
+          <img src="/mjstudio.jpg" alt="MJ Shoot_it" />
         </div>
       </aside>
       <section
@@ -376,7 +395,6 @@ function ClientPhotoViewer({
   }, []);
   const [feedbackStatus, setFeedbackStatus] = useState("");
 
-  // Darkroom view: controls fade when idle and return on any touch, move or key.
   const [idle, setIdle] = useState(false);
   useEffect(() => {
     let timer = 0;
@@ -698,7 +716,15 @@ function ClientPhotoViewer({
             }}
             disabled={!photo || isFeedbackSubmitting || selectionSaving}
           >
-            {isFeedbackOpen ? "Close note" : "Leave a note"}
+            {isFeedbackOpen ? (
+              <span title="Close note">
+                <Icon icon={X} />
+              </span>
+            ) : (
+              <span title="Leave a note for your photographer">
+                <Icon icon={MessageSquare} />
+              </span>
+            )}
           </ActionButton>
         </nav>
 
@@ -783,11 +809,15 @@ function ClientPhotoViewer({
                   isFeedbackSubmitting || selectionSaving || !feedback.trim()
                 }
               >
-                {isFeedbackSubmitting
-                  ? "Sending…"
-                  : requestType === "note"
-                    ? "Send note"
-                    : "Send request"}
+                {requestType === "note" ? (
+                  <span title="Send note">
+                    <Icon icon={Send} />
+                  </span>
+                ) : (
+                  <span title="Send request">
+                    <Icon icon={SendHorizontal} />
+                  </span>
+                )}
               </ActionButton>
             </div>
           </form>
@@ -1443,83 +1473,85 @@ function ClientDeliveryWorkspace() {
 
   if (loading) {
     return (
-      <main className="page-shell">
+      <main className="page-shell client-delivery-shell">
         <LoadingScreen label="Loading your delivered photographs…" />
       </main>
     );
   }
 
-  if (loadError)
+  if (loadError) {
     return (
-      <main className="page-shell">
+      <main className="page-shell client-delivery-shell">
         <section className="panel workflow-state">
+          <p className="eyebrow">{galleryName}</p>
           <h1>Your delivery couldn’t be loaded.</h1>
           <p className="error-box" role="alert">
             {loadError}
           </p>
-          <button className="primary-button" type="button" onClick={retryLoad}>
-            <span title="Try again">
-              <Icon icon={RotateCw} />
-            </span>
-            <span className="visually-hidden">Try again</span>
-          </button>
-          <Link
-            className="secondary-button"
-            to={`/client/gallery/${galleryId}`}
-          >
-            <span title="Return to gallery">
-              <Icon icon={ArrowLeft} />
-            </span>
-            <span className="visually-hidden">Return to gallery</span>
-          </Link>
-        </section>
-      </main>
-    );
-
-  if (!delivery || delivery.items.length === 0) {
-    return (
-      <main className="page-shell">
-        <div className="panel">
-          <p className="eyebrow">{galleryName}</p>
-          <h1>Your photographs are being prepared</h1>
-          <p className="muted">
-            Your photographer is preparing your photographs. Ready uploads will
-            appear here.
-          </p>
-          <p id="delivery-wait-help">
-            {canDownload
-              ? "Downloads are enabled. Files appear here once published."
-              : "View-only invitation. Ready photos appear here once published. Ask your photographer for download access."}
-          </p>
-          <button
-            type="button"
-            className="primary-button"
-            disabled
-            aria-describedby="delivery-wait-help"
-          >
-            <Icon icon={Download} size="sm" />
-            <span className="visually-hidden">Download unavailable yet</span>
-          </button>
-
-          <div style={{ marginTop: "20px" }}>
-            <Link
-              to={`/client/gallery/${galleryId}`}
-              className="secondary-button"
+          <div className="confirm-actions">
+            <button
+              className="primary-button icon-only-button"
+              type="button"
+              onClick={retryLoad}
+              aria-label="Try again"
+              title="Try again"
             >
-              <span title="Return to gallery">
-                <Icon icon={ArrowLeft} />
-              </span>
-              <span className="visually-hidden">Return to gallery</span>
+              <Icon icon={RotateCw} />
+            </button>
+            <Link
+              className="secondary-button icon-only-button"
+              to={`/client/gallery/${galleryId}`}
+              aria-label="Return to gallery"
+              title="Return to gallery"
+            >
+              <Icon icon={ArrowLeft} />
             </Link>
           </div>
-        </div>
+        </section>
       </main>
     );
   }
 
-  if (!delivery) return null;
+  if (!delivery || delivery.items.length === 0) {
+    return (
+      <main className="page-shell client-delivery-shell">
+        <section className="panel empty-state delivery-empty-state">
+          <p className="eyebrow">{galleryName}</p>
+          <h1>Photographs are being prepared</h1>
+          <p className="muted">
+            Your final set isn’t published yet. Uploads will appear here as
+            soon as they’re ready.
+          </p>
+          <p id="delivery-wait-help" className="field-help">
+            {canDownload
+              ? "Downloads are enabled for this gallery."
+              : "View-only invitation. Ask your photographer for download access if needed."}
+          </p>
+          <div className="confirm-actions">
+            <button
+              type="button"
+              className="primary-button icon-only-button"
+              disabled
+              aria-label="Download unavailable yet"
+              title="Download unavailable yet"
+              aria-describedby="delivery-wait-help"
+            >
+              <Icon icon={Download} size="sm" />
+            </button>
+            <Link
+              to={`/client/gallery/${galleryId}`}
+              className="secondary-button icon-only-button"
+              aria-label="Return to gallery"
+              title="Return to gallery"
+            >
+              <Icon icon={ArrowLeft} />
+            </Link>
+          </div>
+        </section>
+      </main>
+    );
+  }
 
-  // Match delivery items with loaded photos to get preview URLs
   const deliveredItems = delivery.items.map((item) => {
     const match = photos.find((p) => p.photoId === item.photoId);
     return {
@@ -1528,67 +1560,78 @@ function ClientDeliveryWorkspace() {
     };
   });
 
+  const isDownloadLocked =
+    !canDownload ||
+    downloads.busy ||
+    downloads.blocked ||
+    downloads.secondsUntilRetry > 0;
+
+  const releaseDateLabel = delivery.releasedAt
+    ? new Date(delivery.releasedAt).toLocaleDateString()
+    : delivery.isReleased
+      ? "recently"
+      : "";
+
   return (
     <main className="page-shell client-delivery-shell">
-      <div className="panel">
+      <div className="panel delivery-panel">
         {delivery.isReleased ? (
           <GalleryJourney stage="delivery" />
         ) : (
-          <p className="eyebrow">
-            Ready gallery uploads · Optional final review
-          </p>
+          <p className="eyebrow">Ready uploads · Optional final review</p>
         )}
-        <div className="panel-header compact-header">
-          <div>
+
+        <header className="panel-header compact-header delivery-header">
+          <div className="delivery-title-group">
             <p className="eyebrow">{galleryName}</p>
             <h1>
               {delivery.isReleased
                 ? "Your Final Photographs"
                 : "Your Photographs"}
             </h1>
-            <p className="muted">
-              {deliveredItems.length} photographs
-              {delivery.isReleased ? " released on " : " available now"}{" "}
-              {delivery.releasedAt
-                ? new Date(delivery.releasedAt).toLocaleDateString()
-                : delivery.isReleased
-                  ? "recently"
-                  : ""}
-              .
+            <p className="muted delivery-meta-line">
+              <span>{deliveredItems.length} photographs</span>
+              {releaseDateLabel ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {delivery.isReleased
+                      ? `Released ${releaseDateLabel}`
+                      : `Available ${releaseDateLabel}`}
+                  </span>
+                </>
+              ) : null}
             </p>
           </div>
+
           <div className="client-delivery-actions">
             <Link
               to={`/client/gallery/${galleryId}`}
-              className="secondary-button"
+              className="secondary-button icon-only-button"
+              aria-label="Back to gallery"
+              title="Back to gallery"
             >
-              <span title="Back to gallery">
-                <Icon icon={ArrowLeft} />
-              </span>
-              <span className="visually-hidden">Back to gallery</span>
+              <Icon icon={ArrowLeft} />
             </Link>
+
             {canDownload ? (
               <button
                 type="button"
                 className="secondary-button"
-                disabled={
-                  downloads.busy ||
-                  downloads.blocked ||
-                  downloads.secondsUntilRetry > 0 ||
-                  downloadIds.size === 0
-                }
+                disabled={isDownloadLocked || downloadIds.size === 0}
                 aria-label={`Save ${downloadIds.size} selected`}
-                title="Save selected"
+                title={`Save ${downloadIds.size} selected`}
                 onClick={() => void downloads.downloadSelected(downloadIds)}
               >
                 <Icon icon={Download} size="sm" />
-                <span aria-hidden="true">{downloadIds.size}</span>
+                <span>{downloadIds.size}</span>
               </button>
             ) : null}
+
             {canDownload && deliveredItems.length > 0 ? (
               <button
                 type="button"
-                className="primary-button"
+                className="primary-button icon-only-button"
                 onClick={() => void downloads.downloadAll()}
                 aria-label={
                   downloads.busy
@@ -1599,12 +1642,14 @@ function ClientDeliveryWorkspace() {
                         ? "Resume saving"
                         : "Save all"
                 }
-                title="Save all"
-                disabled={
-                  downloads.busy ||
-                  downloads.blocked ||
-                  downloads.secondsUntilRetry > 0
+                title={
+                  downloads.completedCount === delivery.items.length
+                    ? "Save all again"
+                    : downloads.hasAttempted
+                      ? "Resume saving"
+                      : "Save all"
                 }
+                disabled={isDownloadLocked}
               >
                 <Icon
                   icon={
@@ -1618,119 +1663,145 @@ function ClientDeliveryWorkspace() {
               </button>
             ) : null}
           </div>
-        </div>
+        </header>
 
-        {canDownload ? (
-          <p className="field-help">
-            Tick the photographs you want, then use the save icon. Saved
-            favourites are preselected when available. These download choices do
-            not change the favourites sent to your photographer.
-          </p>
-        ) : null}
-        {downloads.busy ? (
-          <button
-            className="secondary-button"
-            type="button"
-            aria-label="Pause saving"
-            title="Pause saving"
-            onClick={downloads.pause}
-          >
-            <Icon icon={Pause} size="sm" />
-          </button>
-        ) : null}
-        {downloads.error ? (
-          <div className="error-box" role="alert">
-            {downloads.error}
-          </div>
-        ) : null}
-        {downloads.hasAttempted ? (
-          <output aria-label="Download progress" aria-live="polite">
-            {downloads.completedCount} of {delivery.items.length} files handed
-            to your browser. {delivery.items.length - downloads.completedCount}{" "}
-            remain.
-          </output>
-        ) : null}
-        {downloads.secondsUntilRetry > 0 ? (
-          <p role="timer" aria-label="Download retry countdown" aria-live="off">
-            Retry in {downloads.secondsUntilRetry} seconds.
-          </p>
-        ) : null}
-        {!canDownload ? (
-          <output className="muted" aria-live="polite">
-            {downloadPaused
-              ? "Downloads are paused. You can still view photos and send notes."
-              : "This gallery link allows viewing only. Contact the studio for download access."}
-          </output>
-        ) : null}
-        {canDownload && deliveredItems.length > 1 ? (
-          <p className="muted">
-            Save all and Save selected save individual photographs, never a ZIP.
-            Your browser may ask to allow multiple downloads. Files are prepared
-            gradually. Keep this page open to preserve progress; check your
-            browser to confirm each file was saved.
-          </p>
-        ) : null}
-
-        <div className="photo-grid client-delivery-grid">
-          {deliveredItems.map((item) => (
-            <article key={item.id} className="photo-card client-delivery-card">
-              <div className="photo-thumb">
-                {item.preview ? (
-                  <ClientPhotoImage
-                    key={`${galleryId}:${item.photoId}:${item.preview.url}`}
-                    galleryId={galleryId}
-                    photoId={item.photoId}
-                    representation={item.preview}
-                    variant="preview"
-                    alt={item.filename}
-                    loading="lazy"
-                  />
-                ) : (
-                  <div className="photo-placeholder">{item.filename}</div>
-                )}
+        {(downloads.busy ||
+          downloads.error ||
+          downloads.hasAttempted ||
+          downloads.secondsUntilRetry > 0 ||
+          !canDownload) && (
+          <div className="delivery-status-strip">
+            {downloads.error ? (
+              <div className="error-box" role="alert">
+                {downloads.error}
               </div>
-              <div className="photo-meta client-delivery-meta">
-                <strong>Photograph {item.position + 1}</strong>
-                <small>{item.filename}</small>
-                {canDownload ? (
-                  <label className="download-choice">
-                    <input
-                      type="checkbox"
-                      checked={downloadIds.has(item.photoId)}
-                      disabled={downloads.busy}
-                      aria-label={`Select photograph ${item.position + 1} for download`}
-                      onChange={() =>
-                        setDownloadIds((current) => {
-                          const next = new Set(current);
-                          if (next.has(item.photoId)) next.delete(item.photoId);
-                          else next.add(item.photoId);
-                          return next;
-                        })
-                      }
-                    />{" "}
-                    Select for download
-                  </label>
-                ) : null}
-                {canDownload ? (
+            ) : null}
+
+            {!canDownload ? (
+              <output className="muted" aria-live="polite">
+                {downloadPaused
+                  ? "Downloads are paused. You can still inspect photographs and leave notes."
+                  : "View-only link. Contact the studio if you need download access."}
+              </output>
+            ) : null}
+
+            {downloads.hasAttempted || downloads.busy ? (
+              <div className="delivery-progress-row">
+                <output aria-label="Download progress" aria-live="polite">
+                  {downloads.completedCount} / {delivery.items.length} saved
+                </output>
+                {downloads.busy ? (
                   <button
+                    className="secondary-button icon-only-button"
                     type="button"
-                    className="secondary-button compact-button"
-                    disabled={
-                      downloads.busy ||
-                      downloads.blocked ||
-                      downloads.secondsUntilRetry > 0
-                    }
-                    onClick={() => void downloads.downloadSingle(item.photoId)}
-                    aria-label={`Download photograph ${item.position + 1}`}
+                    aria-label="Pause saving"
+                    title="Pause saving"
+                    onClick={downloads.pause}
                   >
-                    <Icon icon={Download} size="sm" />
+                    <Icon icon={Pause} size="sm" />
                   </button>
                 ) : null}
               </div>
-            </article>
-          ))}
+            ) : null}
+
+            {downloads.secondsUntilRetry > 0 ? (
+              <p
+                className="muted"
+                role="timer"
+                aria-label="Download retry countdown"
+                aria-live="off"
+              >
+                Retry in {downloads.secondsUntilRetry}s
+              </p>
+            ) : null}
+
+            {canDownload && deliveredItems.length > 1 ? (
+              <p className="field-help">
+                Files save individually (never as a ZIP). Keep this tab open
+                until your browser finishes.
+              </p>
+            ) : null}
+          </div>
+        )}
+
+        <div className="photo-grid client-delivery-grid">
+          {deliveredItems.map((item) => {
+            const isChecked = downloadIds.has(item.photoId);
+            const aspect =
+              item.preview &&
+              item.preview.width > 0 &&
+              item.preview.height > 0
+                ? `${item.preview.width} / ${item.preview.height}`
+                : "4 / 3";
+
+            return (
+              <article
+                key={item.id}
+                className={`photo-card client-delivery-card${isChecked ? " is-selected" : ""}`}
+              >
+                <div className="photo-thumb" style={{ aspectRatio: aspect }}>
+                  {item.preview ? (
+                    <ClientPhotoImage
+                      key={`${galleryId}:${item.photoId}:${item.preview.url}`}
+                      galleryId={galleryId}
+                      photoId={item.photoId}
+                      representation={item.preview}
+                      variant="preview"
+                      alt={item.filename}
+                      loading="lazy"
+                    />
+                  ) : (
+                    <div className="photo-placeholder">{item.filename}</div>
+                  )}
+                </div>
+
+                <div className="photo-meta client-delivery-meta">
+                  <div className="delivery-card-title">
+                    <strong>#{item.position + 1}</strong>
+                    <small title={item.filename}>{item.filename}</small>
+                  </div>
+
+                  {canDownload ? (
+                    <div className="delivery-card-actions">
+                      <label className="download-choice">
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          disabled={downloads.busy}
+                          aria-label={`Select photograph ${item.position + 1} for download`}
+                          onChange={() =>
+                            setDownloadIds((current) => {
+                              const next = new Set(current);
+                              if (next.has(item.photoId)) next.delete(item.photoId);
+                              else next.add(item.photoId);
+                              return next;
+                            })
+                          }
+                        />
+                        <span>Include</span>
+                      </label>
+
+                      <button
+                        type="button"
+                        className="secondary-button compact-button icon-only-button"
+                        disabled={isDownloadLocked}
+                        onClick={() =>
+                          void downloads.downloadSingle(item.photoId)
+                        }
+                        aria-label={`Download photograph ${item.position + 1}`}
+                        title={`Download photograph ${item.position + 1}`}
+                      >
+                        <Icon icon={Download} size="sm" />
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              </article>
+            );
+          })}
         </div>
       </div>
+
       <DownloadThankYouModal
         downloaded={downloads.lastDownloadedPhoto}
         onClose={downloads.dismissThankYou}
@@ -1740,7 +1811,6 @@ function ClientDeliveryWorkspace() {
 }
 
 function ClientGalleryPage() {
-  // Isolate photographs, selection state and note drafts when the gallery changes.
   const { galleryId } = useParams();
   return <ClientGalleryWorkspace key={galleryId} />;
 }
@@ -1778,10 +1848,12 @@ function ClientGalleryWorkspace() {
   const [viewerPhotoId, setViewerPhotoId] = useState<string | null>(null);
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState("");
-  const [feedbackIntent, setFeedbackIntent] = useState<"gallery" | "enquiry">(
-    "gallery",
-  );
+  const [feedbackIntent, setFeedbackIntent] =
+    useState<FeedbackIntent>("gallery");
+  const [feedbackSentiment, setFeedbackSentiment] =
+    useState<FeedbackSentiment>(null);
   const feedbackOpener = useRef("gallery-note-trigger");
+  const feedbackSubmittingRef = useRef(false);
   const activeGallery = useRef(true);
   useEffect(() => {
     activeGallery.current = true;
@@ -1798,7 +1870,7 @@ function ClientGalleryWorkspace() {
   const [selectionStatus, setSelectionStatus] =
     useState<ClientSelection["status"]>("draft");
   const [selectionLimit, setSelectionLimit] = useState<number | null>(null);
-  const [selectionApproved, setSelectionApproved] = useState(false);
+  const [selectionApproved] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -1856,7 +1928,6 @@ function ClientGalleryWorkspace() {
     ),
   );
 
-  // Delivery availability is independent of reviewing and saving choices.
   const retryDelivery = useRetryableLoad(
     useCallback(
       async (isCurrent: () => boolean) => {
@@ -1867,7 +1938,6 @@ function ClientGalleryWorkspace() {
           const response = await getClientDelivery(galleryId);
           if (isCurrent()) {
             setDeliveryIsReleased(response.isReleased);
-            // Saving opens as soon as the photographer sends the final photos.
             if (response.isReleased && downloadPolicyAllows.current)
               setCanDownload(true);
           }
@@ -1886,7 +1956,6 @@ function ClientGalleryWorkspace() {
     ),
   );
 
-  // "Save all" needs every photograph, not just the pages shown so far.
   const [allPhotos, setAllPhotos] = useState<ClientPhoto[] | null>(null);
   const [saveAllStage, setSaveAllStage] = useState<
     "idle" | "loading" | "ready" | "started"
@@ -1902,7 +1971,6 @@ function ClientGalleryWorkspace() {
     canDownload,
   );
 
-  // Sending picks happens right here: one button, one short confirmation.
   const selectionFinalLocked =
     deliveryIsReleased && selectionStatus === "submitted";
   const [confirmSend, setConfirmSend] = useState(false);
@@ -1955,7 +2023,6 @@ function ClientGalleryWorkspace() {
   const startSaveAll = async () => {
     if (!galleryId || saveAllStage === "loading") return;
     if (allPhotos) {
-      // Already known: resume or repeat straight away.
       void downloads.downloadAll();
       return;
     }
@@ -1976,7 +2043,6 @@ function ClientGalleryWorkspace() {
       );
     }
   };
-  // Start once the full list is in place, so the queue covers every photograph.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per "ready"
   useEffect(() => {
     if (saveAllStage !== "ready") return;
@@ -2115,69 +2181,89 @@ function ClientGalleryWorkspace() {
     }
   };
 
-  const handleGalleryFeedback = async () => {
-    if (!galleryId || !feedback.trim() || isFeedbackSubmitting) return;
+  const maxFeedbackChars =
+    feedbackIntent === "enquiry"
+      ? ENQUIRY_BODY_MAX_CHARS
+      : GALLERY_FEEDBACK_MAX_CHARS;
 
-    const message =
-      feedbackIntent === "enquiry"
-        ? `New session enquiry: ${feedback.trim()}`
-        : feedback.trim();
-    if (message.length > 5000) {
+  const handleGalleryFeedback = async () => {
+    if (!galleryId || feedbackSubmittingRef.current || isFeedbackSubmitting)
+      return;
+
+    const trimmed = feedback.trim();
+    if (!trimmed) {
+      setFeedbackError("Please enter a short note before sending.");
+      return;
+    }
+
+    const payload = formatFeedbackPayload(
+      feedbackIntent,
+      trimmed,
+      feedbackIntent === "gallery" ? feedbackSentiment : null,
+    );
+
+    if (payload.length > GALLERY_FEEDBACK_MAX_CHARS) {
       setFeedbackError(
-        "Please shorten your enquiry to 4,980 characters. Your draft is kept.",
+        `Please shorten your message to ${maxFeedbackChars.toLocaleString()} characters. Your draft is kept.`,
       );
       return;
     }
+
+    feedbackSubmittingRef.current = true;
     setIsFeedbackSubmitting(true);
     setFeedbackError("");
     try {
-      await createGalleryFeedback(galleryId, message);
+      await createGalleryFeedback(galleryId, payload);
       if (!activeGallery.current) return;
+      const submittedIntent = feedbackIntent;
+      const openerId = feedbackOpener.current;
       setFeedback("");
+      setFeedbackSentiment(null);
       setIsFeedbackOpen(false);
       requestAnimationFrame(
-        () =>
-          activeGallery.current &&
-          document.getElementById(feedbackOpener.current)?.focus(),
+        () => activeGallery.current && document.getElementById(openerId)?.focus(),
       );
       setFeedbackStatus(
-        feedbackIntent === "enquiry"
-          ? "Your enquiry was sent. Your photographer can confirm availability."
-          : "Your note was sent to the photographer.",
+        submittedIntent === "enquiry"
+          ? "Enquiry received. Your photographer will follow up to confirm availability."
+          : "Feedback received. Your photographer can view this with your gallery.",
       );
     } catch (caughtError) {
       if (!activeGallery.current) return;
       setFeedbackError(
         caughtError instanceof Error
           ? caughtError.message
-          : "Your feedback could not be submitted.",
+          : "Your feedback could not be sent. Your draft is still here—try again.",
       );
     } finally {
+      feedbackSubmittingRef.current = false;
       if (activeGallery.current) setIsFeedbackSubmitting(false);
     }
   };
 
-  const handleOpenGalleryFeedback = (
-    intent: "gallery" | "enquiry" = "gallery",
-  ) => {
+  const handleOpenGalleryFeedback = (intent: FeedbackIntent = "gallery") => {
     setFeedbackIntent(intent);
+    if (intent === "enquiry") setFeedbackSentiment(null);
     feedbackOpener.current =
       intent === "enquiry" ? "another-session-trigger" : "gallery-note-trigger";
     setFeedbackError("");
     setFeedbackStatus("");
     setIsFeedbackOpen(true);
-    requestAnimationFrame(() =>
-      document.getElementById("gallery-feedback")?.focus(),
-    );
+    requestAnimationFrame(() => {
+      if (!activeGallery.current) return;
+      document.getElementById("gallery-feedback")?.focus();
+    });
   };
 
   const handleCloseGalleryFeedback = () => {
-    if (isFeedbackSubmitting) return;
+    if (feedbackSubmittingRef.current || isFeedbackSubmitting) return;
+    const openerId = feedbackOpener.current;
     setFeedbackError("");
     setIsFeedbackOpen(false);
-    requestAnimationFrame(() =>
-      document.getElementById(feedbackOpener.current)?.focus(),
-    );
+    requestAnimationFrame(() => {
+      if (!activeGallery.current) return;
+      document.getElementById(openerId)?.focus();
+    });
   };
 
   if (!galleryId) {
@@ -2225,7 +2311,10 @@ function ClientGalleryWorkspace() {
     <main className="page-shell client-gallery-shell">
       <div className="client-gallery">
         <header className="gallery-header wall-header">
-          <h1>{galleryName}</h1>
+          <div className="brand-logo">
+            <img src="/mjstudio.jpg" alt="MJ Shoot_it" />
+            <h1>{galleryName}</h1>
+          </div>
           <div className="wall-tools">
             <button
               type="button"
@@ -2428,20 +2517,22 @@ function ClientGalleryWorkspace() {
                             void downloads.downloadSingle(photo.photoId)
                           }
                         />
+                        <button
+                          type="button"
+                          className="button-ghost photo-request-button"
+                          onClick={() => {
+                            setError("");
+                            setRequestChanges(true);
+                            setViewerPhotoId(photo.photoId);
+                          }}
+                          aria-label={`Request retouch for photograph ${photo.position + 1}`}
+                        >
+                          <Icon icon={MessageSquare} size="xs" />
+                          <span className="visually-hidden">
+                            Request retouch
+                          </span>
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        className="button-ghost photo-request-button"
-                        onClick={() => {
-                          setError("");
-                          setRequestChanges(true);
-                          setViewerPhotoId(photo.photoId);
-                        }}
-                        aria-label={`Request retouch for photograph ${photo.position + 1}`}
-                      >
-                        <Icon icon={MessageSquare} size="xs" />
-                        <span className="visually-hidden">Request retouch</span>
-                      </button>
                     </article>
                   );
                 })}
@@ -2552,10 +2643,7 @@ function ClientGalleryWorkspace() {
             <div>
               <p className="eyebrow">Keep in touch</p>
               <h2>Another session in mind?</h2>
-              <p>
-                Ask your photographer about your next occasion. Your downloads
-                are independent of this enquiry.
-              </p>
+              <p>Book us again</p>
             </div>
             <button
               type="button"
@@ -2571,6 +2659,7 @@ function ClientGalleryWorkspace() {
         {isFeedbackOpen ? (
           <form
             className="gallery-feedback"
+            aria-busy={isFeedbackSubmitting}
             onSubmit={(event) => {
               event.preventDefault();
               void handleGalleryFeedback();
@@ -2578,37 +2667,69 @@ function ClientGalleryWorkspace() {
           >
             <label htmlFor="gallery-feedback">
               {feedbackIntent === "enquiry"
-                ? "Enquiry for your photographer"
-                : "Note for your photographer"}
+                ? "Future session enquiry"
+                : "Gallery feedback"}
             </label>
             {feedbackIntent === "enquiry" ? (
               <p className="session-enquiry-help">
-                Ask about a future session. This sends an enquiry, not a
-                booking; your photographer confirms availability and pricing.
+                Thank you for your interest. You’re enquiring about a future
+                session.
               </p>
             ) : null}
             <p id="note-help" className="field-help">
               {feedbackIntent === "enquiry"
-                ? "Describe the occasion or dates you have in mind. Up to 4,980 characters."
-                : "For a particular photograph, open it and add a note there. This note is about the gallery. Up to 5,000 characters."}
+                ? "Share dates, location, or shoot type. Your photographer will confirm availability."
+                : "General thoughts on this gallery. For edits to a specific frame, open the photo to leave a note."}
             </p>
+            {feedbackIntent === "gallery" ? (
+              <div
+                className="feedback-sentiment-group"
+                role="group"
+                aria-label="Overall gallery impression"
+              >
+                {(
+                  [
+                    ["positive", "Loved it"],
+                    ["neutral", "Good"],
+                    ["needs_attention", "Needs review"],
+                  ] as const
+                ).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className="button-ghost"
+                    aria-pressed={feedbackSentiment === value}
+                    disabled={isFeedbackSubmitting}
+                    onClick={() =>
+                      setFeedbackSentiment((current) =>
+                        current === value ? null : value,
+                      )
+                    }
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
             <textarea
               id="gallery-feedback"
               aria-describedby="note-help"
+              aria-invalid={Boolean(feedbackError)}
               className="textarea"
               value={feedback}
-              onChange={(event) => setFeedback(event.target.value)}
+              onChange={(event) => {
+                if (feedbackError) setFeedbackError("");
+                setFeedback(event.target.value);
+              }}
               placeholder={
                 feedbackIntent === "enquiry"
-                  ? "Tell your photographer about the session you have in mind."
-                  : "Share a thought, question, or anything you’d like the photographer to know."
+                  ? "Dates, occasion, or ideas for your next shoot…"
+                  : "What stood out, or anything unclear about this gallery?"
               }
               aria-label={
-                feedbackIntent === "enquiry"
-                  ? "Enquiry for your photographer"
-                  : "Note for your photographer"
+                feedbackIntent === "enquiry" ? "Enquiry" : "Gallery feedback"
               }
-              maxLength={feedbackIntent === "enquiry" ? 4980 : 5000}
+              maxLength={maxFeedbackChars}
               disabled={isFeedbackSubmitting}
             />
             {feedbackError ? (
@@ -2616,28 +2737,41 @@ function ClientGalleryWorkspace() {
                 {feedbackError}
               </div>
             ) : null}
-            <button
-              type="button"
-              className="secondary-button"
-              onClick={handleCloseGalleryFeedback}
-              disabled={isFeedbackSubmitting}
-            >
-              <span title="Cancel">
-                <Icon icon={X} />
-              </span>
-              <span className="visually-hidden">Cancel</span>
-            </button>
-            <button
-              type="submit"
-              className="primary-button"
-              disabled={isFeedbackSubmitting || !feedback.trim()}
-            >
-              {isFeedbackSubmitting
-                ? "Sending…"
-                : feedbackIntent === "enquiry"
-                  ? "Send enquiry"
-                  : "Send note"}
-            </button>
+            <div className="inline-actions">
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={handleCloseGalleryFeedback}
+                disabled={isFeedbackSubmitting}
+              >
+                <span title="Cancel">
+                  <Icon icon={X} />
+                </span>
+                <span className="visually-hidden">Cancel</span>
+              </button>
+              <button
+                type="submit"
+                className="primary-button"
+                disabled={isFeedbackSubmitting || !feedback.trim()}
+                aria-label={
+                  feedbackIntent === "enquiry"
+                    ? "Send enquiry"
+                    : "Send feedback"
+                }
+              >
+                {isFeedbackSubmitting ? (
+                  <span className="visually-hidden">Sending…</span>
+                ) : feedbackIntent === "enquiry" ? (
+                  <span title="Send enquiry">
+                    <Icon icon={SendHorizontal} />
+                  </span>
+                ) : (
+                  <span title="Send feedback">
+                    <Icon icon={MessageSquare} />
+                  </span>
+                )}
+              </button>
+            </div>
           </form>
         ) : (
           <button
@@ -2646,14 +2780,12 @@ function ClientGalleryWorkspace() {
             className="button-ghost feedback-trigger"
             aria-expanded={false}
             aria-controls="gallery-feedback"
-            onClick={() => handleOpenGalleryFeedback()}
+            onClick={() => handleOpenGalleryFeedback("gallery")}
           >
-            <span title="Leave a note for your photographer">
+            <span title="Share gallery feedback">
               <Icon icon={MessageSquare} />
             </span>
-            <span className="visually-hidden">
-              Leave a note for your photographer
-            </span>
+            <span className="visually-hidden">Share gallery feedback</span>
           </button>
         )}
       </div>
