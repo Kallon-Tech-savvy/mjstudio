@@ -343,6 +343,7 @@ function PhotographerGalleryWorkspace() {
   const hasSavedPhotoView =
     photos.length > 0 ||
     photoTotal > 0 ||
+    photoFilters.selection === "unselected" ||
     Boolean(photoFilters.q) ||
     Boolean(photoFilters.status && photoFilters.status !== "all");
 
@@ -575,7 +576,9 @@ function PhotographerGalleryWorkspace() {
   ) => {
     if (!galleryId) return;
     const unfiltered =
-      !filters.q && (!filters.status || filters.status === "all");
+      !filters.q &&
+      (!filters.status || filters.status === "all") &&
+      (!filters.selection || filters.selection === "all");
     const [initial, gallerySummary] = await Promise.all([
       listGalleryPhotos(galleryId, targetPage, STUDIO_PHOTO_PAGE_SIZE, filters),
       unfiltered ? Promise.resolve(null) : listGalleryPhotos(galleryId, 1, 1),
@@ -1014,7 +1017,20 @@ function PhotographerGalleryWorkspace() {
     setDeliveryAction("release");
     setError("");
     try {
-      setDelivery(await releaseStudioDelivery(galleryId));
+      const released = await releaseStudioDelivery(galleryId);
+      setDelivery(released);
+      const nextFilters: PhotoFilters = {
+        ...photoFilters,
+        selection: "unselected",
+      };
+      setPhotoFilters(nextFilters);
+      try {
+        await refreshPhotoLibrary(1, () => true, nextFilters);
+      } catch {
+        setPhotoLibraryError(
+          "Final delivery was released, but unselected photographs could not be refreshed. Use Refresh photographs to try again.",
+        );
+      }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to release delivery.",
@@ -1097,8 +1113,20 @@ function PhotographerGalleryWorkspace() {
                 : null,
             ),
           );
-          setPhotos(photoResponse.items ?? []);
-          setPhotoTotal(photoResponse.total);
+          const initialPhotoFilters: PhotoFilters = deliveryResponse?.releasedAt
+            ? { selection: "unselected" }
+            : {};
+          const visiblePhotoResponse = deliveryResponse?.releasedAt
+            ? await listGalleryPhotos(
+                galleryId,
+                1,
+                STUDIO_PHOTO_PAGE_SIZE,
+                initialPhotoFilters,
+              )
+            : photoResponse;
+          setPhotoFilters(initialPhotoFilters);
+          setPhotos(visiblePhotoResponse.items ?? []);
+          setPhotoTotal(visiblePhotoResponse.total);
           setGalleryPhotoCount(photoResponse.total);
           setSelection(selectionResponse);
           setFeedback(feedbackResponse);
@@ -1594,19 +1622,21 @@ function PhotographerGalleryWorkspace() {
           aria-label="Saved photographs"
           aria-busy={Boolean(checkingUploadId)}
         >
-          <h2>Saved photographs</h2>
+          <h2>{photoFilters.selection === "unselected" ? "Unselected photographs" : "Saved photographs"}</h2>
           {hasSavedPhotoView ? (
             <>
               <CollectionControls
                 kind="studioPhotos"
                 value={photoFilters}
+                allowUnselected={Boolean(delivery?.releasedAt)}
                 busy={
                   isUploadingPhotos || isPublishing || Boolean(checkingUploadId)
                 }
                 onApply={(filters) => void applyPhotoFilters(filters)}
               />
               {photoFilters.q ||
-              (photoFilters.status && photoFilters.status !== "all") ? (
+              (photoFilters.status && photoFilters.status !== "all") ||
+              photoFilters.selection === "unselected" ? (
                 <output className="muted" aria-live="polite">
                   {photoTotal}{" "}
                   {photoTotal === 1
@@ -1617,7 +1647,8 @@ function PhotographerGalleryWorkspace() {
               ) : null}
               {photos.length === 0 &&
               (photoFilters.q ||
-                (photoFilters.status && photoFilters.status !== "all")) ? (
+                (photoFilters.status && photoFilters.status !== "all") ||
+                photoFilters.selection === "unselected") ? (
                 <p className="muted">No matching photographs.</p>
               ) : null}
             </>
@@ -1627,8 +1658,19 @@ function PhotographerGalleryWorkspace() {
               {photoLibraryError}
             </p>
           ) : null}
+          {photoFilters.selection === "unselected" ? (
+            <p className="muted">
+              These photographs remain in your studio records but are not part
+              of the client’s released delivery.
+            </p>
+          ) : null}
           <StudioPhotoList
             photos={photos}
+            emptyMessage={
+              photoFilters.selection === "unselected"
+                ? "No unselected photographs. Every remaining photograph is part of the final delivery."
+                : "No photos have been added to this gallery yet."
+            }
             busy={
               isUploadingPhotos || isPublishing || Boolean(checkingUploadId)
             }
