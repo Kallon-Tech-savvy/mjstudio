@@ -1,0 +1,232 @@
+diff --git a/mj_shoot-it/src/design-system/PinInput.tsx b/mj_shoot-it/src/design-system/PinInput.tsx
+new file mode 100644
+index 0000000..560f65e
+--- /dev/null
++++ b/mj_shoot-it/src/design-system/PinInput.tsx
+@@ -0,0 +1,39 @@
++import { Input, Label, TextField } from "react-aria-components";
++
++/** One real input over six boxes, so paste and one-time-code autofill work. */
++export function PinInput({
++  label,
++  value,
++  onChange,
++}: {
++  label: string;
++  value: string;
++  onChange: (value: string) => void;
++}) {
++  return (
++    <TextField
++      className="pin-field"
++      value={value}
++      isRequired
++      onChange={(next) => onChange(next.replace(/\D/g, "").slice(0, 6))}
++    >
++      <Label>{label}</Label>
++      <div className="pin-boxes">
++        <Input
++          inputMode="numeric"
++          autoComplete="one-time-code"
++          pattern="\d{6}"
++        />
++        {[0, 1, 2, 3, 4, 5].map((slot) => (
++          <span
++            key={slot}
++            aria-hidden="true"
++            className={slot === Math.min(value.length, 5) ? "is-active" : ""}
++          >
++            {value[slot] ?? ""}
++          </span>
++        ))}
++      </div>
++    </TextField>
++  );
++}
+diff --git a/mj_shoot-it/src/features/client-gallery/ClientGalleryPages.tsx b/mj_shoot-it/src/features/client-gallery/ClientGalleryPages.tsx
+index f4313dc..721e471 100644
+--- a/mj_shoot-it/src/features/client-gallery/ClientGalleryPages.tsx
++++ b/mj_shoot-it/src/features/client-gallery/ClientGalleryPages.tsx
+@@ -376,6 +376,24 @@ function ClientPhotoViewer({
+   }, []);
+   const [feedbackStatus, setFeedbackStatus] = useState("");
+ 
++  // Darkroom view: controls fade when idle and return on any touch, move or key.
++  const [idle, setIdle] = useState(false);
++  useEffect(() => {
++    let timer = 0;
++    const wake = () => {
++      setIdle(false);
++      window.clearTimeout(timer);
++      timer = window.setTimeout(() => setIdle(true), 3000);
++    };
++    const events = ["pointermove", "pointerdown", "keydown", "focusin"];
++    for (const name of events) window.addEventListener(name, wake);
++    wake();
++    return () => {
++      window.clearTimeout(timer);
++      for (const name of events) window.removeEventListener(name, wake);
++    };
++  }, []);
++
+   const currentIndex = photos.findIndex((item) => item.photoId === photoId);
+   const previousPhoto = currentIndex > 0 ? photos[currentIndex - 1] : null;
+   const nextPhoto =
+@@ -544,7 +562,7 @@ function ClientPhotoViewer({
+         onClick={onClose}
+       />
+       <div
+-        className={`viewer-panel${isFeedbackOpen ? " is-writing-note" : ""}`}
++        className={`viewer-panel is-darkroom${isFeedbackOpen ? " is-writing-note" : ""}${idle && !isFeedbackOpen ? " is-idle" : ""}`}
+       >
+         <div className="viewer-toolbar">
+           <div>
+diff --git a/mj_shoot-it/src/styles/client-gallery.css b/mj_shoot-it/src/styles/client-gallery.css
+index 3644545..91bd795 100644
+--- a/mj_shoot-it/src/styles/client-gallery.css
++++ b/mj_shoot-it/src/styles/client-gallery.css
+@@ -508,3 +508,144 @@
+ .client-access-shell .pin-boxes > input {
+   padding-left: 24px !important;
+ }
++
++/* Darkroom viewer: black surround, the photograph edge to edge, controls on top. */
++.viewer-backdrop {
++  padding: 0 !important;
++  background: #000 !important;
++}
++.viewer-backdrop .viewer-panel.is-darkroom {
++  position: fixed;
++  inset: 0;
++  width: 100%;
++  height: 100dvh;
++  max-width: none;
++  max-height: none;
++  margin: 0;
++  padding: 0;
++  border: 0;
++  border-radius: 0;
++  box-shadow: none;
++  background: #000;
++  color: #fff;
++  overflow: hidden;
++}
++.viewer-backdrop .is-darkroom .viewer-image-wrap {
++  position: absolute;
++  inset: 0;
++  width: 100%;
++  height: 100%;
++  max-height: none;
++  margin: 0;
++  padding: 0;
++  border: 0;
++  border-radius: 0;
++  background: #000;
++}
++.viewer-backdrop
++  .is-darkroom
++  .viewer-image-wrap
++  :is(.viewer-zoom, .viewer-zoom > *) {
++  width: 100%;
++  height: 100%;
++  border: 0;
++  border-radius: 0;
++  background: transparent;
++}
++.viewer-backdrop .is-darkroom .viewer-image-wrap img {
++  width: 100%;
++  height: 100%;
++  max-width: none;
++  max-height: none;
++  object-fit: contain;
++  border-radius: 0;
++  box-shadow: none;
++}
++.viewer-backdrop .is-darkroom :is(.viewer-toolbar, .viewer-controls) {
++  position: absolute;
++  left: 0;
++  right: 0;
++  z-index: 3;
++  margin: 0;
++  border: 0;
++  background: transparent;
++  color: #fff;
++  transition: opacity 0.25s;
++}
++.viewer-backdrop .is-darkroom .viewer-toolbar {
++  top: 0;
++  padding: max(12px, env(safe-area-inset-top)) 16px 12px;
++}
++.viewer-backdrop .is-darkroom .viewer-controls {
++  bottom: 0;
++  display: flex;
++  justify-content: center;
++  gap: 16px;
++  padding: 12px 12px max(16px, env(safe-area-inset-bottom));
++}
++.viewer-backdrop .is-darkroom :is(.viewer-toolbar, .viewer-controls) button {
++  flex: 0 0 auto;
++  width: 48px;
++  min-height: 48px;
++  padding: 0;
++  border: 0;
++  background: transparent;
++  box-shadow: none;
++  color: #fff;
++  filter: drop-shadow(0 1px 3px #000);
++}
++.viewer-backdrop .is-darkroom button:focus-visible {
++  outline: 2px solid #fff;
++}
++.viewer-backdrop .is-darkroom .viewer-controls button:disabled {
++  opacity: 0.3;
++}
++.viewer-backdrop .is-darkroom .viewer-select.is-selected svg {
++  fill: currentColor;
++}
++.viewer-backdrop .is-darkroom.is-idle :is(.viewer-toolbar, .viewer-controls) {
++  opacity: 0;
++  pointer-events: none;
++}
++.viewer-backdrop
++  .is-darkroom.is-idle
++  > :not(
++    .viewer-image-wrap,
++    .viewer-toolbar,
++    .viewer-controls,
++    [role="alert"]
++  ) {
++  opacity: 0;
++  pointer-events: none;
++}
++.viewer-backdrop
++  .is-darkroom
++  > :not(.viewer-image-wrap, .viewer-toolbar, .viewer-controls) {
++  position: absolute;
++  z-index: 4;
++  left: 50%;
++  bottom: 88px;
++  translate: -50% 0;
++  width: min(92vw, 30rem);
++  max-height: 60dvh;
++  overflow-y: auto;
++  background: rgba(0, 0, 0, 0.82);
++  color: #fff;
++}
++.viewer-backdrop .is-darkroom > output.action-feedback {
++  bottom: auto;
++  top: 72px;
++  width: auto;
++}
++.viewer-backdrop .is-darkroom > .viewer-feedback {
++  padding: 16px;
++  border-radius: 12px;
++}
++.viewer-backdrop .is-darkroom .viewer-feedback :is(label, p) {
++  color: #fff;
++}
++@media (prefers-reduced-motion: reduce) {
++  .viewer-backdrop .is-darkroom * {
++    transition: none;
++  }
++}
