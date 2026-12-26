@@ -71,19 +71,23 @@ export class GalleryService {
         if (!client.rows[0]) throw new NotFoundError('CLIENT_NOT_FOUND', 'Client not found in this studio.');
         clientId = input.clientId as string;
       }
-      if (input.expiresAt && input.expiresAt <= new Date()) throw new ValidationError('INVALID_GALLERY_DATA', 'Expiration must be in the future.');
+      // New galleries expire after seven days unless the photographer chooses a date.
+      // Keep the request fingerprint based on the caller's input above so an idempotent
+      // retry does not conflict merely because this default timestamp has advanced.
+      const expiresAt = input.expiresAt ?? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+      if (expiresAt <= new Date()) throw new ValidationError('INVALID_GALLERY_DATA', 'Expiration must be in the future.');
       const galleryId = this.createId();
       if (typeof defaultSelection === 'boolean' && typeof defaultDownloads === 'boolean') {
         await transaction.query(
           `INSERT INTO galleries (id, studio_id, client_id, name, expires_at, selection_enabled, downloads_enabled)
            VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-          [galleryId, actor.studioId, clientId, name, input.expiresAt ?? null, defaultSelection, defaultDownloads],
+          [galleryId, actor.studioId, clientId, name, expiresAt, defaultSelection, defaultDownloads],
         );
       } else {
         await transaction.query(
           `INSERT INTO galleries (id, studio_id, client_id, name, expires_at)
            VALUES ($1, $2, $3, $4, $5)`,
-          [galleryId, actor.studioId, clientId, name, input.expiresAt ?? null],
+          [galleryId, actor.studioId, clientId, name, expiresAt],
         );
       }
       await transaction.query(

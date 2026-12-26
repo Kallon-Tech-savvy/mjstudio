@@ -1406,6 +1406,9 @@ export type SignupApplication = {
   decidedBy: string | null;
   decidedAt: string | null;
   createdAt: string;
+  notificationStatus?: "not_configured" | "pending" | "sent" | "failed";
+  notificationAttempts?: number;
+  notificationLastAttemptAt?: string | null;
 };
 export type AdminStudio = {
   id: string;
@@ -1423,6 +1426,11 @@ export const applyForStudio = (input: {
 export const listSignupApplications = (status: SignupApplication["status"]) =>
   apiRequest<{ applications: SignupApplication[] }>(
     `/admin/signup-applications?status=${status}`,
+  );
+export const retrySignupApplicationAlert = (id: string) =>
+  apiRequest<{ sent: number; failed: number }>(
+    `/admin/signup-applications/${encodeURIComponent(id)}/retry-alert`,
+    { method: "POST" },
   );
 export const decideSignupApplication = (
   id: string,
@@ -1569,6 +1577,20 @@ export type GalleryDownloadSummary = {
   lastDownloadedAt: string | null;
   photoCount: number;
 };
+
+export type GalleryDownloadEvent = {
+  id: string;
+  filename: string;
+  downloadedAt: string;
+};
+
+export function listGalleryDownloadHistory(
+  galleryId: string,
+): Promise<GalleryDownloadEvent[]> {
+  return apiRequest(
+    `/galleries/${encodeURIComponent(galleryId)}/access/download-history`,
+  );
+}
 
 export function getGalleryDownloadSummary(
   galleryId: string,

@@ -26,7 +26,8 @@ export default createServerlessApp(async () => {
   // initialization so malformed configuration still gets a safe JSON response.
   initializationFailure = undefined;
   initializationStage = 'configuration';
-  const { env } = await import('./config/env.js');
+  const { env, assertSignupNotificationConfiguration } = await import('./config/env.js');
+  const adminEmails = assertSignupNotificationConfiguration();
   initializationStage = 'database';
   const [{ db, testDatabaseConnection }, { createApp }, container] = await Promise.all([
     import('./db/client.js'),
@@ -50,7 +51,7 @@ export default createServerlessApp(async () => {
   });
   const providers = container.unavailableProviders(db);
   providers.accountEmail = configuredAccountEmail(env);
-  providers.signup = { mode: env.SIGNUP_MODE, adminEmails: env.PLATFORM_ADMIN_EMAILS.split(',').map(item => item.trim()).filter(Boolean) };
+  providers.signup = { mode: env.SIGNUP_MODE, adminEmails };
   const storage = configuredSupabaseStorage(env);
   if (storage) providers.photoStorage = storage;
   const services = container.createApplicationServices(providers);

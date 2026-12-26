@@ -185,6 +185,21 @@ export class GalleryAccessService {
     return { totalDownloads: Number(row.total), distinctPhotos: Number(row.distinct_photos), downloadsLast24Hours: Number(row.last_24h), lastDownloadedAt: row.last_at, photoCount: Number(row.photo_count) };
   }
 
+  /** Individual download records without exposing client identity, session IDs or device details. */
+  async downloadHistory(actor: PhotographerContext, galleryId: string) {
+    const membership = await resolveGalleryMembership(this.database, actor, galleryId);
+    ensureGalleryPermission(actor, membership, membership.galleryRole, 'gallery.access.view');
+    const result = await this.database.query<{ id: string; filename: string; downloadedAt: Date }>(
+      `SELECT pd.id, p.filename, pd.created_at AS "downloadedAt"
+         FROM photo_downloads pd
+         JOIN gallery_access ga ON ga.id = pd.gallery_access_id
+         JOIN photos p ON p.id = pd.photo_id AND p.gallery_id = ga.gallery_id
+        WHERE ga.gallery_id = $1
+        ORDER BY pd.created_at DESC, pd.id DESC
+        LIMIT 100`, [galleryId]);
+    return result.rows;
+  }
+
   private async recordEvent(transaction: Transaction, actor: PhotographerContext, galleryId: string, eventType: string, details: Record<string, unknown>, bySystem = false) {
     // Hashes, tokens and PINs never go in the log: only ids, permission and dates.
     await transaction.query(
@@ -203,9 +218,10 @@ export class GalleryAccessService {
     await inTransaction(this.database, async (transaction) => {
       const gallery = await transaction.query('SELECT id, client_id FROM galleries WHERE id = $1 AND studio_id = $2 FOR UPDATE', [galleryId, actor.studioId]);
       if (!gallery.rows[0]) throw new NotFoundError('GALLERY_NOT_FOUND', 'Gallery not found.');
-      const current = await transaction.query<{ id: string; expires_at: Date | null }>(
-        'SELECT id, expires_at FROM gallery_access WHERE gallery_id = $1 AND revoked_at IS NULL FOR UPDATE', [galleryId]);
+      const current = await transaction.query<{ id: string; expires_at: Date | null; permission: 'view' | 'view_download' }>(
+        'SELECT id, expires_at, permission FROM gallery_access WHERE gallery_id = $1 AND revoked_at IS NULL FOR UPDATE', [galleryId]);
       let hasCurrentGrant = Boolean(current.rows[0]);
+      let replacedAccess: { id: string; expires_at: Date | null; permission: 'view' | 'view_download' } | null = null;
       if (current.rows[0]?.expires_at && new Date(current.rows[0].expires_at) <= new Date()) {
         await transaction.query('UPDATE gallery_access SET revoked_at = NOW(), updated_at = NOW() WHERE id = $1', [current.rows[0].id]);
         await transaction.query('UPDATE client_sessions SET revoked_at = NOW(), updated_at = NOW() WHERE gallery_access_id = $1 AND revoked_at IS NULL', [current.rows[0].id]);
@@ -215,6 +231,7 @@ export class GalleryAccessService {
       }
       if (replace) {
         if (!hasCurrentGrant) throw new NotFoundError('INVALID_GALLERY_ACCESS', 'Active gallery access not found.');
+        replacedAccess = current.rows[0];
         await transaction.query('UPDATE gallery_access SET revoked_at = NOW(), updated_at = NOW() WHERE id = $1', [current.rows[0].id]);
         await transaction.query('UPDATE client_sessions SET revoked_at = NOW(), updated_at = NOW() WHERE gallery_access_id = $1 AND revoked_at IS NULL', [current.rows[0].id]);
       } else if (hasCurrentGrant) {
@@ -225,7 +242,16 @@ export class GalleryAccessService {
         [grantId, galleryId, hashCredential(secretToken), pinHash, permission, expiresAt, gallery.rows[0].client_id],
       );
       await this.recordEvent(transaction, actor, galleryId, replace ? 'client_access_replaced' : 'client_access_issued', {
-        accessId: grantId, permission, expiresAt,
+        accessId: grantId,
+        ...(replacedAccess ? {
+          previousAccessId: replacedAccess.id,
+          oldPermission: replacedAccess.permission,
+          oldExpiresAt: replacedAccess.expires_at,
+        } : {}),
+        permission,
+        newPermission: permission,
+        expiresAt,
+        newExpiresAt: expiresAt,
       });
       if (beforeCommit) await beforeCommit(transaction, { secretToken, pin });
     });

@@ -41,6 +41,20 @@ describe('private account email delivery', () => {
     expect(paused.subject).toContain('paused');
     expect(paused.text).toContain('50 messages');
   });
+  it('retries transient Resend failures and stops after a successful response', async () => {
+    const send = vi.fn()
+      .mockResolvedValueOnce(new Response('temporarily unavailable', { status: 503 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 'recovered-message' }), { status: 200 }));
+    const mail = new ResendAccountEmail('synthetic-key', 'accounts@example.test', 'https://studio.example.test', send);
+    await mail.send({ email: 'owner@example.test', purpose: 'application_alert', studioName: 'North Studio' });
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+  it('does not retry permanent provider rejection', async () => {
+    const send = vi.fn(async () => new Response('invalid sender', { status: 422 }));
+    const mail = new ResendAccountEmail('synthetic-key', 'accounts@example.test', 'https://studio.example.test', send);
+    await expect(mail.send({ email: 'owner@example.test', purpose: 'application_alert', studioName: 'North Studio' })).rejects.toThrow('Account email delivery is unavailable');
+    expect(send).toHaveBeenCalledTimes(1);
+  });
   it('fails honestly when unconfigured and never leaks provider failures', async () => {
     expect(() => configuredAccountEmail({}).assertConfigured()).toThrow('Account email delivery is unavailable');
     const send = vi.fn(async () => new Response('provider-private-details', { status: 401 }));

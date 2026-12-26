@@ -11,6 +11,7 @@ import {
   inviteStudio,
   listAdminStudios,
   listSignupApplications,
+  retrySignupApplicationAlert,
   type SignupApplication,
   setStudioStatus,
 } from "@/lib/api";
@@ -174,6 +175,21 @@ export default function AdminApplicationsPage() {
                     {date(item.createdAt)}
                   </span>
                   {item.about ? <p>{item.about}</p> : null}
+                  {item.source === "application" ? (
+                    <p className="muted" aria-live="polite">
+                      Operator notification:{" "}
+                      {item.notificationStatus === "sent"
+                        ? "Sent"
+                        : item.notificationStatus === "failed"
+                          ? `Failed after ${item.notificationAttempts ?? 0} attempt(s)`
+                          : item.notificationStatus === "pending"
+                            ? "Pending"
+                            : "Not configured"}
+                      {item.notificationLastAttemptAt
+                        ? ` · Last attempt ${new Date(item.notificationLastAttemptAt).toLocaleString()}`
+                        : ""}
+                    </p>
+                  ) : null}
                   {item.decidedBy ? (
                     <p className="muted">
                       Decided by {item.decidedBy} on {date(item.decidedAt)}
@@ -181,6 +197,27 @@ export default function AdminApplicationsPage() {
                   ) : null}
                 </div>
                 <div className="inline-actions">
+                  {item.source === "application" &&
+                  item.notificationStatus === "failed" ? (
+                    <ActionButton
+                      type="button"
+                      className="secondary-button"
+                      busy={busyId === `${item.id}-alert`}
+                      disabled={Boolean(busyId)}
+                      onClick={() =>
+                        void run(`${item.id}-alert`, async () => {
+                          const result = await retrySignupApplicationAlert(
+                            item.id,
+                          );
+                          return result.failed > 0
+                            ? `Notification retry: ${result.sent} sent, ${result.failed} still failed.`
+                            : `Notification sent to ${result.sent} administrator(s).`;
+                        })
+                      }
+                    >
+                      Retry notification
+                    </ActionButton>
+                  ) : null}
                   {item.status !== "approved" ? (
                     <ActionButton
                       type="button"

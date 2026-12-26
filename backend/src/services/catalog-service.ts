@@ -186,8 +186,22 @@ export class CatalogService {
              AND prev.upload_status = 'uploaded' AND prev.processing_status = 'ready'
           WHERE p.gallery_id = $1 AND p.deleted_at IS NULL
             AND strpos(lower(p.filename), lower($4)) > 0 AND ($5 = 'all' OR p.status = $5)
-          ORDER BY ${photoOrder[options.sort]} LIMIT $2 OFFSET $3`, [galleryId, limit, offset, options.q, options.status]),
-      this.database.query<{ count: string }>(`SELECT COUNT(*)::text AS count FROM photos WHERE gallery_id = $1 AND deleted_at IS NULL AND strpos(lower(filename), lower($2)) > 0 AND ($3 = 'all' OR status = $3)`, [galleryId, options.q, options.status]),
+            AND ($6 = 'all' OR (
+              EXISTS (SELECT 1 FROM gallery_deliveries released WHERE released.gallery_id = p.gallery_id AND released.released_at IS NOT NULL)
+              AND NOT EXISTS (SELECT 1 FROM gallery_deliveries released
+                JOIN gallery_delivery_items delivered ON delivered.delivery_id = released.id
+               WHERE released.gallery_id = p.gallery_id AND released.released_at IS NOT NULL
+                 AND delivered.photo_id = p.id AND delivered.status = 'ready')
+            ))
+          ORDER BY ${photoOrder[options.sort]} LIMIT $2 OFFSET $3`, [galleryId, limit, offset, options.q, options.status, options.selection]),
+      this.database.query<{ count: string }>(`SELECT COUNT(*)::text AS count FROM photos p WHERE p.gallery_id = $1 AND p.deleted_at IS NULL AND strpos(lower(p.filename), lower($2)) > 0 AND ($3 = 'all' OR p.status = $3)
+        AND ($4 = 'all' OR (
+          EXISTS (SELECT 1 FROM gallery_deliveries released WHERE released.gallery_id = p.gallery_id AND released.released_at IS NOT NULL)
+          AND NOT EXISTS (SELECT 1 FROM gallery_deliveries released
+            JOIN gallery_delivery_items delivered ON delivered.delivery_id = released.id
+           WHERE released.gallery_id = p.gallery_id AND released.released_at IS NOT NULL
+             AND delivered.photo_id = p.id AND delivered.status = 'ready')
+        ))`, [galleryId, options.q, options.status, options.selection]),
     ]);
     const resolvedItems = await Promise.all(items.rows.map(async (item) => {
       const base = {
