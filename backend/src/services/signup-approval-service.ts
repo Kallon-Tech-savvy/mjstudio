@@ -96,7 +96,7 @@ export class SignupApprovalService {
       const claimed = await this.database.query<{ id: string }>(
         `UPDATE signup_application_notifications
             SET status='sending', attempt_count=attempt_count+1, last_attempt_at=NOW(), updated_at=NOW()
-          WHERE id=$1 AND status IN ('pending','failed') RETURNING id`, [row.id]);
+          WHERE id=$1 AND (status IN ('pending','failed') OR (status='sending' AND last_attempt_at < NOW() - INTERVAL '5 minutes')) RETURNING id`, [row.id]);
       if (!claimed.rows[0]) continue;
       try {
         await this.mail.send({ email: row.recipient_email, purpose: 'application_alert', studioName });
@@ -121,14 +121,14 @@ export class SignupApprovalService {
     if (row.source !== 'application') throw new ConflictError('APPLICATION_ALERT_NOT_APPLICABLE', 'Direct invitations do not have application alerts.');
     const failed = await this.database.query<{ id: string; recipient_email: string }>(
       `SELECT id, recipient_email FROM signup_application_notifications
-        WHERE application_id=$1 AND status='failed' ORDER BY created_at, id`, [id]);
+        WHERE application_id=$1 AND (status='failed' OR (status='sending' AND last_attempt_at < NOW() - INTERVAL '5 minutes')) ORDER BY created_at, id`, [id]);
     return this.deliverOperatorAlerts(failed.rows, row.studio_name);
   }
 
   async list(status?: ApplicationStatus) {
     const result = await this.database.query<Row>(
       `SELECT ${COLUMNS},
-        COALESCE((SELECT CASE WHEN COUNT(*)=0 THEN 'not_configured' WHEN BOOL_AND(n.status='sent') THEN 'sent' WHEN BOOL_OR(n.status='failed') THEN 'failed' ELSE 'pending' END FROM signup_application_notifications n WHERE n.application_id=signup_applications.id), 'not_configured') AS notification_status,
+        COALESCE((SELECT CASE WHEN COUNT(*)=0 THEN 'not_configured' WHEN BOOL_AND(n.status='sent') THEN 'sent' WHEN BOOL_OR(n.status='failed' OR (n.status='sending' AND n.last_attempt_at < NOW() - INTERVAL '5 minutes')) THEN 'failed' ELSE 'pending' END FROM signup_application_notifications n WHERE n.application_id=signup_applications.id), 'not_configured') AS notification_status,
         COALESCE((SELECT SUM(n.attempt_count)::int FROM signup_application_notifications n WHERE n.application_id=signup_applications.id), 0) AS notification_attempts,
         (SELECT MAX(n.last_attempt_at) FROM signup_application_notifications n WHERE n.application_id=signup_applications.id) AS notification_last_attempt_at
        FROM signup_applications WHERE ($1::text IS NULL OR status = $1) ORDER BY created_at DESC LIMIT 200`, [status ?? null]);
