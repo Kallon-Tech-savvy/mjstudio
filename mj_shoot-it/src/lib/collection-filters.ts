@@ -6,6 +6,7 @@ export type GalleryFilters = {
 export type PhotoFilters = {
   q?: string;
   status?: "all" | "active" | "processing" | "failed";
+  selection?: "all" | "unselected";
   sort?: "position" | "newest" | "oldest" | "name_asc" | "name_desc";
 };
 export type ClientPhotoFilters = Omit<PhotoFilters, "status">;
