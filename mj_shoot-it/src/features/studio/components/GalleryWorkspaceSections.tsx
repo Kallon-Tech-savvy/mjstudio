@@ -53,7 +53,15 @@ export function StudioSelectionReview({
               onClick={() => onSelect(index)}
               aria-label={`Inspect photograph ${photo.position + 1}`}
             >
-              <div className="photo-thumb">
+              <div
+                className="photo-thumb"
+                style={{
+                  aspectRatio:
+                    photo.preview.width > 0 && photo.preview.height > 0
+                      ? `${photo.preview.width} / ${photo.preview.height}`
+                      : undefined,
+                }}
+              >
                 <img
                   src={photo.preview.url}
                   alt={`Selected photograph ${photo.position + 1}`}

@@ -35,3 +35,23 @@ export function Icon({
     />
   );
 }
+
+/** An icon-only control body: the icon shows, the name stays for screen readers and as a tooltip. */
+export function IconLabel({
+  icon,
+  label,
+  size,
+}: {
+  icon: LucideIcon;
+  label: string;
+  size?: IconSize;
+}) {
+  return (
+    <>
+      <span title={label}>
+        <Icon icon={icon} size={size} />
+      </span>
+      <span className="visually-hidden">{label}</span>
+    </>
+  );
+}

@@ -1,3 +1,4 @@
+import { Check, Copy } from "lucide-react";
 import {
   type FormEvent,
   useCallback,
@@ -9,6 +10,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ActionButton } from "@/components/ActionButton";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { StudioShell } from "@/components/StudioShell";
+import { IconLabel } from "@/design-system/Icon";
 import {
   createReferralLink,
   getPhotographerMe,
@@ -402,7 +404,11 @@ export default function StudioInquiriesPage() {
                               onClick={() => void copy(link)}
                               aria-label={`Copy link for ${link.name}`}
                             >
-                              {copied === link.id ? "Copied ✓" : "Copy link"}
+                              {copied === link.id ? (
+                                <IconLabel icon={Check} label="Copied" />
+                              ) : (
+                                <IconLabel icon={Copy} label="Copy link" />
+                              )}
                             </button>
                             <button
                               type="button"

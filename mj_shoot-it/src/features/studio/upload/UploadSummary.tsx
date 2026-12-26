@@ -1,3 +1,5 @@
+import { Trash2 } from "lucide-react";
+import { IconLabel } from "@/design-system/Icon";
 export type UploadCounts = {
   total: number;
   uploaded: number;
@@ -74,7 +76,7 @@ export function UploadSummary({
             disabled={disabled}
             onClick={onRemove}
           >
-            Remove
+            <IconLabel icon={Trash2} label="Remove" />
           </button>
         </div>
       ) : null}

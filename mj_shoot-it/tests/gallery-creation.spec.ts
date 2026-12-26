@@ -110,11 +110,11 @@ async function studio(
 }
 
 async function nameShoot(page: Page) {
-  await expect(page.getByRole("button", { name: "Continue →" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
   await page
     .getByLabel("Gallery name", { exact: true })
     .fill("  Augusta · Portraits  ");
-  await page.getByRole("button", { name: "Continue →" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
   await expect(
     page.getByRole("heading", { name: "Who are we creating for?" }),
   ).toBeFocused();
@@ -127,7 +127,7 @@ async function chooseAugusta(page: Page) {
   await clientPicker.fill("Augusta");
   await clientPicker.press("ArrowDown");
   await clientPicker.press("Enter");
-  await page.getByRole("button", { name: "Continue →" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
 }
 
 test("existing client: validate, review, edit, create once and open upload workspace", async ({
@@ -135,7 +135,7 @@ test("existing client: validate, review, edit, create once and open upload works
 }) => {
   const posts = await studio(page);
   await nameShoot(page);
-  await expect(page.getByRole("button", { name: "Continue →" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
   await chooseAugusta(page);
   await expect(
     page.getByText("No client access is issued at this step."),
@@ -144,12 +144,12 @@ test("existing client: validate, review, edit, create once and open upload works
   await expect(page.getByLabel("Gallery name", { exact: true })).toHaveValue(
     "  Augusta · Portraits  ",
   );
-  await page.getByRole("button", { name: "Continue →" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
   await expect(
     page.getByRole("button", { name: "Change", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Continue →" }).click();
-  await page.getByRole("button", { name: "Create gallery →" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Create gallery" }).click();
   await expect(
     page.getByRole("button", { name: "Creating gallery…" }),
   ).toBeDisabled();
@@ -191,14 +191,14 @@ test("new client: validate email, keep entries on failure, retry successfully", 
   ).toBeDisabled();
   await page.getByLabel("Email (optional)", { exact: true }).fill("");
   await page.getByRole("button", { name: "Use this client" }).click();
-  await page.getByRole("button", { name: "Continue →" }).click();
-  await page.getByRole("button", { name: "Create gallery →" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Create gallery" }).click();
   await expect(page.getByRole("alert")).toContainText(
     "Your entries are still here",
   );
   await expect(page.locator(".creation-review")).toContainText("Mohamed");
   await expect(page.getByRole("button", { name: "Edit name" })).toBeDisabled();
-  await page.getByRole("button", { name: "Create gallery →" }).click();
+  await page.getByRole("button", { name: "Create gallery" }).click();
   await expect(page).toHaveURL(/gallery-augusta\?created=1#photo-upload$/);
   expect(posts).toHaveLength(2);
   expect(posts[0]).toEqual(posts[1]);
@@ -225,8 +225,8 @@ test("new client: record an explicit preferred channel and opt-in", async ({
   await page.getByLabel("Preferred contact channel").selectOption("email");
   await page.getByLabel("Contact consent").selectOption("opted_in");
   await page.getByRole("button", { name: "Use this client" }).click();
-  await page.getByRole("button", { name: "Continue →" }).click();
-  await page.getByRole("button", { name: "Create gallery →" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Create gallery" }).click();
   await expect(page).toHaveURL(/gallery-augusta\?created=1#photo-upload$/);
   expect(posts[0]).toMatchObject({
     newClient: {
@@ -251,8 +251,8 @@ test("new client: how they found the studio is sent only when chosen", async ({
     .getByLabel("How did they find you? (optional)")
     .selectOption("instagram");
   await page.getByRole("button", { name: "Use this client" }).click();
-  await page.getByRole("button", { name: "Continue →" }).click();
-  await page.getByRole("button", { name: "Create gallery →" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Create gallery" }).click();
   await expect(page).toHaveURL(/gallery-augusta\?created=1#photo-upload$/);
   expect(posts[0]).toMatchObject({
     newClient: { name: "Kofi", inquirySource: "instagram" },
@@ -319,7 +319,7 @@ test("lost creation response retries the same attempt without allowing edits", a
   const posts = await studio(page, { loseResponse: true });
   await nameShoot(page);
   await chooseAugusta(page);
-  await page.getByRole("button", { name: "Create gallery →" }).click();
+  await page.getByRole("button", { name: "Create gallery" }).click();
   await expect(page.getByRole("alert")).toContainText(
     "Retry this same attempt",
   );
@@ -329,7 +329,7 @@ test("lost creation response retries the same attempt without allowing edits", a
   await expect(
     page.getByRole("button", { name: "Back", exact: true }),
   ).toBeDisabled();
-  await page.getByRole("button", { name: "Create gallery →" }).click();
+  await page.getByRole("button", { name: "Create gallery" }).click();
   await expect(page).toHaveURL(/gallery-augusta\?created=1#photo-upload$/);
   expect(posts).toHaveLength(2);
   expect(posts[0]).toEqual(posts[1]);
@@ -359,7 +359,7 @@ for (const width of [390, 1440]) {
     ).toBeVisible();
     await expect(page.getByRole("option", { name: /Create/ })).toHaveCount(0);
     await chooseAugusta(page);
-    await page.getByRole("button", { name: "Create gallery →" }).click();
+    await page.getByRole("button", { name: "Create gallery" }).click();
     await expect(page).toHaveURL(/gallery-augusta\?created=1#photo-upload$/);
     expect(posts).toHaveLength(1);
     expect(posts[0]).toMatchObject({ clientId: "client-101" });

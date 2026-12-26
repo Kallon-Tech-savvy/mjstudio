@@ -1,22 +1,59 @@
-import type { ReactNode } from "react";
+import { lazy, type ReactNode, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import {
-  AccountCompletePage,
-  AccountRequestPage,
-} from "@/components/AccountPages";
 
-import { JoinStudioPage } from "@/components/JoinStudioPage";
-import { PrivacyPage, SupportPage } from "@/components/PublicInformationPages";
-import { PublicInquiryPage } from "@/components/PublicInquiryPage";
-import PrototypePage from "@/features/prototype/PrototypePage";
-import ReviewModePage from "@/features/review/ReviewModePage";
-import ClientDirectoryPage from "@/features/studio/pages/ClientDirectoryPage";
-import ConfirmEmailPage from "@/features/studio/pages/ConfirmEmailPage";
-import PhotographerProjectsPage from "@/features/studio/pages/PhotographerProjectsPage";
-import StudioInquiriesPage from "@/features/studio/pages/StudioInquiriesPage";
-import StudioProfilePage from "@/features/studio/pages/StudioProfilePage";
-import StudioSettingsPage from "@/features/studio/pages/StudioSettingsPage";
-import StudioTeamPage from "@/features/studio/pages/StudioTeamPage";
+const AccountRequestPage = lazy(() =>
+  import("@/components/AccountPages").then((m) => ({
+    default: m.AccountRequestPage,
+  })),
+);
+const AccountCompletePage = lazy(() =>
+  import("@/components/AccountPages").then((m) => ({
+    default: m.AccountCompletePage,
+  })),
+);
+const JoinStudioPage = lazy(() =>
+  import("@/components/JoinStudioPage").then((m) => ({
+    default: m.JoinStudioPage,
+  })),
+);
+const PrivacyPage = lazy(() =>
+  import("@/components/PublicInformationPages").then((m) => ({
+    default: m.PrivacyPage,
+  })),
+);
+const SupportPage = lazy(() =>
+  import("@/components/PublicInformationPages").then((m) => ({
+    default: m.SupportPage,
+  })),
+);
+const PublicInquiryPage = lazy(() =>
+  import("@/components/PublicInquiryPage").then((m) => ({
+    default: m.PublicInquiryPage,
+  })),
+);
+const PrototypePage = lazy(() => import("@/features/prototype/PrototypePage"));
+const ReviewModePage = lazy(() => import("@/features/review/ReviewModePage"));
+const ClientDirectoryPage = lazy(
+  () => import("@/features/studio/pages/ClientDirectoryPage"),
+);
+const ConfirmEmailPage = lazy(
+  () => import("@/features/studio/pages/ConfirmEmailPage"),
+);
+const PhotographerProjectsPage = lazy(
+  () => import("@/features/studio/pages/PhotographerProjectsPage"),
+);
+const StudioInquiriesPage = lazy(
+  () => import("@/features/studio/pages/StudioInquiriesPage"),
+);
+const StudioProfilePage = lazy(
+  () => import("@/features/studio/pages/StudioProfilePage"),
+);
+const StudioSettingsPage = lazy(
+  () => import("@/features/studio/pages/StudioSettingsPage"),
+);
+const StudioTeamPage = lazy(
+  () => import("@/features/studio/pages/StudioTeamPage"),
+);
 
 type AppRouterProps = {
   home: ReactNode;
@@ -47,85 +84,99 @@ export default function AppRouter({
 }: AppRouterProps) {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/" element={home} />
-        <Route path="/review" element={<ReviewModePage />} />
-        <Route path="/prototype" element={<PrototypePage />} />
-        <Route path="/support" element={<SupportPage />} />
-        <Route path="/privacy" element={<PrivacyPage />} />
-        <Route path="/photographer/login" element={photographerLogin} />
-        <Route
-          path="/photographer/select-studio"
-          element={photographerStudioSelection}
-        />
-        <Route
-          path="/signup"
-          element={<Navigate to="/photographer/create-account" replace />}
-        />
-        <Route
-          path="/photographer/signup"
-          element={<Navigate to="/photographer/create-account" replace />}
-        />
-        <Route
-          path="/photographer/create-account"
-          element={<AccountRequestPage key="signup" />}
-        />
-        <Route
-          path="/photographer/recover"
-          element={<AccountRequestPage key="recover" recovery />}
-        />
-        <Route
-          path="/photographer/setup"
-          element={<AccountCompletePage key="setup" />}
-        />
-        <Route path="/photographer/join" element={<JoinStudioPage />} />
-        <Route path="/inquire/:code" element={<PublicInquiryPage />} />
-        <Route
-          path="/photographer/inquiries"
-          element={<StudioInquiriesPage />}
-        />
-        <Route
-          path="/photographer/reset-password"
-          element={<AccountCompletePage key="reset" recovery />}
-        />
-        <Route path="/photographer/dashboard" element={photographerDashboard} />
-        <Route path="/photographer/galleries" element={photographerGalleries} />
-        <Route path="/photographer/clients" element={<ClientDirectoryPage />} />
-        <Route path="/photographer/team" element={<StudioTeamPage />} />
-        <Route path="/photographer/profile" element={<StudioProfilePage />} />
-        <Route
-          path="/photographer/confirm-email"
-          element={<ConfirmEmailPage />}
-        />
-        <Route path="/photographer/settings" element={<StudioSettingsPage />} />
-        <Route
-          path="/photographer/projects"
-          element={<PhotographerProjectsPage />}
-        />
-        <Route
-          path="/photographer/projects/:projectId"
-          element={<PhotographerProjectsPage />}
-        />
-        <Route
-          path="/photographer/galleries/:galleryId"
-          element={photographerGalleryDetail}
-        />
-        <Route path="/client/access" element={clientAccess} />
-        <Route path="/client/gallery/:galleryId" element={clientGallery} />
-        <Route
-          path="/client/gallery/:galleryId/selection"
-          element={clientSelection}
-        />
-        <Route
-          path="/client/gallery/:galleryId/complete"
-          element={clientCompletion}
-        />
-        <Route
-          path="/client/gallery/:galleryId/delivery"
-          element={clientDelivery}
-        />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <Suspense fallback={null}>
+        <Routes>
+          <Route path="/" element={home} />
+          <Route path="/review" element={<ReviewModePage />} />
+          <Route path="/prototype" element={<PrototypePage />} />
+          <Route path="/support" element={<SupportPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/photographer/login" element={photographerLogin} />
+          <Route
+            path="/photographer/select-studio"
+            element={photographerStudioSelection}
+          />
+          <Route
+            path="/signup"
+            element={<Navigate to="/photographer/create-account" replace />}
+          />
+          <Route
+            path="/photographer/signup"
+            element={<Navigate to="/photographer/create-account" replace />}
+          />
+          <Route
+            path="/photographer/create-account"
+            element={<AccountRequestPage key="signup" />}
+          />
+          <Route
+            path="/photographer/recover"
+            element={<AccountRequestPage key="recover" recovery />}
+          />
+          <Route
+            path="/photographer/setup"
+            element={<AccountCompletePage key="setup" />}
+          />
+          <Route path="/photographer/join" element={<JoinStudioPage />} />
+          <Route path="/inquire/:code" element={<PublicInquiryPage />} />
+          <Route
+            path="/photographer/inquiries"
+            element={<StudioInquiriesPage />}
+          />
+          <Route
+            path="/photographer/reset-password"
+            element={<AccountCompletePage key="reset" recovery />}
+          />
+          <Route
+            path="/photographer/dashboard"
+            element={photographerDashboard}
+          />
+          <Route
+            path="/photographer/galleries"
+            element={photographerGalleries}
+          />
+          <Route
+            path="/photographer/clients"
+            element={<ClientDirectoryPage />}
+          />
+          <Route path="/photographer/team" element={<StudioTeamPage />} />
+          <Route path="/photographer/profile" element={<StudioProfilePage />} />
+          <Route
+            path="/photographer/confirm-email"
+            element={<ConfirmEmailPage />}
+          />
+          <Route
+            path="/photographer/settings"
+            element={<StudioSettingsPage />}
+          />
+          <Route
+            path="/photographer/projects"
+            element={<PhotographerProjectsPage />}
+          />
+          <Route
+            path="/photographer/projects/:projectId"
+            element={<PhotographerProjectsPage />}
+          />
+          <Route
+            path="/photographer/galleries/:galleryId"
+            element={photographerGalleryDetail}
+          />
+          <Route path="/client/access" element={clientAccess} />
+          <Route path="/client/gallery/:galleryId" element={clientGallery} />
+          <Route
+            path="/client/gallery/:galleryId/selection"
+            element={clientSelection}
+          />
+          <Route
+            path="/client/gallery/:galleryId/complete"
+            element={clientCompletion}
+          />
+          <Route
+            path="/client/gallery/:galleryId/delivery"
+            element={clientDelivery}
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

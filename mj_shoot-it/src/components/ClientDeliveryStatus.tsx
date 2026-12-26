@@ -1,7 +1,14 @@
-import { Download, Eye } from "lucide-react";
+import {
+  Download,
+  Eye,
+  Images,
+  ListChecks,
+  RotateCw,
+  Truck,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 import { Badge as StatusBadge } from "@/design-system/Badge";
-import { Icon } from "@/design-system/Icon";
+import { Icon, IconLabel } from "@/design-system/Icon";
 
 /** Keep the next action visible; progressively disclose policy details. */
 export function ClientDeliveryStatus({
@@ -88,9 +95,10 @@ export function ClientDeliveryStatus({
               className="primary-button"
               to={`/client/gallery/${galleryId}/selection`}
             >
-              Review {selectedCount}{" "}
-              {selectedCount === 1 ? "choice" : "choices"}
-              <span aria-hidden="true"> →</span>
+              <IconLabel
+                icon={ListChecks}
+                label={`Review ${selectedCount} ${selectedCount === 1 ? "choice" : "choices"}`}
+              />
             </Link>
           )
         ) : canDownload && onDownloadAll ? (
@@ -121,7 +129,7 @@ export function ClientDeliveryStatus({
           </Link>
         ) : (
           <a className="primary-button" href="#gallery-photos">
-            View photos
+            <IconLabel icon={Images} label="View photos" />
           </a>
         )}
         {error ? (
@@ -131,7 +139,7 @@ export function ClientDeliveryStatus({
             onClick={onRefresh}
             disabled={loading}
           >
-            Check delivery again
+            <IconLabel icon={RotateCw} label="Check delivery again" />
           </button>
         ) : null}
       </div>
@@ -145,7 +153,10 @@ export function ClientDeliveryStatus({
             onClick={onRefresh}
             disabled={loading}
           >
-            {loading ? "Checking delivery…" : "Refresh delivery status"}
+            <IconLabel
+              icon={RotateCw}
+              label={loading ? "Checking delivery…" : "Refresh delivery status"}
+            />
           </button>
         ) : null}
         {!released ? (
@@ -153,7 +164,7 @@ export function ClientDeliveryStatus({
             className="button-ghost"
             to={`/client/gallery/${galleryId}/delivery`}
           >
-            View delivery status
+            <IconLabel icon={Truck} label="View delivery status" />
           </Link>
         ) : null}
         <dl className="delivery-boundaries">

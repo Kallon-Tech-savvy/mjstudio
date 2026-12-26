@@ -1,4 +1,6 @@
+import { Check } from "lucide-react";
 import type { ButtonHTMLAttributes } from "react";
+import { Icon } from "@/design-system/Icon";
 
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
   busy?: boolean;
@@ -27,7 +29,7 @@ export function ActionButton({
     >
       {busy || confirmed ? (
         <span className="action-button-indicator" aria-hidden="true">
-          {confirmed && !busy ? "✓" : null}
+          {confirmed && !busy ? <Icon icon={Check} size="sm" /> : null}
         </span>
       ) : null}
       <span className="action-button-label inline-flex items-center justify-center gap-2">
