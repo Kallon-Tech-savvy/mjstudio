@@ -412,7 +412,7 @@
   font-size: 16px;
 }
 .client-access-shell .pin-boxes > input {
-  padding-left: var(--space-6) !important;
+  padding-left: var(--space-6);
 }
 
 /* Icon-only buttons: 44px hit target. */
@@ -450,9 +450,9 @@
 .viewer-select.is-selected .icon {
   fill: currentColor;
 }
-.viewer-backdrop {
-  padding: 0 !important;
-  background: #0b0b0c !important;
+dialog.viewer-backdrop {
+  padding: 0;
+  background: #0b0b0c;
 }
 .viewer-backdrop .viewer-panel.is-darkroom {
   position: fixed;
