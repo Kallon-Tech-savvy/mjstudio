@@ -9,8 +9,9 @@ describe('env configuration', () => {
   it('parses and validates the configured platform administrator recipients', async () => {
     vi.stubEnv('NODE_ENV', 'development');
     vi.stubEnv('PLATFORM_ADMIN_EMAILS', ' admin@example.test, ops@example.test ');
-    const { env } = await import('../src/config/env.js');
-    expect(env.PLATFORM_ADMIN_EMAILS).toEqual(['admin@example.test', 'ops@example.test']);
+    const { env, getPlatformAdminEmails } = await import('../src/config/env.js');
+    expect(env.PLATFORM_ADMIN_EMAILS).toBe(' admin@example.test, ops@example.test ');
+    expect(getPlatformAdminEmails(env)).toEqual(['admin@example.test', 'ops@example.test']);
   });
 
   it('rejects production approval mode without working email notification configuration', async () => {
@@ -20,7 +21,8 @@ describe('env configuration', () => {
     vi.stubEnv('RESEND_API_KEY', '');
     vi.stubEnv('ACCOUNT_EMAIL_FROM', '');
     vi.stubEnv('APP_BASE_URL', '');
-    await expect(import('../src/config/env.js')).rejects.toThrow(/PLATFORM_ADMIN_EMAILS|RESEND_API_KEY/);
+    const { assertSignupNotificationConfiguration } = await import('../src/config/env.js');
+    expect(() => assertSignupNotificationConfiguration()).toThrow(/PLATFORM_ADMIN_EMAILS/);
   });
 
   it('accepts postgres connection strings with special characters in the credentials', async () => {
