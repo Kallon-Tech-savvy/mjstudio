@@ -1520,8 +1520,8 @@ function ClientDeliveryWorkspace() {
           <p className="eyebrow">{galleryName}</p>
           <h1>Photographs are being prepared</h1>
           <p className="muted">
-            Your final set isn’t published yet. Uploads will appear here as
-            soon as they’re ready.
+            Your final set isn’t published yet. Uploads will appear here as soon
+            as they’re ready.
           </p>
           <p id="delivery-wait-help" className="field-help">
             {canDownload
@@ -2244,8 +2244,9 @@ function ClientGalleryWorkspace() {
       setFeedbackSentiment(null);
       setIsFeedbackOpen(false);
       requestAnimationFrame(
-        () => activeGallery.current && document.getElementById(openerId)?.focus(),
-      );
+          () =>
+            activeGallery.current && document.getElementById(openerId)?.focus(),
+        );
       setFeedbackStatus(
         submittedIntent === "enquiry"
           ? "Enquiry received. Your photographer will follow up to confirm availability."
