@@ -12,6 +12,32 @@ const client: ClientContext = {
 };
 
 describe('client gallery final-delivery visibility', () => {
+  it('keeps unselected photographs in the photographer catalogue after release', async () => {
+    const statements: string[] = [];
+    const database = {
+      query: async (sql: string) => {
+        statements.push(sql);
+        if (sql.includes('SELECT 1 FROM galleries')) return { rows: [{ id: 'gallery-1' }] };
+        if (sql.includes('COUNT(*)::text AS count')) return { rows: [{ count: '1' }] };
+        return { rows: [{ id: 'photo-unselected', galleryId: 'gallery-1', filename: 'not-in-final-set.jpg', status: 'active', position: 1 }] };
+      },
+    };
+    const service = new CatalogService(database as any);
+
+    const result = await service.listPhotos(
+      { userId: 'photographer-1', studioId: 'studio-1', role: 'owner' } as any,
+      'gallery-1', 1, 20, { selection: 'unselected' },
+    );
+
+    expect(result.total).toBe(1);
+    expect(result.items.map((item) => item.id)).toEqual(['photo-unselected']);
+    expect(statements[1]).toContain('gallery_delivery_items delivered');
+    expect(statements[1]).toContain('NOT EXISTS');
+    expect(statements[1]).toContain('released.released_at IS NOT NULL');
+    expect(statements[2]).toContain('gallery_delivery_items delivered');
+    expect(statements[2]).toContain('NOT EXISTS');
+  });
+
   it('restricts individual photo retrieval to the released delivery set', async () => {
     let statement = '';
     const database = {
