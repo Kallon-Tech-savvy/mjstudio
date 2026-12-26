@@ -2717,10 +2717,8 @@ function ClientGalleryWorkspace() {
                 : "General thoughts on this gallery. For edits to a specific frame, open the photo to leave a note."}
             </p>
             {feedbackIntent === "gallery" ? (
-              <fieldset
-                className="feedback-sentiment-group"
-                aria-label="Overall gallery impression"
-              >
+              <fieldset className="feedback-sentiment-group">
+                <legend>Overall gallery impression</legend>
                 {(
                   [
                     ["positive", "Loved it"],
