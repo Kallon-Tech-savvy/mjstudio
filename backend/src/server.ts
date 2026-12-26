@@ -33,6 +33,16 @@ try {
   process.exit(1);
 }
 
+const adminEmails = env.PLATFORM_ADMIN_EMAILS.split(',').map(item => item.trim().toLowerCase()).filter(Boolean);
+if (env.NODE_ENV === 'production' && env.SIGNUP_MODE === 'approval') {
+  if (adminEmails.length === 0 || adminEmails.some(email => !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))) {
+    throw new Error('Production signup approval requires valid PLATFORM_ADMIN_EMAILS.');
+  }
+  if (!env.RESEND_API_KEY || !env.ACCOUNT_EMAIL_FROM || !env.APP_BASE_URL) {
+    throw new Error('Production signup approval requires RESEND_API_KEY, ACCOUNT_EMAIL_FROM and APP_BASE_URL.');
+  }
+}
+
 const providers = unavailableProviders(db);
 providers.accountEmail = configuredAccountEmail(env);
 providers.signup = { mode: env.SIGNUP_MODE, adminEmails: env.PLATFORM_ADMIN_EMAILS };
