@@ -50,47 +50,6 @@ async function open(page: Page, permission = "view_download") {
   return downloads;
 }
 
-/** Fire real touch events at the viewer's photo area. */
-async function touch(
-  page: Page,
-  steps: Array<{
-    type: "start" | "move" | "end";
-    points: Array<[number, number]>;
-  }>,
-) {
-  await page.locator(".viewer-image-wrap").evaluate((element, list) => {
-    for (const step of list) {
-      const make = (points: Array<[number, number]>) =>
-        points.map(
-          ([x, y], index) =>
-            new Touch({
-              identifier: index,
-              target: element,
-              clientX: x,
-              clientY: y,
-            }),
-        );
-      const touches = step.type === "end" ? [] : make(step.points);
-      element.dispatchEvent(
-        new TouchEvent(`touch${step.type}`, {
-          bubbles: true,
-          cancelable: true,
-          touches,
-          targetTouches: touches,
-          changedTouches: make(step.points),
-        }),
-      );
-    }
-  }, steps);
-}
-
-const swipe = (page: Page, from: [number, number], to: [number, number]) =>
-  touch(page, [
-    { type: "start", points: [from] },
-    { type: "move", points: [to] },
-    { type: "end", points: [to] },
-  ]);
-
 test("one tap saves the photograph, and view-only galleries show no Save", async ({
   page,
 }) => {
@@ -113,7 +72,7 @@ test("view-only galleries have no Save or Save all", async ({ page }) => {
   ).toHaveCount(0);
 });
 
-test("swipe moves between photographs, swipe down closes, and zoom blocks accidental swipes", async ({
+test("the viewer is PhotoSwipe: swipe, thumbnails, zoom, full screen and close", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 800 });
@@ -121,63 +80,66 @@ test("swipe moves between photographs, swipe down closes, and zoom blocks accide
   await page.getByRole("button", { name: "Open photograph 1" }).click();
   const dialog = page.getByRole("dialog", { name: "Photograph viewer" });
   await expect(dialog.getByText("1 of 3")).toBeVisible();
+  await expect(page.locator('.pswp[data-ready="true"]')).toBeVisible();
 
-  await swipe(page, [300, 400], [80, 410]);
+  // Drag sideways to move between photographs.
+  await page.mouse.move(300, 400);
+  await page.mouse.down();
+  for (let x = 300; x >= 80; x -= 20) {
+    await page.mouse.move(x, 405);
+    await page.waitForTimeout(16);
+  }
+  await page.mouse.up();
   await expect(dialog.getByText("2 of 3")).toBeVisible();
-  await swipe(page, [80, 400], [300, 405]);
-  await expect(dialog.getByText("1 of 3")).toBeVisible();
 
-  // Double-tap zooms in; a sideways drag then pans instead of changing photo.
-  await touch(page, [
-    { type: "start", points: [[200, 400]] },
-    { type: "end", points: [[200, 400]] },
-    { type: "start", points: [[200, 400]] },
-    { type: "end", points: [[200, 400]] },
-  ]);
-  await expect(page.locator(".viewer-image-wrap.is-zoomed")).toBeVisible();
-  await swipe(page, [300, 400], [80, 410]);
+  // Thumbnails jump straight to a photograph.
+  await dialog.getByRole("button", { name: "Go to photograph 1" }).click();
   await expect(dialog.getByText("1 of 3")).toBeVisible();
-  // Double-tap again returns to normal size.
-  await touch(page, [
-    { type: "start", points: [[200, 400]] },
-    { type: "end", points: [[200, 400]] },
-    { type: "start", points: [[200, 400]] },
-    { type: "end", points: [[200, 400]] },
-  ]);
-  await expect(page.locator(".viewer-image-wrap.is-zoomed")).toHaveCount(0);
+  await expect(
+    dialog.getByRole("button", { name: "Go to photograph 1" }),
+  ).toHaveAttribute("aria-current", "true");
 
-  await swipe(page, [200, 200], [205, 420]);
+  // Zoom button and double-tap zoom in; the zoom button again zooms out.
+  await dialog.getByRole("button", { name: "Zoom" }).click();
+  await expect(page.locator(".pswp--zoomed-in")).toHaveCount(1);
+  await dialog.getByRole("button", { name: "Zoom" }).click();
+  await expect(page.locator(".pswp--zoomed-in")).toHaveCount(0);
+  await page.mouse.dblclick(200, 400);
+  await expect(page.locator(".pswp--zoomed-in")).toHaveCount(1);
+
+  await expect(
+    dialog.getByRole("button", { name: "Full screen" }),
+  ).toBeVisible();
+
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await expect(dialog).toHaveCount(0);
 });
 
-test("a pinch zooms the photograph", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 800 });
-  await open(page);
-  await page.getByRole("button", { name: "Open photograph 1" }).click();
-  await touch(page, [
-    {
-      type: "start",
-      points: [
-        [150, 400],
-        [250, 400],
-      ],
-    },
-    {
-      type: "move",
-      points: [
-        [100, 400],
-        [300, 400],
-      ],
-    },
-    {
-      type: "end",
-      points: [
-        [100, 400],
-        [300, 400],
-      ],
-    },
-  ]);
-  await expect(page.locator(".viewer-image-wrap.is-zoomed")).toBeVisible();
+test.describe("touch", () => {
+  test.use({ hasTouch: true });
+  test("a two-finger pinch zooms the photograph", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await open(page);
+    await page.getByRole("button", { name: "Open photograph 1" }).click();
+    await expect(page.locator('.pswp[data-ready="true"]')).toBeVisible();
+    const client = await page.context().newCDPSession(page);
+    const point = (id: number, x: number) => ({ id, x, y: 400 });
+    await client.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [point(1, 170), point(2, 220)],
+    });
+    for (const spread of [30, 60, 100, 140]) {
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [point(1, 195 - spread), point(2, 195 + spread)],
+      });
+    }
+    await client.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await expect(page.locator(".pswp--zoomed-in")).toHaveCount(1);
+  });
 });
 
 test("Save all runs in the background with a counter, can pause, and never builds a ZIP", async ({
