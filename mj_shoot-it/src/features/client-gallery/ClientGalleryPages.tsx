@@ -376,6 +376,24 @@ function ClientPhotoViewer({
   }, []);
   const [feedbackStatus, setFeedbackStatus] = useState("");
 
+  // Darkroom view: controls fade when idle and return on any touch, move or key.
+  const [idle, setIdle] = useState(false);
+  useEffect(() => {
+    let timer = 0;
+    const wake = () => {
+      setIdle(false);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setIdle(true), 3000);
+    };
+    const events = ["pointermove", "pointerdown", "keydown", "focusin"];
+    for (const name of events) window.addEventListener(name, wake);
+    wake();
+    return () => {
+      window.clearTimeout(timer);
+      for (const name of events) window.removeEventListener(name, wake);
+    };
+  }, []);
+
   const currentIndex = photos.findIndex((item) => item.photoId === photoId);
   const previousPhoto = currentIndex > 0 ? photos[currentIndex - 1] : null;
   const nextPhoto =
@@ -544,7 +562,7 @@ function ClientPhotoViewer({
         onClick={onClose}
       />
       <div
-        className={`viewer-panel${isFeedbackOpen ? " is-writing-note" : ""}`}
+        className={`viewer-panel is-darkroom${isFeedbackOpen ? " is-writing-note" : ""}${idle && !isFeedbackOpen ? " is-idle" : ""}`}
       >
         <div className="viewer-toolbar">
           <div>
