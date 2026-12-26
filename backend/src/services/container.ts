@@ -18,11 +18,14 @@ import { PhotoRepresentationService } from './photo-representation-service.js';
 import { ProofingService } from './proofing-service.js';
 import { PortfolioConsentService } from './portfolio-consent-service.js';
 import { ReferralService } from './referral-service.js';
+import { accountEmail } from './account-identity.js';
 import { ProjectService } from './project-service.js';
+import { SignupApprovalService } from './signup-approval-service.js';
 
 export type ApplicationServices = {
   auth: PhotographerAuthService;
   accounts: AccountService;
+  signups: SignupApprovalService;
   galleries: GalleryService;
   photos: PhotoService;
   galleryAccess: GalleryAccessService;
@@ -55,12 +58,16 @@ export type ServiceProviders = {
   accessDelivery: AccessCredentialDelivery;
   pinAttemptLimiter: PinAttemptLimiter;
   rateLimits: RateLimitProvider;
+  signup?: { mode: 'open' | 'approval'; adminEmails: readonly string[] };
 };
 
 export function createApplicationServices(providers: ServiceProviders): ApplicationServices {
+  const mail = providers.accountEmail ?? unavailableAccountEmail();
+  const accounts = new AccountService(providers.database, mail, providers.rateLimits, providers.passwords, providers.signup?.mode ?? 'open');
   return {
     auth: new AuthService(providers.database, providers.passwords),
-    accounts: new AccountService(providers.database, providers.accountEmail ?? unavailableAccountEmail(), providers.rateLimits, providers.passwords),
+    accounts,
+    signups: new SignupApprovalService(providers.database, accounts, mail, (providers.signup?.adminEmails ?? []).map(accountEmail)),
     galleries: new GalleryService(providers.database),
     photos: new PhotoService(providers.database, providers.photoStorage, new JobService(providers.database)),
     galleryAccess: new GalleryAccessService(providers.database, providers.accessDelivery, undefined, providers.accountEmail),
@@ -89,6 +96,7 @@ export function unavailableServices(): ApplicationServices {
   const unavailable = async (): Promise<never> => { throw new ServiceUnavailableError(); };
   return {
     accounts: { request: unavailable, inspect: unavailable, create: unavailable, resetPassword: unavailable, requestEmailChange: unavailable, confirmEmailChange: unavailable } as unknown as AccountService,
+    signups: { apply: unavailable, list: unavailable, approve: unavailable, deny: unavailable, resend: unavailable, invite: unavailable, listStudios: unavailable, setStudioStatus: unavailable, isPlatformAdmin: () => false } as unknown as SignupApprovalService,
     auth: { login: unavailable, resolve: unavailable, logout: unavailable, updateDisplayName: unavailable } as unknown as PhotographerAuthService,
     galleries: { create: unavailable, get: unavailable, update: unavailable, publish: unavailable, archive: unavailable } as unknown as GalleryService,
     photos: { create: unavailable, get: unavailable, update: unavailable, delete: unavailable, reorder: unavailable, uploadComplete: unavailable, list: unavailable, resolveGalleryId: unavailable } as unknown as PhotoService,

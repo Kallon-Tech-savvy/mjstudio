@@ -11,6 +11,7 @@ import { NotFoundError } from './errors.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { requestIdMiddleware } from './middleware/request-id.js';
 import { authRouter } from './routes/auth.js';
+import { adminRouter } from './routes/admin.js';
 import { healthRouter } from './routes/health.js';
 import { studioRouter } from './routes/studio.js';
 import { clientsRouter } from './routes/clients.js';
@@ -109,6 +110,7 @@ export function createApp(
   if (options.photoJobEndpoint) app.get('/api/internal/photo-jobs', options.photoJobEndpoint);
   app.use('/api', healthRouter);
   app.use('/api/auth', authRouter(services));
+  app.use('/api/admin', adminRouter(services));
   app.use('/api/studio', studioRouter(services));
   app.use('/api/clients', clientsRouter(services));
   app.use('/api/galleries', galleriesRouter(services));

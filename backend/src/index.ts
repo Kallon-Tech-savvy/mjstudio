@@ -50,6 +50,7 @@ export default createServerlessApp(async () => {
   });
   const providers = container.unavailableProviders(db);
   providers.accountEmail = configuredAccountEmail(env);
+  providers.signup = { mode: env.SIGNUP_MODE, adminEmails: env.PLATFORM_ADMIN_EMAILS.split(',').map(item => item.trim()).filter(Boolean) };
   const storage = configuredSupabaseStorage(env);
   if (storage) providers.photoStorage = storage;
   const services = container.createApplicationServices(providers);

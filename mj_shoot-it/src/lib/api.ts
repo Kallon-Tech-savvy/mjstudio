@@ -29,6 +29,7 @@ export type PhotographerSession = {
   authenticated: boolean;
   studios: StudioMembership[];
   selectionRequired: boolean;
+  isPlatformAdmin?: boolean;
 };
 
 export type StudioSummary = {
@@ -1393,6 +1394,57 @@ export function accountAction<T = { accepted: boolean }>(
     signal,
   });
 }
+
+export type SignupApplication = {
+  id: string;
+  email: string;
+  displayName: string;
+  studioName: string;
+  about: string;
+  status: "pending" | "approved" | "denied";
+  source: "application" | "invitation";
+  decidedBy: string | null;
+  decidedAt: string | null;
+  createdAt: string;
+};
+export type AdminStudio = {
+  id: string;
+  name: string;
+  status: "active" | "suspended";
+  createdAt: string;
+  members: number;
+};
+export const applyForStudio = (input: {
+  email: string;
+  displayName: string;
+  studioName: string;
+  about: string;
+}) => accountAction("signup/apply", input);
+export const listSignupApplications = (status: SignupApplication["status"]) =>
+  apiRequest<{ applications: SignupApplication[] }>(
+    `/admin/signup-applications?status=${status}`,
+  );
+export const decideSignupApplication = (
+  id: string,
+  action: "approve" | "deny" | "resend",
+) =>
+  apiRequest<{ emailSent?: boolean }>(
+    `/admin/signup-applications/${id}/${action}`,
+    { method: "POST" },
+  );
+export const inviteStudio = (input: {
+  email: string;
+  studioName: string;
+  displayName: string;
+}) =>
+  apiRequest<{ emailSent: boolean }>("/admin/invitations", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+export const listAdminStudios = () =>
+  apiRequest<{ studios: AdminStudio[] }>("/admin/studios");
+export const setStudioStatus = (id: string, action: "suspend" | "reactivate") =>
+  apiRequest(`/admin/studios/${id}/${action}`, { method: "POST" });
 
 export type InvitableRole = "admin" | "photographer" | "assistant";
 export type StudioMemberRecord = {

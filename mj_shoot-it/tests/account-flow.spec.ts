@@ -168,6 +168,12 @@ for (const width of [320, 1440]) {
     await createAccount.click();
     await expect(page).toHaveURL(/\/photographer\/create-account$/);
     await expect(
+      page.getByText("Step 1 of 2 · Apply", { exact: true }),
+    ).toBeVisible();
+    await page
+      .getByRole("button", { name: "I was already approved", exact: true })
+      .click();
+    await expect(
       page.getByText("Step 1 of 2 · Verify your email", { exact: true }),
     ).toBeVisible();
     await page.getByLabel("Email address").fill("synthetic-owner@example.test");
@@ -200,7 +206,7 @@ test("common signup addresses open the same private-studio onboarding", async ({
     await expect(page).toHaveURL(/\/photographer\/create-account$/);
     await expect(
       page.getByRole("heading", {
-        name: "Create your private studio",
+        name: "Apply to create your private studio",
         exact: true,
       }),
     ).toBeVisible();

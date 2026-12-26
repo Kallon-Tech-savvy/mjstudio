@@ -110,7 +110,7 @@ export class PhotographerAuthService {
       `SELECT sm.id AS membership_id, sm.studio_id, s.name AS studio_name, sm.role
          FROM studio_members sm
          JOIN studios s ON s.id = sm.studio_id
-        WHERE sm.user_id = $1
+        WHERE sm.user_id = $1 AND s.status = 'active'
         ORDER BY sm.created_at, sm.id`, [row.user_id]);
     const studios = memberships.rows.map(item => ({
       studioId: item.studio_id, name: item.studio_name, membershipId: item.membership_id, role: item.role,

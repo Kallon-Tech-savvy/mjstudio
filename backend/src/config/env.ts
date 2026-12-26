@@ -25,6 +25,10 @@ const envSchema = z.object({
   ACCOUNT_EMAIL_FROM: z.string().min(1).optional(),
   CRON_SECRET: z.string().min(32).optional(),
   SESSION_SECRET: z.string().min(32).optional(),
+  /** 'approval': new studios need the operator's approval. 'open': anyone can sign up. */
+  SIGNUP_MODE: z.enum(['open', 'approval']).default('approval'),
+  /** Comma-separated emails of the platform operators who approve studios. */
+  PLATFORM_ADMIN_EMAILS: z.string().default(''),
 });
 
 export const env = envSchema.parse(process.env);

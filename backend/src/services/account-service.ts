@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { ConflictError, NotFoundError, UnauthorizedError, ValidationError } from '../errors.js';
+import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationError } from '../errors.js';
 import { logger } from '../logging/logger.js';
 import { accountEmail, hashAccountPassword, lockAccountIdentity } from './account-identity.js';
 import { inTransaction, type Database, type Transaction } from './service-common.js';
@@ -18,7 +18,8 @@ export const signupDetailsSchema = z.object({
 }).strict();
 export type AccountPurpose = 'signup' | 'password_reset';
 export type AccountEmailMessage =
-  | { email: string; purpose: AccountPurpose; token: string }
+  | { email: string; purpose: AccountPurpose; token: string; expiresInHours?: number }
+  | { email: string; purpose: 'application_alert'; studioName: string }
   | { email: string; purpose: 'password_changed' }
   | { email: string; purpose: 'email_change'; token: string }
   | { email: string; purpose: 'email_changed'; newEmail: string }
@@ -31,10 +32,11 @@ export interface AccountEmailDelivery {
 }
 type ActionRow = { id: string; email: string; user_id: string | null; expires_at: Date };
 const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
+const APPROVED_SIGNUP_SECONDS = 7 * 24 * 3600;
 const invalidLink = () => new NotFoundError('ACCOUNT_LINK_INVALID', 'This link has expired or has already been used. Open the email again or request a new link.');
 
 export class AccountService {
-  constructor(private readonly database: Database, private readonly mail: AccountEmailDelivery, private readonly limits: RateLimitProvider, private readonly passwords?: PasswordVerifier) {}
+  constructor(private readonly database: Database, private readonly mail: AccountEmailDelivery, private readonly limits: RateLimitProvider, private readonly passwords?: PasswordVerifier, private readonly signupMode: 'open' | 'approval' = 'open') {}
 
   async request(email: string, purpose: AccountPurpose) {
     const parsed = accountEmailSchema.safeParse(email);
@@ -42,6 +44,23 @@ export class AccountService {
     this.mail.assertConfigured();
     const normalized = accountEmail(parsed.data);
     await this.limits.assertAllowed(`account-email:${normalized}`, 'account-email');
+    if (purpose === 'signup' && this.signupMode === 'approval') {
+      // Same answer whether or not the studio was approved, so this cannot be
+      // used to find out who applied or who was admitted.
+      const approved = await this.database.query("SELECT 1 FROM signup_applications WHERE lower(email) = $1 AND status = 'approved'", [normalized]);
+      if (!approved.rows[0]) return { accepted: true };
+      return this.issue(normalized, purpose, APPROVED_SIGNUP_SECONDS);
+    }
+    return this.issue(normalized, purpose, purpose === 'signup' ? 1800 : 900);
+  }
+
+  /** Send the signup link to an email the operator has approved. Skips the per-email limit; the operator is trusted. */
+  async issueApprovedSignupLink(email: string) {
+    this.mail.assertConfigured();
+    return this.issue(accountEmail(email), 'signup', APPROVED_SIGNUP_SECONDS);
+  }
+
+  private async issue(normalized: string, purpose: AccountPurpose, ttlSeconds: number) {
     const token = randomBytes(32).toString('base64url');
     const id = randomUUID();
     await inTransaction(this.database, async transaction => {
@@ -53,9 +72,9 @@ export class AccountService {
       await transaction.query(
         `INSERT INTO account_action_tokens (id, email, purpose, user_id, token_hash, expires_at)
          VALUES ($1,$2,$3,$4,$5,clock_timestamp() + make_interval(secs => $6))`,
-        [id, normalized, purpose, userId, tokenHash(token), purpose === 'signup' ? 1800 : 900]);
+        [id, normalized, purpose, userId, tokenHash(token), ttlSeconds]);
     });
-    try { await this.mail.send({ email: normalized, purpose, token }); }
+    try { await this.mail.send({ email: normalized, purpose, token, ...(ttlSeconds > 3600 ? { expiresInHours: Math.round(ttlSeconds / 3600) } : {}) }); }
     catch (error) {
       await this.database.query('UPDATE account_action_tokens SET consumed_at = clock_timestamp() WHERE id = $1 AND consumed_at IS NULL', [id]);
       throw error;
@@ -98,6 +117,11 @@ export class AccountService {
     const outcome = await inTransaction(this.database, async transaction => {
       await lockAccountIdentity(transaction, preliminary.email);
       const action = await this.action(data.token, 'signup', transaction, true);
+      if (this.signupMode === 'approval') {
+        // Defence in depth: a link alone is not enough, the studio must still be approved.
+        const approved = await transaction.query("SELECT 1 FROM signup_applications WHERE lower(email) = $1 AND status = 'approved'", [action.email]);
+        if (!approved.rows[0]) throw new ForbiddenError('This studio has not been approved yet.', 'SIGNUP_NOT_APPROVED');
+      }
       const existing = await transaction.query<{ id: string }>('SELECT id FROM users WHERE lower(email) = $1 FOR UPDATE', [action.email]);
       let userId = existing.rows[0]?.id;
       if (userId) {
