@@ -638,7 +638,7 @@ function ClientPhotoViewer({
             <span className="visually-hidden">Previous</span>
           </button>
 
-          <ActionButton
+          {selectionEnabled ? <ActionButton
             busy={selectionSaving}
             confirmed={selectionConfirmed}
             type="button"
@@ -667,7 +667,7 @@ function ClientPhotoViewer({
                       ? "Selected"
                       : "Select photograph"}
             </span>
-          </ActionButton>
+          </ActionButton> : null}
 
           {canSave && onSave ? (
             <ActionButton
@@ -2327,7 +2327,7 @@ function ClientGalleryWorkspace() {
               <Icon icon={Images} />
               <span>{totalPhotos}</span>
             </button>
-            <button
+            {!deliveryIsReleased ? <button
               type="button"
               className="wall-tab"
               aria-pressed={picksOnly}
@@ -2337,7 +2337,7 @@ function ClientGalleryWorkspace() {
             >
               <Icon icon={Heart} />
               <span>{selectedPhotoIds.size}</span>
-            </button>
+            </button> : null}
             {canDownload && totalPhotos > 1 ? (
               <button
                 type="button"
@@ -2474,7 +2474,7 @@ function ClientGalleryWorkspace() {
                       ) : null}
 
                       <div className="photo-action-row">
-                        <ActionButton
+                        {!deliveryIsReleased ? <ActionButton
                           busy={savingPhotoId === photo.photoId}
                           confirmed={choiceFeedback.confirmed === photo.photoId}
                           type="button"
@@ -2500,8 +2500,8 @@ function ClientGalleryWorkspace() {
                                   ? "Selection closed"
                                   : "Select"}
                           </span>
-                        </ActionButton>
-                        <PhotoDownloadButton
+                        </ActionButton> : null}
+                        {canDownload ? <PhotoDownloadButton
                           position={photo.position}
                           disabled={
                             !canDownload ||
@@ -2516,7 +2516,7 @@ function ClientGalleryWorkspace() {
                           onClick={() =>
                             void downloads.downloadSingle(photo.photoId)
                           }
-                        />
+                        /> : null}
                         <button
                           type="button"
                           className="button-ghost photo-request-button"
@@ -2790,7 +2790,7 @@ function ClientGalleryWorkspace() {
         )}
       </div>
 
-      {selectedPhotoIds.size > 0 ? (
+      {!deliveryIsReleased && selectedPhotoIds.size > 0 ? (
         <section
           className="selection-bar"
           aria-live="polite"
