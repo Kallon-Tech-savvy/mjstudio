@@ -8,7 +8,6 @@ import {
   Heart,
   Images,
   ListChecks,
-  Lock,
   MessageSquare,
   Pause,
   Pencil,
@@ -638,7 +637,8 @@ function ClientPhotoViewer({
             <span className="visually-hidden">Previous</span>
           </button>
 
-          {selectionVisible ? <ActionButton
+          {selectionVisible ? (
+            <ActionButton
             busy={selectionSaving}
             confirmed={selectionConfirmed}
             type="button"
@@ -667,7 +667,8 @@ function ClientPhotoViewer({
                       ? "Selected"
                       : "Select photograph"}
             </span>
-          </ActionButton> : null}
+            </ActionButton>
+          ) : null}
 
           {canSave && onSave ? (
             <ActionButton
@@ -1870,7 +1871,6 @@ function ClientGalleryWorkspace() {
   const [selectionStatus, setSelectionStatus] =
     useState<ClientSelection["status"]>("draft");
   const [selectionLimit, setSelectionLimit] = useState<number | null>(null);
-  const [selectionApproved] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -2351,7 +2351,8 @@ function ClientGalleryWorkspace() {
               <Icon icon={Images} />
               <span>{totalPhotos}</span>
             </button>
-            {!deliveryIsReleased ? <button
+            {!deliveryIsReleased ? (
+              <button
               type="button"
               className="wall-tab"
               aria-pressed={picksOnly}
@@ -2361,7 +2362,8 @@ function ClientGalleryWorkspace() {
             >
               <Icon icon={Heart} />
               <span>{selectedPhotoIds.size}</span>
-            </button> : null}
+              </button>
+            ) : null}
             {canDownload && totalPhotos > 1 ? (
               <button
                 type="button"
@@ -2406,7 +2408,11 @@ function ClientGalleryWorkspace() {
         ) : null}
 
         <div className="gallery-summary" aria-live="polite">
-          <strong>{deliveryIsReleased ? `${totalPhotos} final photos` : `${selectedPhotoIds.size} selected`}</strong>
+          <strong>
+            {deliveryIsReleased
+              ? `${totalPhotos} final photos`
+              : `${selectedPhotoIds.size} selected`}
+          </strong>
           <span>
             {deliveryIsReleased
               ? "Your photographer has released these photographs."
@@ -2499,7 +2505,8 @@ function ClientGalleryWorkspace() {
                       ) : null}
 
                       <div className="photo-action-row">
-                        {!deliveryIsReleased ? <ActionButton
+                        {!deliveryIsReleased ? (
+                          <ActionButton
                           busy={savingPhotoId === photo.photoId}
                           confirmed={choiceFeedback.confirmed === photo.photoId}
                           type="button"
@@ -2525,8 +2532,10 @@ function ClientGalleryWorkspace() {
                                   ? "Selection closed"
                                   : "Select"}
                           </span>
-                        </ActionButton> : null}
-                        {canDownload ? <PhotoDownloadButton
+                          </ActionButton>
+                        ) : null}
+                        {canDownload ? (
+                          <PhotoDownloadButton
                           position={photo.position}
                           disabled={
                             !canDownload ||
@@ -2541,7 +2550,8 @@ function ClientGalleryWorkspace() {
                           onClick={() =>
                             void downloads.downloadSingle(photo.photoId)
                           }
-                        /> : null}
+                          />
+                        ) : null}
                         <button
                           type="button"
                           className="button-ghost photo-request-button"
@@ -2707,9 +2717,8 @@ function ClientGalleryWorkspace() {
                 : "General thoughts on this gallery. For edits to a specific frame, open the photo to leave a note."}
             </p>
             {feedbackIntent === "gallery" ? (
-              <div
+              <fieldset
                 className="feedback-sentiment-group"
-                role="group"
                 aria-label="Overall gallery impression"
               >
                 {(
@@ -2734,7 +2743,7 @@ function ClientGalleryWorkspace() {
                     {label}
                   </button>
                 ))}
-              </div>
+              </fieldset>
             ) : null}
             <textarea
               id="gallery-feedback"
