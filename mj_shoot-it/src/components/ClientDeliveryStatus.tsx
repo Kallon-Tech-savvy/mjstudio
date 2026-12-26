@@ -102,15 +102,8 @@ export function ClientDeliveryStatus({
           >
             <Icon icon={Download} size="sm" />
           </button>
-        ) : canDownload || (verified && released) ? (
-          <Link
-            className="primary-button icon-only-button"
-            to={`/client/gallery/${galleryId}/delivery`}
-            aria-label={canDownload ? "Save final photos" : "View final photos"}
-            title={canDownload ? "Save final photos" : "View final photos"}
-          >
-            <Icon icon={canDownload ? Download : Eye} size="sm" />
-          </Link>
+        ) : verified && released ? (
+          <p className="muted">Your final photographs are shown above.</p>
         ) : null}
         {error ? (
           <button
