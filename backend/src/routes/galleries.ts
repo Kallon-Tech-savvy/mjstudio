@@ -161,6 +161,10 @@ export function galleriesRouter(services: ApplicationServices) {
     try { const { galleryId } = parseInput(galleryParamSchema, req.params); res.set('Cache-Control', 'no-store').json(successEnvelope(await services.galleryAccess.downloadSummary(req.user!, galleryId))); }
     catch (error) { next(error); }
   });
+  router.get('/:galleryId/access/download-history', auth, async (req: AuthenticatedRequest, res, next) => {
+    try { const { galleryId } = parseInput(galleryParamSchema, req.params); res.set('Cache-Control', 'no-store').json(collectionEnvelope(await services.galleryAccess.downloadHistory(req.user!, galleryId))); }
+    catch (error) { next(error); }
+  });
   router.post('/:galleryId/access/shared', auth, async (req: AuthenticatedRequest, res, next) => {
     try {
       const { galleryId } = parseInput(galleryParamSchema, req.params); requireJsonBody(req.body);
