@@ -324,9 +324,11 @@ export function StudioPhotoList({
   onCheck,
   onRemove,
   onOpenPhoto,
+  emptyMessage = "{emptyMessage}",
 }: {
   photos: PhotoRecord[];
   busy?: boolean;
+  emptyMessage?: string;
   onCheck?: (photo: PhotoRecord) => void;
   onRemove?: (photo: PhotoRecord) => void;
   onOpenPhoto?: (photo: PhotoRecord) => void;
