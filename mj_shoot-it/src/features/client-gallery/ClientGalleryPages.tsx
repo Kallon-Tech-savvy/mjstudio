@@ -2244,9 +2244,9 @@ function ClientGalleryWorkspace() {
       setFeedbackSentiment(null);
       setIsFeedbackOpen(false);
       requestAnimationFrame(
-          () =>
-            activeGallery.current && document.getElementById(openerId)?.focus(),
-        );
+        () =>
+          activeGallery.current && document.getElementById(openerId)?.focus(),
+      );
       setFeedbackStatus(
         submittedIntent === "enquiry"
           ? "Enquiry received. Your photographer will follow up to confirm availability."
