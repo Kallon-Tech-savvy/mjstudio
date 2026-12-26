@@ -38,8 +38,15 @@ export function describeAccessEvent(event: AccessHistoryEvent): string {
   switch (event.eventType) {
     case "client_access_issued":
       return `${who} created the client link (${permissionLabel(event.details.permission)}).`;
-    case "client_access_replaced":
-      return `${who} replaced the client link and PIN (${permissionLabel(event.details.permission)}). The old link stopped working.`;
+    case "client_access_replaced": {
+      const previous = event.details.oldPermission;
+      const next = event.details.newPermission ?? event.details.permission;
+      const change =
+        previous === "view" || previous === "view_download"
+          ? `from ${permissionLabel(previous)} to ${permissionLabel(next)}`
+          : `with ${permissionLabel(next)}`;
+      return `${who} replaced the client link and PIN, changing permission ${change}. The old link stopped working.`;
+    }
     case "client_access_revoked":
       return `${who} turned off the client link.`;
     case "client_access_expired":
