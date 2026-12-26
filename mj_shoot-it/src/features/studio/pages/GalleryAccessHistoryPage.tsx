@@ -57,7 +57,7 @@ export default function GalleryAccessHistoryPage() {
     };
   }, [galleryId, navigate]);
 
-  if (loading) return <LoadingScreen />;
+  if (loading) return <LoadingScreen label="Loading gallery access history" />;
   if (!galleryId || !gallery) {
     return (
       <StudioShell user={user}>
