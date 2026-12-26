@@ -9,7 +9,9 @@ import {
   Images,
   ListChecks,
   Lock,
+  Maximize,
   MessageSquare,
+  Minimize,
   Pause,
   Pencil,
   Play,
@@ -26,6 +28,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { ActionButton } from "@/components/ActionButton";
 import { ClientDeliveryStatus } from "@/components/ClientDeliveryStatus";
@@ -41,6 +44,7 @@ import {
   ApiError,
   type ClientDeliveryResponse,
   type ClientPhoto,
+  type ClientPhotoDetail,
   type ClientSelection,
   createGalleryFeedback,
   createPhotoFeedback,
@@ -65,7 +69,7 @@ import { useRetryableLoad } from "@/lib/use-retryable-load";
 import { useSuccessFeedback } from "@/lib/use-success-feedback";
 import { PortfolioConsentControl } from "./PortfolioConsentControl";
 import { distributeIntoColumns, useColumnCount } from "./photo-wall";
-import { useViewerGestures } from "./viewer-gestures";
+import { usePhotoSwipe } from "./use-photoswipe";
 
 function ClientAccessPage() {
   useEffect(() => {
@@ -376,46 +380,74 @@ function ClientPhotoViewer({
   }, []);
   const [feedbackStatus, setFeedbackStatus] = useState("");
 
-  // Darkroom view: controls fade when idle and return on any touch, move or key.
-  const [idle, setIdle] = useState(false);
-  useEffect(() => {
-    let timer = 0;
-    const wake = () => {
-      setIdle(false);
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => setIdle(true), 3000);
-    };
-    const events = ["pointermove", "pointerdown", "keydown", "focusin"];
-    for (const name of events) window.addEventListener(name, wake);
-    wake();
-    return () => {
-      window.clearTimeout(timer);
-      for (const name of events) window.removeEventListener(name, wake);
-    };
-  }, []);
-
-  const currentIndex = photos.findIndex((item) => item.photoId === photoId);
-  const previousPhoto = currentIndex > 0 ? photos[currentIndex - 1] : null;
-  const nextPhoto =
-    currentIndex >= 0 && currentIndex < photos.length - 1
-      ? photos[currentIndex + 1]
-      : null;
   const isSelected = selectedPhotoIds.has(photoId);
-  const canAdvance = Boolean(nextPhoto) || hasMorePhotos;
-  const previousPhotoId = previousPhoto?.photoId;
-
-  const handleNext = useCallback(async () => {
-    if (sendLock.current || selectionSaving) return;
-    if (nextPhoto) {
-      onNavigate(nextPhoto.photoId);
-      return;
+  const detailRequests = useRef(new Map<string, Promise<ClientPhotoDetail>>());
+  const loadDetail = useCallback(
+    (id: string, fresh = false) => {
+      if (fresh) detailRequests.current.delete(id);
+      let request = detailRequests.current.get(id);
+      if (!request) {
+        request = getClientPhoto(galleryId, id);
+        detailRequests.current.set(id, request);
+        request.catch(() => detailRequests.current.delete(id));
+      }
+      return request;
+    },
+    [galleryId],
+  );
+  const busyRef = useRef(false);
+  busyRef.current = isFeedbackSubmitting || selectionSaving;
+  const [failedPhotoId, setFailedPhotoId] = useState<string | null>(null);
+  const {
+    host,
+    pswp,
+    index: currentIndex,
+    retry,
+  } = usePhotoSwipe({
+    photos,
+    startPhotoId: photoId,
+    hasMorePhotos,
+    loadPreview: async (id, fresh) => (await loadDetail(id, fresh)).preview,
+    onImageFailed: setFailedPhotoId,
+    onImageRecovered: (id) =>
+      setFailedPhotoId((current) => (current === id ? null : current)),
+    onLoadMore: () => void onLoadMore(),
+    onChange: onNavigate,
+    onClose,
+    isBusy: () => busyRef.current,
+  });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: arrows are rebuilt when the slide changes, so the busy state is applied again
+  useEffect(() => {
+    const busy = isFeedbackSubmitting || selectionSaving;
+    for (const button of pswp?.template?.querySelectorAll<HTMLButtonElement>(
+      ".pswp__button--arrow, .pswp__button--close, .pswp__button--zoom",
+    ) ?? [])
+      if (busy) button.setAttribute("aria-disabled", "true");
+      else button.removeAttribute("aria-disabled");
+    // PhotoSwipe cannot veto a close, so every way of closing is switched off
+    // while a choice or note is being sent.
+    if (pswp) {
+      pswp.options.escKey = !busy;
+      pswp.options.closeOnVerticalDrag = !busy;
+      pswp.options.pinchToClose = !busy;
+      pswp.options.bgClickAction = busy ? false : "close";
     }
-    if (hasMorePhotos) {
-      const firstNewPhotoId = await onLoadMore();
-      if (firstNewPhotoId && mounted.current && !sendLock.current)
-        onNavigate(firstNewPhotoId);
-    }
-  }, [hasMorePhotos, nextPhoto, onLoadMore, onNavigate, selectionSaving]);
+  }, [pswp, isFeedbackSubmitting, selectionSaving, currentIndex]);
+  const fullscreenSupported =
+    typeof document !== "undefined" && document.fullscreenEnabled;
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  useEffect(() => {
+    const sync = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+  const thumbStrip = useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll the active thumbnail into view when the slide changes
+  useEffect(() => {
+    thumbStrip.current
+      ?.querySelector<HTMLElement>("[aria-current='true']")
+      ?.scrollIntoView?.({ block: "nearest", inline: "center" });
+  }, [currentIndex, host]);
 
   useEffect(() => {
     let active = true;
@@ -423,8 +455,7 @@ function ClientPhotoViewer({
     setError("");
     setFeedbackError("");
     setFeedbackStatus("");
-
-    void getClientPhoto(galleryId, photoId)
+    loadDetail(photoId)
       .then((result) => {
         if (active) setPhoto(result);
       })
@@ -436,44 +467,10 @@ function ClientPhotoViewer({
               : "Unable to open photograph.",
           );
       });
-
     return () => {
       active = false;
     };
-  }, [galleryId, photoId]);
-
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (sendLock.current || selectionSaving) return;
-      if (
-        event.target instanceof HTMLElement &&
-        event.target.closest("input, textarea, select, [contenteditable]")
-      )
-        return;
-      if (event.key === "ArrowLeft" && previousPhotoId) {
-        event.preventDefault();
-        onNavigate(previousPhotoId);
-      } else if (event.key === "ArrowRight" && canAdvance) {
-        event.preventDefault();
-        void handleNext();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [canAdvance, handleNext, onNavigate, previousPhotoId, selectionSaving]);
-
-  const gestures = useViewerGestures({
-    disabled: isFeedbackSubmitting || selectionSaving || sendLock.current,
-    resetKey: photoId,
-    onNext: () => {
-      if (canAdvance) void handleNext();
-    },
-    onPrevious: () => {
-      if (previousPhoto) onNavigate(previousPhoto.photoId);
-    },
-    onClose,
-  });
+  }, [photoId, loadDetail]);
 
   const handlePhotoFeedback = async () => {
     if (!feedback.trim() || sendLock.current || selectionSaving) return;
@@ -511,115 +508,81 @@ function ClientPhotoViewer({
     }
   };
 
-  if (error) {
-    return (
-      <ModalDialog
-        className="viewer-backdrop"
-        label="Photograph viewer"
-        onRequestClose={onClose}
-        closeDisabled={isFeedbackSubmitting || selectionSaving}
-      >
-        <div
-          className={`viewer-panel${isFeedbackOpen ? " is-writing-note" : ""}`}
+  if (!host) return null;
+
+  return createPortal(
+    <>
+      <div className="client-pswp-top">
+        <span className="viewer-count">
+          {currentIndex + 1} of {totalPhotos}
+        </span>
+        {photo?.recommended ? (
+          <span className="viewer-recommended">
+            <Icon icon={Star} size="sm" label="Recommended" />
+          </span>
+        ) : null}
+        {fullscreenSupported ? (
+          <button
+            type="button"
+            className="client-pswp-button"
+            aria-label={isFullscreen ? "Exit full screen" : "Full screen"}
+            title={isFullscreen ? "Exit full screen" : "Full screen"}
+            onClick={() => {
+              if (document.fullscreenElement) void document.exitFullscreen();
+              else void pswp?.template?.requestFullscreen?.();
+            }}
+          >
+            <Icon icon={isFullscreen ? Minimize : Maximize} />
+          </button>
+        ) : null}
+      </div>
+
+      {error ? (
+        <div className="error-box client-pswp-error" role="alert">
+          {error}
+        </div>
+      ) : null}
+      {failedPhotoId === photoId && !error ? (
+        <div className="client-pswp-failed">
+          <span role="alert">This photograph couldn’t be loaded.</span>
+          <button
+            type="button"
+            className="button-ghost"
+            onClick={() => retry(photoId)}
+          >
+            Retry photograph
+          </button>
+        </div>
+      ) : null}
+
+      <div className="client-pswp-bottom">
+        <nav
+          className="client-pswp-thumbs"
+          ref={thumbStrip}
+          aria-label="Photograph thumbnails"
         >
-          <div className="viewer-toolbar">
-            <span>Unable to open photograph</span>
+          {photos.map((item, itemIndex) => (
             <button
               type="button"
-              className="viewer-close"
+              key={item.photoId}
+              className="client-pswp-thumb"
+              aria-label={`Go to photograph ${itemIndex + 1}`}
+              aria-current={itemIndex === currentIndex ? "true" : undefined}
               disabled={isFeedbackSubmitting || selectionSaving}
-              onClick={onClose}
+              onClick={() => pswp?.goTo(itemIndex)}
             >
-              <span title="Close">
-                <Icon icon={X} />
-              </span>
-              <span className="visually-hidden">Close</span>
-            </button>
-          </div>
-          <div className="viewer-error">
-            <div className="error-box" role="alert">
-              {error}
-            </div>
-          </div>
-        </div>
-      </ModalDialog>
-    );
-  }
-
-  return (
-    <ModalDialog
-      className="viewer-backdrop"
-      label="Photograph viewer"
-      onRequestClose={onClose}
-      closeDisabled={isFeedbackSubmitting || selectionSaving}
-    >
-      <button
-        type="button"
-        className="viewer-dismiss"
-        tabIndex={-1}
-        disabled={isFeedbackSubmitting || selectionSaving}
-        aria-label="Close photograph viewer"
-        onClick={onClose}
-      />
-      <div
-        className={`viewer-panel is-darkroom${isFeedbackOpen ? " is-writing-note" : ""}${idle && !isFeedbackOpen ? " is-idle" : ""}`}
-      >
-        <div className="viewer-toolbar">
-          <div>
-            <span className="viewer-count">
-              {currentIndex >= 0 ? currentIndex + 1 : "…"} of {totalPhotos}
-            </span>
-            {photo?.recommended ? (
-              <span className="viewer-recommended">Recommended</span>
-            ) : null}
-          </div>
-          <button
-            type="button"
-            className="viewer-close"
-            disabled={isFeedbackSubmitting || selectionSaving}
-            onClick={onClose}
-          >
-            <span title="Close">
-              <Icon icon={X} />
-            </span>
-            <span className="visually-hidden">Close</span>
-          </button>
-        </div>
-
-        <div
-          className={`viewer-image-wrap${gestures.zoomed ? " is-zoomed" : ""}`}
-          {...gestures.handlers}
-        >
-          {photo ? (
-            <div className="viewer-zoom" style={gestures.imageStyle}>
-              <ClientPhotoImage
-                key={`${galleryId}:${photoId}:${photo.preview.url}`}
-                galleryId={galleryId}
-                photoId={photoId}
-                representation={photo.preview}
-                variant="preview"
-                alt={`Photograph ${photo.position + 1} from this gallery`}
+              <img
+                src={item.thumbnail.url}
+                alt=""
+                loading="lazy"
+                draggable={false}
+                className="protected-image"
               />
-            </div>
-          ) : (
-            <div className="viewer-loading">Loading photograph…</div>
-          )}
-        </div>
+            </button>
+          ))}
+        </nav>
 
         <nav className="viewer-controls" aria-label="Photograph controls">
-          <button
-            type="button"
-            className="viewer-nav viewer-nav-previous"
-            onClick={() => previousPhoto && onNavigate(previousPhoto.photoId)}
-            disabled={!previousPhoto || isFeedbackSubmitting || selectionSaving}
-            aria-label="Previous photograph"
-          >
-            <span title="Previous">
-              <Icon icon={ChevronLeft} />
-            </span>
-            <span className="visually-hidden">Previous</span>
-          </button>
-
           <ActionButton
             busy={selectionSaving}
             confirmed={selectionConfirmed}
@@ -673,19 +636,6 @@ function ClientPhotoViewer({
             </ActionButton>
           ) : null}
 
-          <button
-            type="button"
-            className="viewer-nav viewer-nav-next"
-            onClick={() => void handleNext()}
-            disabled={!canAdvance || isFeedbackSubmitting || selectionSaving}
-            aria-label="Next photograph"
-          >
-            <span title="Next">
-              <Icon icon={ChevronRight} />
-            </span>
-            <span className="visually-hidden">Next</span>
-          </button>
-
           <ActionButton
             busy={isFeedbackSubmitting}
             confirmed={Boolean(noteFeedback.confirmed)}
@@ -698,10 +648,17 @@ function ClientPhotoViewer({
             }}
             disabled={!photo || isFeedbackSubmitting || selectionSaving}
           >
-            {isFeedbackOpen ? "Close note" : "Leave a note"}
+            <span title={isFeedbackOpen ? "Close note" : "Leave a note"}>
+              <Icon icon={MessageSquare} />
+            </span>
+            <span className="visually-hidden">
+              {isFeedbackOpen ? "Close note" : "Leave a note"}
+            </span>
           </ActionButton>
         </nav>
+      </div>
 
+      <div className="client-pswp-messages">
         {actionError ? (
           <p className="error-box" role="alert">
             {actionError}
@@ -798,7 +755,8 @@ function ClientPhotoViewer({
           </output>
         ) : null}
       </div>
-    </ModalDialog>
+    </>,
+    host,
   );
 }
 

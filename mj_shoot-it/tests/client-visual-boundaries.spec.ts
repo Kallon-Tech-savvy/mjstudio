@@ -158,11 +158,11 @@ for (const width of [320, 390, 768, 1440]) {
       await noOverflow();
       expect(
         await dialog
-          .locator(".viewer-panel")
+          .locator(".client-pswp-host")
           .evaluate((panel) => panel.scrollWidth <= panel.clientWidth + 1),
       ).toBe(true);
       const helperContrast = await dialog
-        .locator(".viewer-panel")
+        .locator(".viewer-feedback")
         .evaluate((panel) => {
           const help = panel.querySelector(".field-help");
           if (!help) return 0;

@@ -509,144 +509,209 @@
   padding-left: 24px !important;
 }
 
-/* Darkroom viewer: black surround, the photograph edge to edge, controls on top. */
-.viewer-backdrop {
-  padding: 0 !important;
-  background: #000 !important;
+/* PhotoSwipe viewer: the app's own controls sit over the photograph. */
+.pswp {
+  --pswp-bg: #000;
+  z-index: 1000;
 }
-.viewer-backdrop .viewer-panel.is-darkroom {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100dvh;
-  max-width: none;
-  max-height: none;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  background: #000;
-  color: #fff;
-  overflow: hidden;
-}
-.viewer-backdrop .is-darkroom .viewer-image-wrap {
+.pswp .client-pswp-host.client-pswp-host {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  max-height: none;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: #000;
-}
-.viewer-backdrop
-  .is-darkroom
-  .viewer-image-wrap
-  :is(.viewer-zoom, .viewer-zoom > *) {
-  width: 100%;
-  height: 100%;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-.viewer-backdrop .is-darkroom .viewer-image-wrap img {
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  max-height: none;
-  object-fit: contain;
-  border-radius: 0;
-  box-shadow: none;
-}
-.viewer-backdrop .is-darkroom :is(.viewer-toolbar, .viewer-controls) {
-  position: absolute;
-  left: 0;
-  right: 0;
-  z-index: 3;
-  margin: 0;
-  border: 0;
-  background: transparent;
+  z-index: 10;
+  pointer-events: none !important;
   color: #fff;
   transition: opacity 0.25s;
 }
-.viewer-backdrop .is-darkroom .viewer-toolbar {
-  top: 0;
-  padding: max(12px, env(safe-area-inset-top)) 16px 12px;
+.pswp:not(.pswp--ui-visible) .client-pswp-host {
+  opacity: 0;
 }
-.viewer-backdrop .is-darkroom .viewer-controls {
+.pswp:not(.pswp--ui-visible) .client-pswp-host * {
+  pointer-events: none !important;
+}
+.client-pswp-host :is(button, a, input, textarea, select, label) {
+  pointer-events: auto;
+}
+.client-pswp-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 120px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: max(8px, env(safe-area-inset-top)) 12px 8px;
+  text-shadow: 0 1px 3px #000;
+}
+.client-pswp-top .client-pswp-button {
+  margin-left: auto;
+}
+.client-pswp-button,
+.client-pswp-host .viewer-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  cursor: pointer;
+}
+.client-pswp-host .viewer-select.is-selected svg {
+  fill: currentColor;
+}
+.client-pswp-host button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.client-pswp-host .viewer-controls button:disabled {
+  opacity: 0.35;
+}
+.client-pswp-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
   bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px max(12px, env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.7));
+}
+.client-pswp-thumbs {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 4px;
+}
+.client-pswp-thumb {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: #222;
+  overflow: hidden;
+  opacity: 0.6;
+  cursor: pointer;
+}
+.client-pswp-thumb[aria-current="true"] {
+  border-color: #fff;
+  opacity: 1;
+}
+.client-pswp-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.client-pswp-host .viewer-controls {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 4px 8px;
-  padding: 12px 12px max(16px, env(safe-area-inset-bottom));
-}
-.viewer-backdrop .is-darkroom :is(.viewer-toolbar, .viewer-controls) button {
-  flex: 0 0 auto;
-  width: 48px;
-  min-height: 48px;
+  gap: 4px 12px;
+  margin: 0;
   padding: 0;
-  border: 0;
   background: transparent;
-  box-shadow: none;
-  color: #fff;
-  filter: drop-shadow(0 1px 3px #000);
+  border: 0;
 }
-.viewer-backdrop .is-darkroom button:focus-visible {
-  outline: 2px solid #fff;
-}
-.viewer-backdrop .is-darkroom .viewer-controls button:disabled {
-  opacity: 0.3;
-}
-.viewer-backdrop .is-darkroom .viewer-select.is-selected svg {
-  fill: currentColor;
-}
-.viewer-backdrop .is-darkroom.is-idle :is(.viewer-toolbar, .viewer-controls) {
-  opacity: 0;
-  pointer-events: none;
-}
-.viewer-backdrop
-  .is-darkroom.is-idle
-  > :not(
-    .viewer-image-wrap,
-    .viewer-toolbar,
-    .viewer-controls,
-    [role="alert"]
-  ) {
-  opacity: 0;
-  pointer-events: none;
-}
-.viewer-backdrop
-  .is-darkroom
-  > :not(.viewer-image-wrap, .viewer-toolbar, .viewer-controls) {
+.client-pswp-messages {
   position: absolute;
-  z-index: 4;
   left: 50%;
-  bottom: 88px;
+  bottom: 150px;
   translate: -50% 0;
+  display: grid;
+  gap: 8px;
   width: min(92vw, 30rem);
-  max-height: 60dvh;
+  max-height: 55dvh;
   overflow-y: auto;
-  background: rgba(0, 0, 0, 0.82);
-  color: #fff;
+  pointer-events: none;
 }
-.viewer-backdrop .is-darkroom > output.action-feedback {
-  bottom: auto;
-  top: 72px;
-  width: auto;
+.client-pswp-messages > * {
+  pointer-events: auto;
 }
-.viewer-backdrop .is-darkroom > .viewer-feedback {
-  padding: 16px;
+.client-pswp-messages :is(.viewer-feedback, output, .error-box) {
+  padding: 12px 16px;
   border-radius: 12px;
-}
-.viewer-backdrop .is-darkroom .viewer-feedback :is(label, p) {
+  background: rgba(0, 0, 0, 0.85);
   color: #fff;
+}
+.client-pswp-messages .viewer-feedback :is(label, p) {
+  color: #fff;
+}
+.client-pswp-error {
+  position: absolute;
+  top: 56px;
+  left: 12px;
+  right: 12px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .viewer-backdrop .is-darkroom * {
+  .client-pswp-host {
     transition: none;
   }
+}
+.client-pswp-failed {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  padding: 16px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.85);
+  color: #fff;
+  text-align: center;
+}
+.client-pswp-failed button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid #fff;
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+}
+.client-pswp-failed {
+  pointer-events: auto;
+}
+.client-pswp-messages,
+.client-pswp-messages .viewer-feedback {
+  min-width: 0;
+  box-sizing: border-box;
+}
+.client-pswp-messages .viewer-feedback {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.client-pswp-messages
+  :is(textarea, select, .viewer-feedback-input, .viewer-feedback label) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.client-pswp-messages textarea {
+  min-height: 96px;
+}
+.client-pswp-messages .viewer-feedback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.client-pswp-messages .field-help {
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+.pswp .pswp__button[aria-disabled="true"] {
+  opacity: 0.3;
+  cursor: default;
 }
