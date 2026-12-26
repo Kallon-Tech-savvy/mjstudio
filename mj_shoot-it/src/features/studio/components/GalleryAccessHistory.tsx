@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   type AccessHistoryEvent,
   ApiError,
+  type GalleryAccessSummary as GalleryAccessRecord,
   type GalleryDownloadSummary,
+  getGalleryAccess,
   getGalleryDownloadSummary,
   listAccessHistory,
 } from "@/lib/api";
@@ -10,21 +13,14 @@ import {
 const permissionLabel = (value: unknown) =>
   value === "view_download" ? "view and download" : "view only";
 
-/** One plain sentence per recorded event. Never shows credentials. */
 const shareChannelLabel = (channel: unknown) => {
   switch (channel) {
-    case "whatsapp":
-      return "opened a WhatsApp message with the client link";
-    case "text_message":
-      return "opened a text message with the client link";
-    case "email_draft":
-      return "opened an email draft with the client link";
-    case "native_share":
-      return "opened the device share sheet with the client link";
-    case "qr_code":
-      return "showed the client link as a QR code";
-    default:
-      return "copied the client link";
+    case "whatsapp": return "opened a WhatsApp message with the client link";
+    case "text_message": return "opened a text message with the client link";
+    case "email_draft": return "opened an email draft with the client link";
+    case "native_share": return "opened the device share sheet with the client link";
+    case "qr_code": return "showed the client link as a QR code";
+    default: return "copied the client link";
   }
 };
 
@@ -55,107 +51,130 @@ export function describeAccessEvent(event: AccessHistoryEvent): string {
   }
 }
 
-/** One plain sentence about downloads. Counts only; never who or which device. */
+/** Download reporting is aggregate-only: never identifies a client or device. */
 export function describeDownloads(summary: GalleryDownloadSummary): string {
   if (summary.totalDownloads === 0) return "Nothing has been downloaded yet.";
   const photos = `${summary.distinctPhotos} of ${summary.photoCount} photo${summary.photoCount === 1 ? "" : "s"}`;
-  const recent =
-    summary.downloadsLast24Hours > 0
-      ? ` ${summary.downloadsLast24Hours} download${summary.downloadsLast24Hours === 1 ? "" : "s"} in the last 24 hours.`
-      : "";
+  const recent = summary.downloadsLast24Hours > 0
+    ? ` ${summary.downloadsLast24Hours} download${summary.downloadsLast24Hours === 1 ? "" : "s"} in the last 24 hours.`
+    : "";
   return `The client has downloaded ${photos}.${recent}`;
 }
 
 const isSummary = (value: unknown): value is GalleryDownloadSummary =>
-  typeof value === "object" &&
-  value !== null &&
+  typeof value === "object" && value !== null &&
   typeof (value as GalleryDownloadSummary).totalDownloads === "number" &&
   typeof (value as GalleryDownloadSummary).distinctPhotos === "number" &&
   typeof (value as GalleryDownloadSummary).photoCount === "number";
 
 const when = (value: string) =>
   new Date(value).toLocaleString(undefined, {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
+    day: "numeric", month: "short", year: "numeric",
+    hour: "2-digit", minute: "2-digit",
   });
 
-/**
- * Access history for the gallery owner. The server decides who may read it;
- * for everyone else this renders nothing.
- */
-export function GalleryAccessHistory({
+/** Compact overview only; the complete audit trail lives on its own page. */
+export function GalleryAccessSummary({
   galleryId,
   refreshKey,
 }: {
   galleryId?: string;
   refreshKey?: unknown;
 }) {
-  const [events, setEvents] = useState<AccessHistoryEvent[] | null>(null);
-  const [error, setError] = useState("");
-  const [downloads, setDownloads] = useState<GalleryDownloadSummary | null>(
-    null,
-  );
+  const [access, setAccess] = useState<GalleryAccessRecord[] | null>(null);
+  const [downloads, setDownloads] = useState<GalleryDownloadSummary | null>(null);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: refreshKey reloads after access changes.
   useEffect(() => {
     if (!galleryId) return;
     let active = true;
+    getGalleryAccess(galleryId)
+      .then((items) => active && setAccess(items))
+      .catch(() => active && setAccess(null));
+    getGalleryDownloadSummary(galleryId)
+      .then((summary) => active && isSummary(summary) && setDownloads(summary))
+      .catch(() => active && setDownloads(null));
+    return () => { active = false; };
+  }, [galleryId, refreshKey]);
+
+  if (!galleryId) return null;
+  const now = Date.now();
+  const activeLinks = access?.filter((item) =>
+    !item.revokedAt && (!item.expiresAt || new Date(item.expiresAt).getTime() > now)
+  ) ?? [];
+  const permissions = activeLinks.length === 0
+    ? "No active client links"
+    : `${activeLinks.filter((item) => item.permission === "view_download").length} view + download · ${activeLinks.filter((item) => item.permission === "view").length} view only`;
+
+  return (
+    <section className="panel gallery-access-summary" aria-labelledby="gallery-access-summary-heading">
+      <div className="panel-header compact-header">
+        <div>
+          <h2 id="gallery-access-summary-heading">Access overview</h2>
+          <p className="muted">{access === null ? "Access details unavailable" : `${activeLinks.length} active client ${activeLinks.length === 1 ? "link" : "links"} · ${permissions}`}</p>
+        </div>
+        <Link className="tiny-link" to={`/photographer/galleries/${encodeURIComponent(galleryId)}/access-history`}>
+          View access history
+        </Link>
+      </div>
+      {downloads ? (
+        <p className="muted" data-testid="download-summary">
+          {describeDownloads(downloads)}
+          {downloads.lastDownloadedAt ? ` Last download ${when(downloads.lastDownloadedAt)}.` : ""}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+/** Full access audit page section. Server authorization remains authoritative. */
+export function GalleryAccessHistory({ galleryId }: { galleryId?: string }) {
+  const [events, setEvents] = useState<AccessHistoryEvent[] | null>(null);
+  const [error, setError] = useState("");
+  const [downloads, setDownloads] = useState<GalleryDownloadSummary | null>(null);
+
+  useEffect(() => {
+    if (!galleryId) return;
+    let active = true;
+    setEvents(null);
+    setError("");
     listAccessHistory(galleryId)
-      .then((items) => {
-        if (active && Array.isArray(items)) setEvents(items);
-      })
+      .then((items) => { if (active && Array.isArray(items)) setEvents(items); })
       .catch((caught) => {
         if (!active) return;
         if (caught instanceof ApiError && [403, 404].includes(caught.status)) {
-          setEvents(null);
+          setEvents([]);
+          setError("You do not have permission to view this gallery's access history.");
           return;
         }
         setError("Access history could not be loaded.");
       });
-    // Optional extra: a failure here never hides the history.
     getGalleryDownloadSummary(galleryId)
-      .then((summary) => {
-        if (active && isSummary(summary)) setDownloads(summary);
-      })
+      .then((summary) => { if (active && isSummary(summary)) setDownloads(summary); })
       .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [galleryId, refreshKey]);
+    return () => { active = false; };
+  }, [galleryId]);
 
-  if (!galleryId || (events === null && !error)) return null;
-
+  if (!galleryId) return null;
   return (
-    <section
-      id="access-history"
-      className="panel"
-      aria-labelledby="access-history-heading"
-    >
-      <h2 id="access-history-heading">Who changed access</h2>
+    <section id="access-history" className="panel" aria-labelledby="access-history-heading">
+      <h2 id="access-history-heading">Access activity</h2>
       {downloads ? (
         <p className="muted" data-testid="download-summary">
           {describeDownloads(downloads)}
-          {downloads.lastDownloadedAt
-            ? ` Last download ${when(downloads.lastDownloadedAt)}.`
-            : ""}
+          {downloads.lastDownloadedAt ? ` Last download ${when(downloads.lastDownloadedAt)}.` : ""}
         </p>
       ) : null}
-      {error ? (
-        <output className="muted">{error}</output>
-      ) : events && events.length === 0 ? (
-        <p className="muted">Nothing has been recorded for this gallery yet.</p>
-      ) : (
+      {error ? <output className="muted" role="status">{error}</output> :
+        events === null ? <p className="muted">Loading access history…</p> :
+        events.length === 0 ? <p className="muted">No access changes have been recorded for this gallery yet.</p> :
         <ol className="plain-list">
-          {events?.map((event) => (
+          {events.map((event) => (
             <li key={event.id}>
-              <time dateTime={event.occurredAt}>{when(event.occurredAt)}</time>{" "}
-              · {describeAccessEvent(event)}
+              <time dateTime={event.occurredAt}>{when(event.occurredAt)}</time>{" "}· {describeAccessEvent(event)}
             </li>
           ))}
         </ol>
-      )}
+      }
     </section>
   );
 }
