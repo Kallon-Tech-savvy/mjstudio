@@ -121,11 +121,18 @@ describe('client access history', () => {
     expect(summary).toMatchObject({ totalDownloads: 3, distinctPhotos: 2, downloadsLast24Hours: 2, photoCount: 3 });
     expect(summary.lastDownloadedAt).toBeInstanceOf(Date);
     expect(Object.keys(summary).sort()).toEqual(['distinctPhotos', 'downloadsLast24Hours', 'lastDownloadedAt', 'photoCount', 'totalDownloads']);
+    const history = await access.downloadHistory(owner.actor, galleryId);
+    expect(history).toHaveLength(3);
+    expect(history.map((item) => item.filename)).toEqual(['p1.jpg', 'p0.jpg', 'p0.jpg']);
+    expect(history[0].downloadedAt).toBeInstanceOf(Date);
+    expect(Object.keys(history[0]).sort()).toEqual(['downloadedAt', 'filename', 'id']);
 
     const editor = await person(studioId, 'photographer', 'Eddie Editor');
     await members.grant(owner.actor, galleryId, { userId: editor.userId, role: 'collaborator' });
     await expect(access.downloadSummary(editor.actor, galleryId)).rejects.toMatchObject({ statusCode: 403 });
+    await expect(access.downloadHistory(editor.actor, galleryId)).rejects.toMatchObject({ statusCode: 403 });
     const other = await setup();
     await expect(access.downloadSummary(other.owner.actor, galleryId)).rejects.toMatchObject({ code: 'GALLERY_NOT_FOUND' });
+    await expect(access.downloadHistory(other.owner.actor, galleryId)).rejects.toMatchObject({ code: 'GALLERY_NOT_FOUND' });
   });
 });
