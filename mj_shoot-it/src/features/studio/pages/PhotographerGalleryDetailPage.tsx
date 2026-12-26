@@ -1619,7 +1619,11 @@ function PhotographerGalleryWorkspace() {
         <section
           id="saved-photos"
           tabIndex={-1}
-          aria-label="Saved photographs"
+          aria-label={
+            photoFilters.selection === "unselected"
+              ? "Unselected photographs"
+              : "Saved photographs"
+          }
           aria-busy={Boolean(checkingUploadId)}
         >
           <h2>
