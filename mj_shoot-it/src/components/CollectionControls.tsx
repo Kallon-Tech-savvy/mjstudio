@@ -14,6 +14,7 @@ type Props = { busy?: boolean } & (
   | {
       kind: "studioPhotos";
       value: PhotoFilters;
+      allowUnselected?: boolean;
       onApply: (filters: PhotoFilters) => void;
     }
   | {
@@ -41,16 +42,25 @@ export function CollectionControls(props: Props) {
         ? (props.value.status ?? "all")
         : "all",
   );
+  const [selection, setSelection] = useState<"all" | "unselected">(
+    props.kind === "studioPhotos" ? (props.value.selection ?? "all") : "all",
+  );
+  useEffect(() => {
+    if (props.kind === "studioPhotos")
+      setSelection(props.value.selection ?? "all");
+  }, [props.kind === "studioPhotos" ? props.value.selection : undefined]);
 
   function apply(clear = false) {
     if (props.busy) return;
     const q = clear ? "" : query.trim();
     const order = clear ? (gallery ? "newest" : "position") : sort;
     const state = clear ? "all" : status;
+    const photoSelection = clear ? "all" : selection;
     if (clear) {
       setQuery("");
       setSort(order);
       setStatus("all");
+      setSelection("all");
     }
     if (props.kind === "galleries")
       props.onApply({
@@ -63,6 +73,7 @@ export function CollectionControls(props: Props) {
         q,
         sort: order as PhotoFilters["sort"],
         status: state as PhotoFilters["status"],
+        selection: photoSelection,
       });
     else props.onApply({ q, sort: order as ClientPhotoFilters["sort"] });
   }
@@ -70,6 +81,7 @@ export function CollectionControls(props: Props) {
   const hasActiveFilters =
     Boolean(props.value.q) ||
     ("status" in props.value && props.value.status !== "all") ||
+    (props.kind === "studioPhotos" && props.value.selection === "unselected") ||
     ("visibility" in props.value && props.value.visibility !== "all") ||
     Boolean(
       props.value.sort &&
@@ -150,6 +162,22 @@ export function CollectionControls(props: Props) {
                   <option value="failed">Failed</option>
                 </>
               )}
+            </select>
+          </label>
+        ) : null}
+        {props.kind === "studioPhotos" && props.allowUnselected ? (
+          <label className={fieldClass}>
+            <span>Photo group</span>
+            <select
+              className={controlClass}
+              value={selection}
+              disabled={props.busy}
+              onChange={(event) =>
+                setSelection(event.target.value as "all" | "unselected")
+              }
+            >
+              <option value="all">All photographs</option>
+              <option value="unselected">Unselected photos</option>
             </select>
           </label>
         ) : null}
