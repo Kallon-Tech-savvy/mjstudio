@@ -1622,7 +1622,11 @@ function PhotographerGalleryWorkspace() {
           aria-label="Saved photographs"
           aria-busy={Boolean(checkingUploadId)}
         >
-          <h2>{photoFilters.selection === "unselected" ? "Unselected photographs" : "Saved photographs"}</h2>
+          <h2>
+            {photoFilters.selection === "unselected"
+              ? "Unselected photographs"
+              : "Saved photographs"}
+          </h2>
           {hasSavedPhotoView ? (
             <>
               <CollectionControls
