@@ -184,12 +184,16 @@ export function GalleryAccessHistory({ galleryId }: { galleryId?: string }) {
     null,
   );
   const [downloadEvents, setDownloadEvents] = useState<GalleryDownloadEvent[] | null>(null);
+  const [downloadHistoryUnavailable, setDownloadHistoryUnavailable] = useState(false);
 
   useEffect(() => {
     if (!galleryId) return;
     let active = true;
     setEvents(null);
     setError("");
+    setDownloads(null);
+    setDownloadEvents(null);
+    setDownloadHistoryUnavailable(false);
     listAccessHistory(galleryId)
       .then((items) => {
         if (active && Array.isArray(items)) setEvents(items);
@@ -212,7 +216,7 @@ export function GalleryAccessHistory({ galleryId }: { galleryId?: string }) {
       .catch(() => undefined);
     listGalleryDownloadHistory(galleryId)
       .then((items) => active && Array.isArray(items) && setDownloadEvents(items))
-      .catch(() => active && setDownloadEvents([]));
+      .catch(() => active && setDownloadHistoryUnavailable(true));
     return () => {
       active = false;
     };
@@ -237,7 +241,9 @@ export function GalleryAccessHistory({ galleryId }: { galleryId?: string }) {
       <div className="gallery-download-history" aria-labelledby="gallery-download-history-heading">
         <h3 id="gallery-download-history-heading">Download history</h3>
         <p className="muted">Recent download records show the photograph and time. Client identity and device details are not collected here.</p>
-        {downloadEvents === null ? (
+        {downloadHistoryUnavailable ? (
+          <p className="muted">Download history could not be loaded.</p>
+        ) : downloadEvents === null ? (
           <p className="muted">Loading download history…</p>
         ) : downloadEvents.length === 0 ? (
           <p className="muted">Nothing has been downloaded yet.</p>
