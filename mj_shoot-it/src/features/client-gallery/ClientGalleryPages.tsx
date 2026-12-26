@@ -336,6 +336,7 @@ function ClientPhotoViewer({
   selectionConfirmed,
   selectionLocked,
   selectionEnabled = true,
+  selectionVisible = true,
   requestChanges = false,
   onSelectToggle,
   onClose,
@@ -359,6 +360,7 @@ function ClientPhotoViewer({
   selectionConfirmed: boolean;
   selectionLocked: boolean;
   selectionEnabled?: boolean;
+  selectionVisible?: boolean;
   requestChanges?: boolean;
   onSelectToggle: (photoId: string) => void;
   onClose: () => void;
