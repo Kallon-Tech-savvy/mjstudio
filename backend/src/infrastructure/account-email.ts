@@ -41,6 +41,12 @@ export class ResendAccountEmail implements AccountEmailDelivery {
       const gallery = message.galleryName.replace(/[\r\n]+/g, ' ').slice(0, 200);
       subject = `${studio} shared a private gallery with you`;
       text = `${studio} has shared the gallery "${gallery}" with you.\n\nOpen your private gallery:\n\n${url.toString()}\n\nYou will also need a 6-digit PIN. ${studio} will give it to you separately; it is not in this email.\n\nPlease do not forward this email. If you were not expecting it, ignore it.\n\n${studio} via MJ Studio`;
+    } else if (message.purpose === 'application_alert') {
+      // Studio name only: applicant details stay in the admin screen.
+      const url = new URL('/photographer/admin/applications', this.origin).toString();
+      const studio = message.studioName.replace(/[\r\n]+/g, ' ').slice(0, 200);
+      subject = `New studio application: ${studio}`;
+      text = `A studio applied to join MJ Studio: ${studio}.\n\nReview it:\n\n${url}\n\nMJ Studio`;
     } else if (message.purpose === 'inquiry_alert') {
       // No client details: names, emails and messages stay inside the studio.
       const url = new URL('/photographer/inquiries', this.origin).toString();
@@ -64,7 +70,8 @@ export class ResendAccountEmail implements AccountEmailDelivery {
       const url = new URL(signup ? '/photographer/setup' : '/photographer/reset-password', this.origin);
       url.hash = new URLSearchParams({ token: message.token }).toString();
       subject = signup ? 'Verify your email to create your MJ Studio account' : 'Your MJ Studio account recovery link';
-      text = `${signup ? 'Continue creating your private photography studio' : 'Continue your account recovery request'}:\n\n${url.toString()}\n\nThis link expires in ${signup ? 30 : 15} minutes and can be used once. If you did not request it, ignore this email. Never share this link or your password.\n\nMJ Studio`;
+      const lifetime = message.expiresInHours ? `${message.expiresInHours / 24 >= 1 ? Math.round(message.expiresInHours / 24) + ' days' : message.expiresInHours + ' hours'}` : `${signup ? 30 : 15} minutes`;
+      text = `${signup ? (message.expiresInHours ? 'Your studio was approved. Continue creating your private photography studio' : 'Continue creating your private photography studio') : 'Continue your account recovery request'}:\n\n${url.toString()}\n\nThis link expires in ${lifetime} and can be used once. If you did not request it, ignore this email. Never share this link or your password.\n\nMJ Studio`;
     }
     try {
       const response = await this.request('https://api.resend.com/emails', {
