@@ -73,6 +73,8 @@ describe('studio approval', () => {
     const failed = (await services.signups.list('pending')).applications.find(item => item.id === id);
     expect(failed).toMatchObject({ notificationStatus: 'failed', notificationAttempts: 1 });
     expect(failed?.notificationLastAttemptAt).toBeTruthy();
+    // A process crash after claiming an alert must not strand it forever.
+    await pool.query(`UPDATE signup_application_notifications SET status='sending', last_attempt_at=NOW() - INTERVAL '10 minutes' WHERE application_id=$1`, [id]);
 
     const retried = await services.signups.retryApplicationAlerts(id);
     expect(retried).toEqual({ sent: 1, failed: 0 });
