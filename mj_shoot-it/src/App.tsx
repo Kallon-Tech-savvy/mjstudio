@@ -606,9 +606,9 @@ import {
   ClientGalleryPage,
   ClientSelectionCompletionPage,
   ClientSelectionReviewPage,
-} from "@/features/client-gallery/ClientGalleryPage";
+} from "@/features/client-gallery/ClientGalleryPages";
 import PhotographerGalleryDetailPage from "@/features/studio/pages/PhotographerGalleryDetailPage";
-
+ 
 export default function App() {
   return (
     <AppRouter

@@ -588,11 +588,7 @@
     transition: none;
   }
 }
-```[cite: 4, 11]
 
-### `client-session.css`
-
-```css
 /* Client-session patterns use the shared system, without a rendering library. */
 .client-gallery-shell,
 .client-delivery-shell {
