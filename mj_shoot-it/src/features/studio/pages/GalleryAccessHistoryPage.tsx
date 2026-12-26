@@ -4,10 +4,10 @@ import { LoadingScreen } from "@/components/LoadingScreen";
 import { StudioShell } from "@/components/StudioShell";
 import { GalleryAccessHistory } from "@/features/studio/components/GalleryAccessHistory";
 import {
-  getGallery,
-  getPhotographerMe,
   type GalleryRecord,
   type PhotographerUser,
+  getGallery,
+  getPhotographerMe,
 } from "@/lib/api";
 
 export default function GalleryAccessHistoryPage() {
@@ -41,12 +41,20 @@ export default function GalleryAccessHistoryPage() {
         setUser(session.user);
         setGallery(detail);
       } catch (caught) {
-        if (active) setError(caught instanceof Error ? caught.message : "Unable to load this gallery.");
+        if (active) {
+          setError(
+            caught instanceof Error
+              ? caught.message
+              : "Unable to load this gallery.",
+          );
+        }
       } finally {
         if (active) setLoading(false);
       }
     })();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [galleryId, navigate]);
 
   if (loading) return <LoadingScreen />;
@@ -57,7 +65,12 @@ export default function GalleryAccessHistoryPage() {
           <section className="panel" role="alert">
             <h1>Access history unavailable</h1>
             <p>{error || "This gallery could not be found."}</p>
-            <Link className="secondary-button" to="/photographer/galleries">Back to galleries</Link>
+            <Link
+              className="secondary-button"
+              to="/photographer/galleries"
+            >
+              Back to galleries
+            </Link>
           </section>
         </main>
       </StudioShell>
@@ -68,12 +81,18 @@ export default function GalleryAccessHistoryPage() {
     <StudioShell user={user}>
       <main className="page-shell studio-gallery-access-history">
         <header className="panel gallery-access-history-header">
-          <Link className="tiny-link" to={`/photographer/galleries/${encodeURIComponent(galleryId)}`}>
+          <Link
+            className="tiny-link"
+            to={`/photographer/galleries/${encodeURIComponent(galleryId)}`}
+          >
             ← Back to gallery
           </Link>
           <p className="eyebrow">Gallery activity</p>
           <h1>{gallery.name}</h1>
-          <p className="muted">A record of access changes, invitations, sharing activity and aggregate downloads.</p>
+          <p className="muted">
+            A record of access changes, invitations, sharing activity and
+            aggregate downloads.
+          </p>
         </header>
         <GalleryAccessHistory galleryId={galleryId} />
       </main>
