@@ -185,6 +185,21 @@ export class GalleryAccessService {
     return { totalDownloads: Number(row.total), distinctPhotos: Number(row.distinct_photos), downloadsLast24Hours: Number(row.last_24h), lastDownloadedAt: row.last_at, photoCount: Number(row.photo_count) };
   }
 
+  /** Individual download records without exposing client identity, session IDs or device details. */
+  async downloadHistory(actor: PhotographerContext, galleryId: string) {
+    const membership = await resolveGalleryMembership(this.database, actor, galleryId);
+    ensureGalleryPermission(actor, membership, membership.galleryRole, 'gallery.access.view');
+    const result = await this.database.query<{ id: string; filename: string; downloadedAt: Date }>(
+      `SELECT pd.id, p.filename, pd.created_at AS "downloadedAt"
+         FROM photo_downloads pd
+         JOIN gallery_access ga ON ga.id = pd.gallery_access_id
+         JOIN photos p ON p.id = pd.photo_id AND p.gallery_id = ga.gallery_id
+        WHERE ga.gallery_id = $1
+        ORDER BY pd.created_at DESC, pd.id DESC
+        LIMIT 100`, [galleryId]);
+    return result.rows;
+  }
+
   private async recordEvent(transaction: Transaction, actor: PhotographerContext, galleryId: string, eventType: string, details: Record<string, unknown>, bySystem = false) {
     // Hashes, tokens and PINs never go in the log: only ids, permission and dates.
     await transaction.query(
