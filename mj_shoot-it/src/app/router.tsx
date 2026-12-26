@@ -1,5 +1,11 @@
 import type { ReactNode } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useParams,
+} from "react-router-dom";
 import {
   AccountCompletePage,
   AccountRequestPage,
@@ -13,6 +19,7 @@ import ReviewModePage from "@/features/review/ReviewModePage";
 import AdminApplicationsPage from "@/features/studio/pages/AdminApplicationsPage";
 import ClientDirectoryPage from "@/features/studio/pages/ClientDirectoryPage";
 import ConfirmEmailPage from "@/features/studio/pages/ConfirmEmailPage";
+import GalleryAccessHistoryPage from "@/features/studio/pages/GalleryAccessHistoryPage";
 import PhotographerProjectsPage from "@/features/studio/pages/PhotographerProjectsPage";
 import StudioInquiriesPage from "@/features/studio/pages/StudioInquiriesPage";
 import StudioProfilePage from "@/features/studio/pages/StudioProfilePage";
@@ -33,6 +40,20 @@ type AppRouterProps = {
   clientDelivery: ReactNode;
 };
 
+function ClientGalleryRedirect() {
+  const { galleryId } = useParams();
+  return (
+    <Navigate
+      to={
+        galleryId
+          ? `/client/gallery/${encodeURIComponent(galleryId)}`
+          : "/client/access"
+      }
+      replace
+    />
+  );
+}
+
 export default function AppRouter({
   home,
   photographerLogin,
@@ -42,9 +63,6 @@ export default function AppRouter({
   photographerGalleryDetail,
   clientAccess,
   clientGallery,
-  clientSelection,
-  clientCompletion,
-  clientDelivery,
 }: AppRouterProps) {
   return (
     <BrowserRouter>
@@ -85,10 +103,6 @@ export default function AppRouter({
           path="/photographer/inquiries"
           element={<StudioInquiriesPage />}
         />
-        <Route
-          path="/photographer/reset-password"
-          element={<AccountCompletePage key="reset" recovery />}
-        />
         <Route path="/photographer/dashboard" element={photographerDashboard} />
         <Route path="/photographer/galleries" element={photographerGalleries} />
         <Route path="/photographer/clients" element={<ClientDirectoryPage />} />
@@ -112,6 +126,10 @@ export default function AppRouter({
           element={<PhotographerProjectsPage />}
         />
         <Route
+          path="/photographer/galleries/:galleryId/access-history"
+          element={<GalleryAccessHistoryPage />}
+        />
+        <Route
           path="/photographer/galleries/:galleryId"
           element={photographerGalleryDetail}
         />
@@ -119,15 +137,15 @@ export default function AppRouter({
         <Route path="/client/gallery/:galleryId" element={clientGallery} />
         <Route
           path="/client/gallery/:galleryId/selection"
-          element={clientSelection}
+          element={<ClientGalleryRedirect />}
         />
         <Route
           path="/client/gallery/:galleryId/complete"
-          element={clientCompletion}
+          element={<ClientGalleryRedirect />}
         />
         <Route
           path="/client/gallery/:galleryId/delivery"
-          element={clientDelivery}
+          element={<ClientGalleryRedirect />}
         />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

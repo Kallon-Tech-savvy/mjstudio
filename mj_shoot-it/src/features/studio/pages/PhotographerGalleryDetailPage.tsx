@@ -62,7 +62,7 @@ import type { PhotoFilters } from "@/lib/collection-filters";
 import { useRetryableLoad } from "@/lib/use-retryable-load";
 import { useSuccessFeedback } from "@/lib/use-success-feedback";
 import { ClientLinkQr } from "../components/ClientLinkQr";
-import { GalleryAccessHistory } from "../components/GalleryAccessHistory";
+import { GalleryAccessSummary } from "../components/GalleryAccessHistory";
 import { GalleryPublicationPanel } from "../components/GalleryPublicationPanel";
 import { GalleryTeamAccess } from "../components/GalleryTeamAccess";
 import { GalleryWorkflowOverview } from "../components/GalleryWorkflowOverview";
@@ -1976,7 +1976,7 @@ function PhotographerGalleryWorkspace() {
 
         <PortfolioPermissions galleryId={galleryId} />
 
-        <GalleryAccessHistory
+        <GalleryAccessSummary
           galleryId={galleryId}
           refreshKey={`${accessCredentials?.id ?? ""}|${emailedInvitation?.accessId ?? ""}|${hasActiveAccess}|${shareNotes}`}
         />

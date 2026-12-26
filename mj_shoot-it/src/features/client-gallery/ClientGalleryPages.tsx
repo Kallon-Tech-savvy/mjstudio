@@ -8,7 +8,6 @@ import {
   Heart,
   Images,
   ListChecks,
-  Lock,
   MessageSquare,
   Pause,
   Pencil,
@@ -337,6 +336,7 @@ function ClientPhotoViewer({
   selectionConfirmed,
   selectionLocked,
   selectionEnabled = true,
+  selectionVisible = true,
   requestChanges = false,
   onSelectToggle,
   onClose,
@@ -360,6 +360,7 @@ function ClientPhotoViewer({
   selectionConfirmed: boolean;
   selectionLocked: boolean;
   selectionEnabled?: boolean;
+  selectionVisible?: boolean;
   requestChanges?: boolean;
   onSelectToggle: (photoId: string) => void;
   onClose: () => void;
@@ -638,36 +639,38 @@ function ClientPhotoViewer({
             <span className="visually-hidden">Previous</span>
           </button>
 
-          <ActionButton
-            busy={selectionSaving}
-            confirmed={selectionConfirmed}
-            type="button"
-            className={`viewer-select ${isSelected ? "is-selected" : ""}`}
-            onClick={() => onSelectToggle(photoId)}
-            aria-pressed={isSelected}
-            disabled={
-              !photo ||
-              isFeedbackSubmitting ||
-              selectionSaving ||
-              selectionLocked ||
-              !selectionEnabled
-            }
-          >
-            <span title={isSelected ? "Selected" : "Select photograph"}>
-              <Icon icon={Heart} />
-            </span>
-            <span className="visually-hidden">
-              {!selectionEnabled
-                ? "Selection closed"
-                : selectionLocked
-                  ? "Selection sent"
-                  : selectionSaving
-                    ? "Saving choice…"
-                    : isSelected
-                      ? "Selected"
-                      : "Select photograph"}
-            </span>
-          </ActionButton>
+          {selectionVisible ? (
+            <ActionButton
+              busy={selectionSaving}
+              confirmed={selectionConfirmed}
+              type="button"
+              className={`viewer-select ${isSelected ? "is-selected" : ""}`}
+              onClick={() => onSelectToggle(photoId)}
+              aria-pressed={isSelected}
+              disabled={
+                !photo ||
+                isFeedbackSubmitting ||
+                selectionSaving ||
+                selectionLocked ||
+                !selectionEnabled
+              }
+            >
+              <span title={isSelected ? "Selected" : "Select photograph"}>
+                <Icon icon={Heart} />
+              </span>
+              <span className="visually-hidden">
+                {!selectionEnabled
+                  ? "Selection closed"
+                  : selectionLocked
+                    ? "Selection sent"
+                    : selectionSaving
+                      ? "Saving choice…"
+                      : isSelected
+                        ? "Selected"
+                        : "Select photograph"}
+              </span>
+            </ActionButton>
+          ) : null}
 
           {canSave && onSave ? (
             <ActionButton
@@ -1519,8 +1522,8 @@ function ClientDeliveryWorkspace() {
           <p className="eyebrow">{galleryName}</p>
           <h1>Photographs are being prepared</h1>
           <p className="muted">
-            Your final set isn’t published yet. Uploads will appear here as
-            soon as they’re ready.
+            Your final set isn’t published yet. Uploads will appear here as soon
+            as they’re ready.
           </p>
           <p id="delivery-wait-help" className="field-help">
             {canDownload
@@ -1728,9 +1731,7 @@ function ClientDeliveryWorkspace() {
           {deliveredItems.map((item) => {
             const isChecked = downloadIds.has(item.photoId);
             const aspect =
-              item.preview &&
-              item.preview.width > 0 &&
-              item.preview.height > 0
+              item.preview && item.preview.width > 0 && item.preview.height > 0
                 ? `${item.preview.width} / ${item.preview.height}`
                 : "4 / 3";
 
@@ -1772,7 +1773,8 @@ function ClientDeliveryWorkspace() {
                           onChange={() =>
                             setDownloadIds((current) => {
                               const next = new Set(current);
-                              if (next.has(item.photoId)) next.delete(item.photoId);
+                              if (next.has(item.photoId))
+                                next.delete(item.photoId);
                               else next.add(item.photoId);
                               return next;
                             })
@@ -1870,7 +1872,6 @@ function ClientGalleryWorkspace() {
   const [selectionStatus, setSelectionStatus] =
     useState<ClientSelection["status"]>("draft");
   const [selectionLimit, setSelectionLimit] = useState<number | null>(null);
-  const [selectionApproved] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -1893,6 +1894,7 @@ function ClientGalleryWorkspace() {
           );
           if (!isCurrent()) return;
           setGalleryName(String(gallery.name ?? "Gallery"));
+          setDeliveryIsReleased(gallery.deliveryReleased === true);
           downloadPolicyAllows.current =
             gallery.permission === "view_download" &&
             gallery.downloadsEnabled !== false;
@@ -1955,6 +1957,29 @@ function ClientGalleryWorkspace() {
       [galleryId],
     ),
   );
+
+  // Check for a photographer release while the client keeps this gallery open.
+  // Once released, reload the server-filtered gallery so unselected photos vanish.
+  useEffect(() => {
+    if (!galleryId || deliveryIsReleased) return;
+    let active = true;
+    const checkForRelease = async () => {
+      try {
+        const gallery = await getClientGallery(galleryId);
+        if (!active || gallery.deliveryReleased !== true) return;
+        setDeliveryIsReleased(true);
+        retryLoad();
+        retryDelivery();
+      } catch {
+        // A transient poll failure should not interrupt browsing.
+      }
+    };
+    const timer = window.setInterval(() => void checkForRelease(), 15_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [galleryId, deliveryIsReleased, retryLoad, retryDelivery]);
 
   const [allPhotos, setAllPhotos] = useState<ClientPhoto[] | null>(null);
   const [saveAllStage, setSaveAllStage] = useState<
@@ -2221,7 +2246,8 @@ function ClientGalleryWorkspace() {
       setFeedbackSentiment(null);
       setIsFeedbackOpen(false);
       requestAnimationFrame(
-        () => activeGallery.current && document.getElementById(openerId)?.focus(),
+        () =>
+          activeGallery.current && document.getElementById(openerId)?.focus(),
       );
       setFeedbackStatus(
         submittedIntent === "enquiry"
@@ -2327,17 +2353,19 @@ function ClientGalleryWorkspace() {
               <Icon icon={Images} />
               <span>{totalPhotos}</span>
             </button>
-            <button
-              type="button"
-              className="wall-tab"
-              aria-pressed={picksOnly}
-              aria-label="Show my picks"
-              title="Show my picks"
-              onClick={() => setPicksOnly(true)}
-            >
-              <Icon icon={Heart} />
-              <span>{selectedPhotoIds.size}</span>
-            </button>
+            {!deliveryIsReleased ? (
+              <button
+                type="button"
+                className="wall-tab"
+                aria-pressed={picksOnly}
+                aria-label="Show my picks"
+                title="Show my picks"
+                onClick={() => setPicksOnly(true)}
+              >
+                <Icon icon={Heart} />
+                <span>{selectedPhotoIds.size}</span>
+              </button>
+            ) : null}
             {canDownload && totalPhotos > 1 ? (
               <button
                 type="button"
@@ -2382,10 +2410,15 @@ function ClientGalleryWorkspace() {
         ) : null}
 
         <div className="gallery-summary" aria-live="polite">
-          <strong>{selectedPhotoIds.size} selected</strong>
+          <strong>
+            {deliveryIsReleased
+              ? `${totalPhotos} final photos`
+              : `${selectedPhotoIds.size} selected`}
+          </strong>
           <span>
-            {totalPhotos} {totalPhotos === 1 ? "photograph" : "photographs"}
-            {photoFilters.q ? " matching your search" : ""}
+            {deliveryIsReleased
+              ? "Your photographer has released these photographs."
+              : `${totalPhotos} ${totalPhotos === 1 ? "photograph" : "photographs"}${photoFilters.q ? " matching your search" : ""}`}
           </span>
         </div>
 
@@ -2467,56 +2500,66 @@ function ClientGalleryWorkspace() {
                         />
                       </button>
 
-                      {photo.recommended ? (
+                      {deliveryIsReleased ? (
+                        <span className="photo-recommended tag">Final</span>
+                      ) : photo.recommended ? (
                         <span className="photo-recommended tag">
                           <Icon icon={Star} size="sm" label="Recommended" />
                         </span>
                       ) : null}
 
                       <div className="photo-action-row">
-                        <ActionButton
-                          busy={savingPhotoId === photo.photoId}
-                          confirmed={choiceFeedback.confirmed === photo.photoId}
-                          type="button"
-                          className={`photo-select-button ${selected ? "is-selected" : ""}`}
-                          onClick={() =>
-                            void handleSelectionToggle(photo.photoId)
-                          }
-                          disabled={
-                            Boolean(savingPhotoId) ||
-                            selectionFinalLocked ||
-                            !selectionEnabled
-                          }
-                          aria-pressed={selected}
-                          aria-label={`${selected ? "Selected" : "Select"} photograph ${photo.position + 1}`}
-                        >
-                          <Icon icon={Heart} size="sm" />
-                          <span className="visually-hidden">
-                            {savingPhotoId === photo.photoId
-                              ? "Saving…"
-                              : selected
-                                ? "Selected"
-                                : !selectionEnabled
-                                  ? "Selection closed"
-                                  : "Select"}
-                          </span>
-                        </ActionButton>
-                        <PhotoDownloadButton
-                          position={photo.position}
-                          disabled={
-                            !canDownload ||
-                            downloads.busy ||
-                            downloads.blocked ||
-                            downloads.secondsUntilRetry > 0
-                          }
-                          busy={downloads.downloadingPhotoId === photo.photoId}
-                          confirmed={
-                            downloads.recentlyHandedPhotoId === photo.photoId
-                          }
-                          onClick={() =>
-                            void downloads.downloadSingle(photo.photoId)
-                          }
-                        />
+                        {!deliveryIsReleased ? (
+                          <ActionButton
+                            busy={savingPhotoId === photo.photoId}
+                            confirmed={
+                              choiceFeedback.confirmed === photo.photoId
+                            }
+                            type="button"
+                            className={`photo-select-button ${selected ? "is-selected" : ""}`}
+                            onClick={() =>
+                              void handleSelectionToggle(photo.photoId)
+                            }
+                            disabled={
+                              Boolean(savingPhotoId) ||
+                              selectionFinalLocked ||
+                              !selectionEnabled
+                            }
+                            aria-pressed={selected}
+                            aria-label={`${selected ? "Selected" : "Select"} photograph ${photo.position + 1}`}
+                          >
+                            <Icon icon={Heart} size="sm" />
+                            <span className="visually-hidden">
+                              {savingPhotoId === photo.photoId
+                                ? "Saving…"
+                                : selected
+                                  ? "Selected"
+                                  : !selectionEnabled
+                                    ? "Selection closed"
+                                    : "Select"}
+                            </span>
+                          </ActionButton>
+                        ) : null}
+                        {canDownload ? (
+                          <PhotoDownloadButton
+                            position={photo.position}
+                            disabled={
+                              !canDownload ||
+                              downloads.busy ||
+                              downloads.blocked ||
+                              downloads.secondsUntilRetry > 0
+                            }
+                            busy={
+                              downloads.downloadingPhotoId === photo.photoId
+                            }
+                            confirmed={
+                              downloads.recentlyHandedPhotoId === photo.photoId
+                            }
+                            onClick={() =>
+                              void downloads.downloadSingle(photo.photoId)
+                            }
+                          />
+                        ) : null}
                         <button
                           type="button"
                           className="button-ghost photo-request-button"
@@ -2682,11 +2725,8 @@ function ClientGalleryWorkspace() {
                 : "General thoughts on this gallery. For edits to a specific frame, open the photo to leave a note."}
             </p>
             {feedbackIntent === "gallery" ? (
-              <div
-                className="feedback-sentiment-group"
-                role="group"
-                aria-label="Overall gallery impression"
-              >
+              <fieldset className="feedback-sentiment-group">
+                <legend>Overall gallery impression</legend>
                 {(
                   [
                     ["positive", "Loved it"],
@@ -2709,7 +2749,7 @@ function ClientGalleryWorkspace() {
                     {label}
                   </button>
                 ))}
-              </div>
+              </fieldset>
             ) : null}
             <textarea
               id="gallery-feedback"
@@ -2790,7 +2830,7 @@ function ClientGalleryWorkspace() {
         )}
       </div>
 
-      {selectedPhotoIds.size > 0 ? (
+      {!deliveryIsReleased && selectedPhotoIds.size > 0 ? (
         <section
           className="selection-bar"
           aria-live="polite"
@@ -2906,6 +2946,7 @@ function ClientGalleryWorkspace() {
           selectionConfirmed={choiceFeedback.confirmed === viewerPhotoId}
           selectionLocked={selectionFinalLocked}
           selectionEnabled={selectionEnabled}
+          selectionVisible={!deliveryIsReleased}
           requestChanges={requestChanges}
           onSelectToggle={(id) => void handleSelectionToggle(id)}
           onNavigate={(id) => {

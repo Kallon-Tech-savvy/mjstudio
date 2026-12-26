@@ -303,6 +303,13 @@ export class CatalogService {
          LEFT JOIN photo_assets thumbnail ON thumbnail.photo_id = p.id AND thumbnail.type = 'thumbnail'
            AND thumbnail.state = 'current' AND thumbnail.upload_status = 'uploaded' AND thumbnail.processing_status = 'ready'
         WHERE p.id = $1 AND p.gallery_id = $2 AND p.deleted_at IS NULL AND p.status = 'active'
+          AND (
+            NOT EXISTS (SELECT 1 FROM gallery_deliveries released WHERE released.gallery_id = p.gallery_id AND released.released_at IS NOT NULL)
+            OR EXISTS (SELECT 1 FROM gallery_deliveries released
+              JOIN gallery_delivery_items delivered ON delivered.delivery_id = released.id
+              WHERE released.gallery_id = p.gallery_id AND released.released_at IS NOT NULL
+                AND delivered.photo_id = p.id AND delivered.status = 'ready')
+          )
           AND EXISTS (
             SELECT 1 FROM client_sessions cs
             JOIN gallery_access ga ON ga.id = cs.gallery_access_id
@@ -353,6 +360,13 @@ export class CatalogService {
            JOIN photo_assets pa ON pa.photo_id = p.id AND pa.type = 'thumbnail' AND pa.state = 'current'
              AND pa.upload_status = 'uploaded' AND pa.processing_status = 'ready'
           WHERE p.gallery_id = $1 AND p.deleted_at IS NULL AND p.status = 'active'
+          AND (
+            NOT EXISTS (SELECT 1 FROM gallery_deliveries released WHERE released.gallery_id = p.gallery_id AND released.released_at IS NOT NULL)
+            OR EXISTS (SELECT 1 FROM gallery_deliveries released
+              JOIN gallery_delivery_items delivered ON delivered.delivery_id = released.id
+              WHERE released.gallery_id = p.gallery_id AND released.released_at IS NOT NULL
+                AND delivered.photo_id = p.id AND delivered.status = 'ready')
+          )
             AND EXISTS (SELECT 1 FROM client_sessions cs JOIN gallery_access ga ON ga.id = cs.gallery_access_id
               JOIN galleries g ON g.id = ga.gallery_id
               WHERE cs.id = $4 AND ga.id = $5 AND ga.gallery_id = p.gallery_id AND cs.revoked_at IS NULL AND ga.revoked_at IS NULL
@@ -363,6 +377,13 @@ export class CatalogService {
           ORDER BY ${clientPhotoOrder[options.sort]} LIMIT $2 OFFSET $3`, [galleryId, limit, offset, client.clientSessionId, client.galleryAccessId, options.q]),
       this.database.query<{ count: string }>(
         `SELECT COUNT(*)::text AS count FROM photos p WHERE p.gallery_id = $1 AND p.deleted_at IS NULL AND p.status = 'active'
+          AND (
+            NOT EXISTS (SELECT 1 FROM gallery_deliveries released WHERE released.gallery_id = p.gallery_id AND released.released_at IS NOT NULL)
+            OR EXISTS (SELECT 1 FROM gallery_deliveries released
+              JOIN gallery_delivery_items delivered ON delivered.delivery_id = released.id
+              WHERE released.gallery_id = p.gallery_id AND released.released_at IS NOT NULL
+                AND delivered.photo_id = p.id AND delivered.status = 'ready')
+          )
           AND EXISTS (SELECT 1 FROM client_sessions cs JOIN gallery_access ga ON ga.id = cs.gallery_access_id
             JOIN galleries g ON g.id = ga.gallery_id
             WHERE cs.id = $2 AND ga.id = $3 AND ga.gallery_id = p.gallery_id AND cs.revoked_at IS NULL AND ga.revoked_at IS NULL
