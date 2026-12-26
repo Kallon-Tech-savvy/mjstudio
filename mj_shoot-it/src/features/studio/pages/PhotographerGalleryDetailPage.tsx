@@ -1306,7 +1306,7 @@ function PhotographerGalleryWorkspace() {
             <span title="Back to galleries">
               <Icon icon={ArrowLeft} />
             </span>
-            <span className="visually-hidden">Back to galleries</span>
+            <span>Previous</span>
           </Link>
         </section>
       </main>
