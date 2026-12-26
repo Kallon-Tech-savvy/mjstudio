@@ -6,6 +6,8 @@ async function deliveryFixture(
   failSecond = false,
   released = true,
   favourites: string[] = [],
+  permission = "view_download",
+  downloadsEnabled = true,
 ) {
   const requests: string[] = [];
   const requestTimes: number[] = [];
@@ -78,8 +80,9 @@ async function deliveryFixture(
       json: {
         data: {
           name: "Synthetic delivery",
-          permission: "view_download",
-          deliveryReleased: true,
+          permission,
+          downloadsEnabled,
+          deliveryReleased: released,
         },
       },
     });
@@ -96,6 +99,22 @@ async function deliveryFixture(
   await page.goto("/client/gallery/synthetic");
   return { requests, requestTimes };
 }
+
+
+test("released galleries show only final-delivery actions", async ({ page }) => {
+  await deliveryFixture(page, 3, false, true, ["photo-0"]);
+  await expect(page.getByRole("button", { name: "Select photograph 1" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Download photograph 1" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Download all", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Review/ })).toHaveCount(0);
+});
+
+test("view-only clients do not see download or selection controls", async ({ page }) => {
+  await deliveryFixture(page, 2, false, true, ["photo-0"], "view", false);
+  await expect(page.getByRole("button", { name: /Select photograph/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Download/ })).toHaveCount(0);
+  await expect(page.getByText("Your final photographs are shown above.")).toBeVisible();
+});
 
 for (const width of [390, 1440]) {
   test(`rate limiting pauses the queue and resumes only the remaining files (${width}px)`, async ({
