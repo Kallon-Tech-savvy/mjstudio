@@ -1893,6 +1893,7 @@ function ClientGalleryWorkspace() {
           );
           if (!isCurrent()) return;
           setGalleryName(String(gallery.name ?? "Gallery"));
+          setDeliveryIsReleased(gallery.deliveryReleased === true);
           downloadPolicyAllows.current =
             gallery.permission === "view_download" &&
             gallery.downloadsEnabled !== false;
@@ -1955,6 +1956,29 @@ function ClientGalleryWorkspace() {
       [galleryId],
     ),
   );
+
+  // Check for a photographer release while the client keeps this gallery open.
+  // Once released, reload the server-filtered gallery so unselected photos vanish.
+  useEffect(() => {
+    if (!galleryId || deliveryIsReleased) return;
+    let active = true;
+    const checkForRelease = async () => {
+      try {
+        const gallery = await getClientGallery(galleryId);
+        if (!active || gallery.deliveryReleased !== true) return;
+        setDeliveryIsReleased(true);
+        retryLoad();
+        retryDelivery();
+      } catch {
+        // A transient poll failure should not interrupt browsing.
+      }
+    };
+    const timer = window.setInterval(() => void checkForRelease(), 15_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [galleryId, deliveryIsReleased, retryLoad, retryDelivery]);
 
   const [allPhotos, setAllPhotos] = useState<ClientPhoto[] | null>(null);
   const [saveAllStage, setSaveAllStage] = useState<
