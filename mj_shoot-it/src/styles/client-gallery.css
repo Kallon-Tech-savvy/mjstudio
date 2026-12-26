@@ -730,7 +730,6 @@
 
 /* Native dialogs are a separate scroll surface; page-width checks miss these. */
 
-
 /* Keep related controls close, and give separate tasks a clear pause. */
 .client-gallery-shell .gallery-summary {
   gap: var(--space-3);
