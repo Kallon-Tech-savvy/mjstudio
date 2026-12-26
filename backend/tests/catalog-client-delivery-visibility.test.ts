@@ -3,6 +3,8 @@ import { CatalogService } from '../src/services/catalog-service.js';
 import type { ClientContext } from '../src/auth/context.js';
 
 const client: ClientContext = {
+  sessionId: 'session-1',
+  isAuthenticated: true,
   clientSessionId: 'session-1',
   galleryAccessId: 'access-1',
   galleryId: 'gallery-1',
