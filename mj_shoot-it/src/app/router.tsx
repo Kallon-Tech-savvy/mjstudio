@@ -43,9 +43,6 @@ export default function AppRouter({
   photographerGalleryDetail,
   clientAccess,
   clientGallery,
-  clientSelection,
-  clientCompletion,
-  clientDelivery,
 }: AppRouterProps) {
   return (
     <BrowserRouter>
@@ -79,9 +76,9 @@ export default function AppRouter({
         <Route path="/photographer/galleries/:galleryId" element={photographerGalleryDetail} />
         <Route path="/client/access" element={clientAccess} />
         <Route path="/client/gallery/:galleryId" element={clientGallery} />
-        <Route path="/client/gallery/:galleryId/selection" element={clientSelection} />
-        <Route path="/client/gallery/:galleryId/complete" element={clientCompletion} />
-        <Route path="/client/gallery/:galleryId/delivery" element={clientDelivery} />
+        <Route path="/client/gallery/:galleryId/selection" element={<Navigate to="../" replace />} />
+        <Route path="/client/gallery/:galleryId/complete" element={<Navigate to="../" replace />} />
+        <Route path="/client/gallery/:galleryId/delivery" element={<Navigate to="../" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
