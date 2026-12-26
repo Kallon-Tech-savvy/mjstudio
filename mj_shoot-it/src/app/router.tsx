@@ -72,10 +72,7 @@ export default function AppRouter({
         <Route path="/prototype" element={<PrototypePage />} />
         <Route path="/support" element={<SupportPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
-        <Route
-          path="/photographer/login"
-          element={photographerLogin}
-        />
+        <Route path="/photographer/login" element={photographerLogin} />
         <Route
           path="/photographer/select-studio"
           element={photographerStudioSelection}
@@ -106,27 +103,15 @@ export default function AppRouter({
           path="/photographer/inquiries"
           element={<StudioInquiriesPage />}
         />
-        <Route
-          path="/photographer/dashboard"
-          element={photographerDashboard}
-        />
-        <Route
-          path="/photographer/galleries"
-          element={photographerGalleries}
-        />
-        <Route
-          path="/photographer/clients"
-          element={<ClientDirectoryPage />}
-        />
+        <Route path="/photographer/dashboard" element={photographerDashboard} />
+        <Route path="/photographer/galleries" element={photographerGalleries} />
+        <Route path="/photographer/clients" element={<ClientDirectoryPage />} />
         <Route path="/photographer/team" element={<StudioTeamPage />} />
         <Route
           path="/photographer/admin/applications"
           element={<AdminApplicationsPage />}
         />
-        <Route
-          path="/photographer/profile"
-          element={<StudioProfilePage />}
-        />
+        <Route path="/photographer/profile" element={<StudioProfilePage />} />
         <Route
           path="/photographer/confirm-email"
           element={<ConfirmEmailPage />}
