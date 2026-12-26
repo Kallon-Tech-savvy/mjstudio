@@ -112,6 +112,22 @@ afterEach(async () => {
 afterAll(async () => { await pool.end(); });
 
 describe('PostgreSQL gallery journey', () => {
+  it('sets a seven-day expiry by default and respects a photographer-selected expiry', async () => {
+    const f = await fixture();
+    const created = await galleries.get(f.actor, f.galleryId);
+    const remaining = new Date(created.expiresAt as string | Date).getTime() - Date.now();
+    expect(remaining).toBeGreaterThan(6 * 24 * 60 * 60 * 1000);
+    expect(remaining).toBeLessThanOrEqual(7 * 24 * 60 * 60 * 1000);
+
+    const chosenExpiry = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+    const custom = await galleries.create(f.actor, {
+      name: 'Custom expiry',
+      newClient: { name: 'Custom expiry client' },
+      expiresAt: chosenExpiry,
+    });
+    const customGallery = await galleries.get(f.actor, custom.id as string);
+    expect(new Date(customGallery.expiresAt as string | Date).getTime()).toBe(chosenExpiry.getTime());
+  });
   it('lets the photographer close selection without deleting choices or blocking retouch notes', async () => {
     const f = await publishedFixture();
     await selections.setSelection(f.client, f.photoId, true);
