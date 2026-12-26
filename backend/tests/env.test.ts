@@ -18,9 +18,9 @@ describe('env configuration', () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('SIGNUP_MODE', 'approval');
     vi.stubEnv('PLATFORM_ADMIN_EMAILS', '');
-    vi.stubEnv('RESEND_API_KEY', '');
-    vi.stubEnv('ACCOUNT_EMAIL_FROM', '');
-    vi.stubEnv('APP_BASE_URL', '');
+    vi.stubEnv('RESEND_API_KEY', 're_test_valid_key');
+    vi.stubEnv('ACCOUNT_EMAIL_FROM', 'MJ Studio <noreply@example.test>');
+    vi.stubEnv('APP_BASE_URL', 'https://studio.example.test');
     const { assertSignupNotificationConfiguration } = await import('../src/config/env.js');
     expect(() => assertSignupNotificationConfiguration()).toThrow(/PLATFORM_ADMIN_EMAILS/);
   });
