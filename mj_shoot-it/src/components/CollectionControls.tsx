@@ -45,10 +45,11 @@ export function CollectionControls(props: Props) {
   const [selection, setSelection] = useState<"all" | "unselected">(
     props.kind === "studioPhotos" ? (props.value.selection ?? "all") : "all",
   );
+  const selectedCollection =
+    props.kind === "studioPhotos" ? props.value.selection : undefined;
   useEffect(() => {
-    if (props.kind === "studioPhotos")
-      setSelection(props.value.selection ?? "all");
-  }, [props.kind === "studioPhotos" ? props.value.selection : undefined]);
+    setSelection(selectedCollection ?? "all");
+  }, [selectedCollection]);
 
   function apply(clear = false) {
     if (props.busy) return;
