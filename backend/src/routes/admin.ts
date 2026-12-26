@@ -41,6 +41,12 @@ export function adminRouter(services: ApplicationServices) {
       res.json(successEnvelope(await services.signups.deny(id, res.locals.adminEmail)));
     } catch (error) { next(error); }
   });
+  router.post('/signup-applications/:id/retry-alert', async (req, res, next) => {
+    try {
+      const { id } = parseInput(idParam, req.params, 'INVALID_ID');
+      res.json(successEnvelope(await services.signups.retryApplicationAlerts(id)));
+    } catch (error) { next(error); }
+  });
   router.post('/signup-applications/:id/resend', async (req, res, next) => {
     try {
       const { id } = parseInput(idParam, req.params, 'INVALID_ID');
