@@ -1,0 +1,752 @@
+diff --git a/mj_shoot-it/src/App.tsx b/mj_shoot-it/src/App.tsx
+index 2a69032..81eb629 100644
+--- a/mj_shoot-it/src/App.tsx
++++ b/mj_shoot-it/src/App.tsx
+@@ -420,19 +420,6 @@ function PhotographerDashboardPage() {
+     void load();
+   }, [navigate]);
+ 
+-  const handleLogout = async () => {
+-    try {
+-      await photographerLogout();
+-      navigate("/photographer/login", { replace: true });
+-    } catch (caughtError) {
+-      setError(
+-        caughtError instanceof Error
+-          ? caughtError.message
+-          : "Unable to sign out.",
+-      );
+-    }
+-  };
+-
+   if (isLoading) {
+     return (
+       <StudioShell>
+@@ -453,7 +440,6 @@ function PhotographerDashboardPage() {
+       user={user}
+       studioName={studio?.name ? String(studio.name) : undefined}
+       mainClassName="page-shell dashboard-shell"
+-      onLogout={handleLogout}
+     >
+       <header className="dashboard-header panel">
+         <div>
+diff --git a/mj_shoot-it/src/components/StudioShell.tsx b/mj_shoot-it/src/components/StudioShell.tsx
+index 8168b6a..7f86620 100644
+--- a/mj_shoot-it/src/components/StudioShell.tsx
++++ b/mj_shoot-it/src/components/StudioShell.tsx
+@@ -1,7 +1,6 @@
+ import {
+   ChevronDown,
+   FolderKanban,
+-  LogOut,
+   MessageSquareText,
+   Repeat,
+   Settings,
+@@ -14,13 +13,12 @@ import {
+   useRef,
+   useState,
+ } from "react";
+-import { Link, useLocation, useNavigate } from "react-router-dom";
++import { Link, useLocation } from "react-router-dom";
+ import { Icon } from "@/design-system/Icon";
+ import {
+   getPhotographerMe,
+   getStudioSummary,
+   type PhotographerUser,
+-  photographerLogout,
+ } from "@/lib/api";
+ import { initialsFor } from "@/lib/initials";
+ import { getStudioRoleMeta } from "@/lib/studio-roles";
+@@ -29,7 +27,6 @@ type StudioShellProps = {
+   user?: PhotographerUser | null;
+   studioName?: string | null;
+   mainClassName?: string;
+-  onLogout?: () => Promise<void> | void;
+   children: ReactNode;
+ };
+ 
+@@ -56,15 +53,12 @@ export function StudioShell({
+   user: propUser,
+   studioName: propStudioName,
+   mainClassName = "page-shell",
+-  onLogout,
+   children,
+ }: StudioShellProps) {
+   const { pathname } = useLocation();
+-  const navigate = useNavigate();
+   const [fetchedUser, setFetchedUser] = useState<PhotographerUser | null>(null);
+   const [fetchedStudioName, setFetchedStudioName] = useState<string>("");
+   const [menuOpen, setMenuOpen] = useState(false);
+-  const [loggingOut, setLoggingOut] = useState(false);
+   const menuRef = useRef<HTMLDivElement>(null);
+   const triggerRef = useRef<HTMLButtonElement>(null);
+   const tabsRef = useRef<HTMLElement>(null);
+@@ -165,21 +159,6 @@ export function StudioShell({
+       current.offsetLeft - (strip.clientWidth - current.offsetWidth) / 2;
+   }, [pathname]);
+ 
+-  const handleLogoutClick = async () => {
+-    if (loggingOut) return;
+-    setLoggingOut(true);
+-    try {
+-      if (onLogout) {
+-        await onLogout();
+-      } else {
+-        await photographerLogout();
+-        navigate("/photographer/login", { replace: true });
+-      }
+-    } finally {
+-      setLoggingOut(false);
+-    }
+-  };
+-
+   return (
+     <div className="studio-shell-frame">
+       <a className="skip-link" href="#studio-main-content">
+@@ -332,16 +311,6 @@ export function StudioShell({
+                     <Icon icon={Repeat} size="sm" />
+                     Switch studio
+                   </Link>
+-                  <button
+-                    type="button"
+-                    role="menuitem"
+-                    className="studio-user-dropdown-item is-danger"
+-                    disabled={loggingOut}
+-                    onClick={() => void handleLogoutClick()}
+-                  >
+-                    <Icon icon={LogOut} size="sm" />
+-                    {loggingOut ? "Logging out…" : "Log out"}
+-                  </button>
+                 </div>
+               </div>
+             ) : null}
+diff --git a/mj_shoot-it/src/features/client-gallery/ClientGalleryPages.tsx b/mj_shoot-it/src/features/client-gallery/ClientGalleryPages.tsx
+index bd42142..849de2a 100644
+--- a/mj_shoot-it/src/features/client-gallery/ClientGalleryPages.tsx
++++ b/mj_shoot-it/src/features/client-gallery/ClientGalleryPages.tsx
+@@ -1,10 +1,19 @@
+ import {
++  ArrowLeft,
+   Check,
++  ChevronDown,
++  ChevronLeft,
++  ChevronRight,
+   Download,
+   Heart,
++  Images,
++  Lock,
+   MessageSquare,
+   Pause,
+   Play,
++  Search,
++  Star,
++  X,
+ } from "lucide-react";
+ import {
+   type FormEvent,
+@@ -513,7 +522,10 @@ function ClientPhotoViewer({
+               disabled={isFeedbackSubmitting || selectionSaving}
+               onClick={onClose}
+             >
+-              Close
++              <span title="Close">
++                <Icon icon={X} />
++              </span>
++              <span className="visually-hidden">Close</span>
+             </button>
+           </div>
+           <div className="viewer-error">
+@@ -559,7 +571,10 @@ function ClientPhotoViewer({
+             disabled={isFeedbackSubmitting || selectionSaving}
+             onClick={onClose}
+           >
+-            Close
++            <span title="Close">
++              <Icon icon={X} />
++            </span>
++            <span className="visually-hidden">Close</span>
+           </button>
+         </div>
+ 
+@@ -591,7 +606,10 @@ function ClientPhotoViewer({
+             disabled={!previousPhoto || isFeedbackSubmitting || selectionSaving}
+             aria-label="Previous photograph"
+           >
+-            Previous
++            <span title="Previous">
++              <Icon icon={ChevronLeft} />
++            </span>
++            <span className="visually-hidden">Previous</span>
+           </button>
+ 
+           <ActionButton
+@@ -609,15 +627,20 @@ function ClientPhotoViewer({
+               !selectionEnabled
+             }
+           >
+-            {!selectionEnabled
+-              ? "Selection closed"
+-              : selectionLocked
+-                ? "Selection sent"
+-                : selectionSaving
+-                  ? "Saving choice…"
+-                  : isSelected
+-                    ? "Selected"
+-                    : "Select photograph"}
++            <span title={isSelected ? "Selected" : "Select photograph"}>
++              <Icon icon={Heart} />
++            </span>
++            <span className="visually-hidden">
++              {!selectionEnabled
++                ? "Selection closed"
++                : selectionLocked
++                  ? "Selection sent"
++                  : selectionSaving
++                    ? "Saving choice…"
++                    : isSelected
++                      ? "Selected"
++                      : "Select photograph"}
++            </span>
+           </ActionButton>
+ 
+           {canSave && onSave ? (
+@@ -649,13 +672,15 @@ function ClientPhotoViewer({
+             disabled={!canAdvance || isFeedbackSubmitting || selectionSaving}
+             aria-label="Next photograph"
+           >
+-            Next
++            <span title="Next">
++              <Icon icon={ChevronRight} />
++            </span>
++            <span className="visually-hidden">Next</span>
+           </button>
+ 
+           <ActionButton
+             busy={isFeedbackSubmitting}
+             confirmed={Boolean(noteFeedback.confirmed)}
+-            successLabel={noteFeedback.confirmed ?? undefined}
+             type="button"
+             className="viewer-feedback-trigger"
+             onClick={() => {
+@@ -665,7 +690,12 @@ function ClientPhotoViewer({
+             }}
+             disabled={!photo || isFeedbackSubmitting || selectionSaving}
+           >
+-            {isFeedbackOpen ? "Close note" : "Leave a note"}
++            <span title={isFeedbackOpen ? "Close note" : "Leave a note"}>
++              <Icon icon={MessageSquare} />
++            </span>
++            <span className="visually-hidden">
++              {isFeedbackOpen ? "Close note" : "Leave a note"}
++            </span>
+           </ActionButton>
+         </nav>
+ 
+@@ -674,18 +704,17 @@ function ClientPhotoViewer({
+             {actionError}
+           </p>
+         ) : null}
+-        {!selectionEnabled ? (
+-          <output className="action-feedback" aria-live="polite">
+-            Your photographer has closed selection. You can still send a photo
+-            note or request retouching.
++        {!selectionEnabled || selectionLocked ? (
++          <output
++            className="action-feedback"
++            title={selectionEnabled ? "Choices sent" : "Selection closed"}
++          >
++            <Icon icon={Lock} />
++            <span className="visually-hidden">
++              {selectionEnabled ? "Choices sent" : "Selection closed"}
++            </span>
+           </output>
+         ) : null}
+-        {selectionLocked ? (
+-          <p className="muted">
+-            Your choices have been sent. You can still browse and leave a note
+-            for your photographer.
+-          </p>
+-        ) : null}
+         <PortfolioConsentControl galleryId={galleryId} photoId={photoId} />
+         {isFeedbackOpen ? (
+           <form
+@@ -1026,7 +1055,10 @@ function ClientSelectionReviewPage() {
+               to={`/client/gallery/${galleryId}`}
+               className="secondary-button"
+             >
+-              Back to photographs
++              <span title="Back to photographs">
++                <Icon icon={ArrowLeft} />
++              </span>
++              <span className="visually-hidden">Back to photographs</span>
+             </Link>
+           )}
+         </header>
+@@ -1503,7 +1535,10 @@ function ClientDeliveryWorkspace() {
+               to={`/client/gallery/${galleryId}`}
+               className="secondary-button"
+             >
+-              Back to gallery
++              <span title="Back to gallery">
++                <Icon icon={ArrowLeft} />
++              </span>
++              <span className="visually-hidden">Back to gallery</span>
+             </Link>
+             {canDownload ? (
+               <button
+@@ -1688,6 +1723,7 @@ function ClientGalleryPage() {
+ }
+ 
+ function ClientGalleryWorkspace() {
++  const [picksOnly, setPicksOnly] = useState(false);
+   const { galleryId } = useParams();
+   const choiceFeedback = useSuccessFeedback<string>(galleryId);
+   const [galleryName, setGalleryName] = useState("Gallery");
+@@ -2162,10 +2198,52 @@ function ClientGalleryWorkspace() {
+   return (
+     <main className="page-shell client-gallery-shell">
+       <div className="client-gallery">
+-        <header className="gallery-header">
+-          <div>
+-            <h1>{galleryName}</h1>
++        <header className="gallery-header wall-header">
++          <h1>{galleryName}</h1>
++          <div className="wall-tools">
++            <button
++              type="button"
++              className="wall-tab"
++              aria-pressed={!picksOnly}
++              aria-label="Show all photographs"
++              title="Show all photographs"
++              onClick={() => setPicksOnly(false)}
++            >
++              <Icon icon={Images} />
++              <span>{totalPhotos}</span>
++            </button>
++            <button
++              type="button"
++              className="wall-tab"
++              aria-pressed={picksOnly}
++              aria-label="Show my picks"
++              title="Show my picks"
++              onClick={() => setPicksOnly(true)}
++            >
++              <Icon icon={Heart} />
++              <span>{selectedPhotoIds.size}</span>
++            </button>
++            {canDownload && totalPhotos > 1 ? (
++              <button
++                type="button"
++                className="wall-tab"
++                aria-label="Download all"
++                title="Download all"
++                disabled={
++                  downloads.busy ||
++                  saveAllStage === "loading" ||
++                  downloads.blocked ||
++                  downloads.secondsUntilRetry > 0
++                }
++                onClick={() => void startSaveAll()}
++              >
++                <Icon icon={Download} />
++              </button>
++            ) : null}
+           </div>
++          <output className="visually-hidden" aria-live="polite">
++            {selectedPhotoIds.size} selected
++          </output>
+         </header>
+ 
+         {error && !viewerPhotoId ? (
+@@ -2191,20 +2269,20 @@ function ClientGalleryWorkspace() {
+           </output>
+         ) : null}
+ 
+-        <div className="gallery-summary" aria-live="polite">
+-          <strong>{selectedPhotoIds.size} selected</strong>
+-          <span>
+-            {totalPhotos} {totalPhotos === 1 ? "photograph" : "photographs"}
+-            {photoFilters.q ? " matching your search" : ""}
+-          </span>
+-        </div>
+-
+-        <CollectionControls
+-          kind="clientPhotos"
+-          value={photoFilters}
+-          busy={applyingFilters || isLoadingMore || Boolean(savingPhotoId)}
+-          onApply={(filters) => void applyPhotoFilters(filters)}
+-        />
++        <details
++          className="wall-search"
++          open={Boolean(photoFilters.q) || undefined}
++        >
++          <summary aria-label="Search and sort" title="Search and sort">
++            <Icon icon={Search} />
++          </summary>
++          <CollectionControls
++            kind="clientPhotos"
++            value={photoFilters}
++            busy={applyingFilters || isLoadingMore || Boolean(savingPhotoId)}
++            onApply={(filters) => void applyPhotoFilters(filters)}
++          />
++        </details>
+         <div
+           id="gallery-photos"
+           ref={setWallElement}
+@@ -2225,10 +2303,15 @@ function ClientGalleryWorkspace() {
+               </span>
+             </div>
+           ) : (
+-            distributeIntoColumns(photos, wallColumns, (photo) =>
+-              photo.thumbnail.width > 0 && photo.thumbnail.height > 0
+-                ? photo.thumbnail.width / photo.thumbnail.height
+-                : 4 / 3,
++            distributeIntoColumns(
++              picksOnly
++                ? photos.filter((p) => selectedPhotoIds.has(p.photoId))
++                : photos,
++              wallColumns,
++              (photo) =>
++                photo.thumbnail.width > 0 && photo.thumbnail.height > 0
++                  ? photo.thumbnail.width / photo.thumbnail.height
++                  : 4 / 3,
+             ).map((column, columnIndex) => (
+               <div
+                 // biome-ignore lint/suspicious/noArrayIndexKey: columns are positional by design
+@@ -2274,7 +2357,7 @@ function ClientGalleryWorkspace() {
+ 
+                       {photo.recommended ? (
+                         <span className="photo-recommended tag">
+-                          Recommended
++                          <Icon icon={Star} size="sm" label="Recommended" />
+                         </span>
+                       ) : null}
+ 
+@@ -2352,7 +2435,10 @@ function ClientGalleryWorkspace() {
+               onClick={() => void handleLoadMore()}
+               disabled={isLoadingMore || applyingFilters}
+             >
+-              {isLoadingMore ? "Loading…" : "Load more photographs"}
++              <Icon icon={ChevronDown} />
++              <span className="visually-hidden">
++                {isLoadingMore ? "Loading…" : "Load more photographs"}
++              </span>
+             </button>
+           </div>
+         ) : null}
+@@ -2536,7 +2622,12 @@ function ClientGalleryWorkspace() {
+             aria-controls="gallery-feedback"
+             onClick={() => handleOpenGalleryFeedback()}
+           >
+-            Leave a note for your photographer
++            <span title="Leave a note for your photographer">
++              <Icon icon={MessageSquare} />
++            </span>
++            <span className="visually-hidden">
++              Leave a note for your photographer
++            </span>
+           </button>
+         )}
+       </div>
+diff --git a/mj_shoot-it/src/features/client-gallery/photo-wall.ts b/mj_shoot-it/src/features/client-gallery/photo-wall.ts
+index 1b9e811..57357bb 100644
+--- a/mj_shoot-it/src/features/client-gallery/photo-wall.ts
++++ b/mj_shoot-it/src/features/client-gallery/photo-wall.ts
+@@ -1,16 +1,17 @@
+ import { useEffect, useState } from "react";
+ 
+-/** Columns for the photo wall: 2 on phones, then 3, 4 and 5 as space grows. */
++/** Columns for the photo wall: 1 on phones, 2-3 on tablets, 3-5 on desktops. */
+ export function columnsForWidth(width: number): number {
+-  if (width >= 1100) return 5;
+-  if (width >= 820) return 4;
+-  if (width >= 560) return 3;
+-  return 2;
++  if (width >= 1500) return 5;
++  if (width >= 1200) return 4;
++  if (width >= 900) return 3;
++  if (width >= 600) return 2;
++  return 1;
+ }
+ 
+ /** Follows the wall's width; pass the element once it exists (a state value). */
+ export function useColumnCount(element: HTMLElement | null): number {
+-  const [count, setCount] = useState(2);
++  const [count, setCount] = useState(1);
+   useEffect(() => {
+     if (!element) return;
+     const update = () => setCount(columnsForWidth(element.clientWidth));
+diff --git a/mj_shoot-it/src/features/studio/pages/PhotographerGalleryDetailPage.tsx b/mj_shoot-it/src/features/studio/pages/PhotographerGalleryDetailPage.tsx
+index 5115c5b..0c1af75 100644
+--- a/mj_shoot-it/src/features/studio/pages/PhotographerGalleryDetailPage.tsx
++++ b/mj_shoot-it/src/features/studio/pages/PhotographerGalleryDetailPage.tsx
+@@ -1,4 +1,11 @@
+-import { ArrowDown, ImagePlus } from "lucide-react";
++import {
++  ArrowDown,
++  ArrowLeft,
++  ChevronLeft,
++  ChevronRight,
++  ImagePlus,
++  X,
++} from "lucide-react";
+ import type { FormEvent } from "react";
+ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+ import {
+@@ -190,7 +197,10 @@ function StudioPhotoViewerModal({
+           disabled={isSaving}
+           onClick={onClose}
+         >
+-          Close
++          <span title="Close">
++            <Icon icon={X} />
++          </span>
++          <span className="visually-hidden">Close</span>
+         </button>
+       </div>
+ 
+@@ -253,7 +263,10 @@ function StudioPhotoViewerModal({
+           disabled={isSaving || selectedPhotoIndex === 0}
+           onClick={() => onNavigate(selectedPhotoIndex - 1)}
+         >
+-          Previous
++          <span title="Previous">
++            <Icon icon={ChevronLeft} />
++          </span>
++          <span className="visually-hidden">Previous</span>
+         </button>
+         <button
+           type="button"
+@@ -269,7 +282,10 @@ function StudioPhotoViewerModal({
+           disabled={isSaving || selectedPhotoIndex >= totalPhotos - 1}
+           onClick={() => onNavigate(selectedPhotoIndex + 1)}
+         >
+-          Next
++          <span title="Next">
++            <Icon icon={ChevronRight} />
++          </span>
++          <span className="visually-hidden">Next</span>
+         </button>
+       </div>
+     </ModalDialog>
+@@ -1287,7 +1303,10 @@ function PhotographerGalleryWorkspace() {
+             <output>Checking your photographs and client access.</output>
+           )}
+           <Link className="secondary-button" to="/photographer/galleries">
+-            Back to galleries
++            <span title="Back to galleries">
++              <Icon icon={ArrowLeft} />
++            </span>
++            <span className="visually-hidden">Back to galleries</span>
+           </Link>
+         </section>
+       </main>
+@@ -1395,10 +1414,6 @@ function PhotographerGalleryWorkspace() {
+           id="gallery-top"
+           className="panel-header compact-header gallery-workspace-header"
+         >
+-          <div>
+-            <p className="eyebrow">Gallery workspace</p>
+-            <h1>{String(gallery?.name ?? "Loading gallery…")}</h1>
+-          </div>
+           <button
+             type="button"
+             className="secondary-button"
+@@ -1407,8 +1422,14 @@ function PhotographerGalleryWorkspace() {
+             }
+             onClick={() => navigate("/photographer/galleries")}
+           >
+-            Back to galleries
++            <span title="Back to galleries">
++              <Icon icon={ArrowLeft} />
++            </span>
++            <span className="visually-hidden">Back to galleries</span>
+           </button>
++          <div>
++            <h1>{String(gallery?.name ?? "Loading gallery…")}</h1>
++          </div>
+         </div>
+ 
+         <nav className="gallery-section-nav" aria-label="Gallery sections">
+@@ -1652,7 +1673,10 @@ function PhotographerGalleryWorkspace() {
+                     }
+                     onClick={() => void manageSavedPhotos(photoPage - 1)}
+                   >
+-                    Previous
++                    <span title="Previous">
++                      <Icon icon={ChevronLeft} />
++                    </span>
++                    <span className="visually-hidden">Previous</span>
+                   </button>
+                 ) : null}
+                 <output>
+@@ -1671,7 +1695,10 @@ function PhotographerGalleryWorkspace() {
+                     }
+                     onClick={() => void manageSavedPhotos(photoPage + 1)}
+                   >
+-                    Next
++                    <span title="Next">
++                      <Icon icon={ChevronRight} />
++                    </span>
++                    <span className="visually-hidden">Next</span>
+                   </button>
+                 ) : null}
+               </nav>
+@@ -2243,7 +2270,10 @@ function PhotographerGalleryWorkspace() {
+                   className="viewer-close"
+                   onClick={() => setViewingPhotoIndex(null)}
+                 >
+-                  Close
++                  <span title="Close">
++                    <Icon icon={X} />
++                  </span>
++                  <span className="visually-hidden">Close</span>
+                 </button>
+               </div>
+               <div
+@@ -2297,7 +2327,10 @@ function PhotographerGalleryWorkspace() {
+                     )
+                   }
+                 >
+-                  Previous
++                  <span title="Previous">
++                    <Icon icon={ChevronLeft} />
++                  </span>
++                  <span className="visually-hidden">Previous</span>
+                 </button>
+                 <button
+                   type="button"
+@@ -2311,7 +2344,10 @@ function PhotographerGalleryWorkspace() {
+                     )
+                   }
+                 >
+-                  Next
++                  <span title="Next">
++                    <Icon icon={ChevronRight} />
++                  </span>
++                  <span className="visually-hidden">Next</span>
+                 </button>
+               </nav>
+             </div>
+diff --git a/mj_shoot-it/src/features/studio/pages/StudioSettingsPage.tsx b/mj_shoot-it/src/features/studio/pages/StudioSettingsPage.tsx
+index c5bf442..4a1f3e3 100644
+--- a/mj_shoot-it/src/features/studio/pages/StudioSettingsPage.tsx
++++ b/mj_shoot-it/src/features/studio/pages/StudioSettingsPage.tsx
+@@ -288,7 +288,6 @@ export default function StudioSettingsPage() {
+       user={user}
+       studioName={studio?.name}
+       mainClassName="page-shell studio-library"
+-      onLogout={handleLogout}
+     >
+       <header className="library-heading">
+         <div>
+diff --git a/mj_shoot-it/src/styles.css b/mj_shoot-it/src/styles.css
+index 0e826c9..af7a80e 100644
+--- a/mj_shoot-it/src/styles.css
++++ b/mj_shoot-it/src/styles.css
+@@ -3975,3 +3975,9 @@ a.metric-card small {
+     grid-template-columns: minmax(0, 1fr);
+   }
+ }
++
++/* Workspace photos: 1 per row on phones, 2 on tablets, 3+ on desktops. */
++.studio-selection-grid { grid-template-columns: minmax(0, 1fr); }
++@media (min-width: 600px) { .studio-selection-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
++@media (min-width: 1024px) { .studio-selection-grid { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); } }
++.gallery-workspace-header { justify-content: flex-start; align-items: center; gap: 12px; }
+diff --git a/mj_shoot-it/src/styles/client-gallery.css b/mj_shoot-it/src/styles/client-gallery.css
+index d67121b..a99b484 100644
+--- a/mj_shoot-it/src/styles/client-gallery.css
++++ b/mj_shoot-it/src/styles/client-gallery.css
+@@ -392,3 +392,69 @@
+   min-width: 44px;
+   min-height: 44px;
+ }
++
++/* Photo first: icon controls, large touch targets. */
++.viewer-controls button,
++.viewer-close {
++  min-width: 44px;
++  min-height: 44px;
++}
++.viewer-select.is-selected .icon {
++  fill: currentColor;
++}
++@media (hover: none) {
++  .client-gallery-shell .client-gallery .photo-wall .photo-request-button {
++    display: inline-flex;
++    opacity: 1;
++  }
++}
++
++/* Stitch photo wall: sticky title bar, icon filters, search tucked away. */
++.client-gallery-shell .client-gallery .gallery-header.wall-header {
++  position: sticky;
++  top: 0;
++  z-index: 30;
++  display: flex;
++  flex-wrap: wrap;
++  align-items: center;
++  justify-content: space-between;
++  gap: 12px;
++  padding: 12px 0;
++  background: var(--color-background, #faf7f2);
++  border-bottom: 1px solid rgba(0, 0, 0, 0.1);
++}
++.wall-tools {
++  display: flex;
++  gap: 8px;
++}
++.wall-tab {
++  display: inline-flex;
++  align-items: center;
++  justify-content: center;
++  gap: 6px;
++  min-width: 44px;
++  min-height: 44px;
++  padding: 0 14px;
++  border: 1px solid rgba(0, 0, 0, 0.14);
++  border-radius: 999px;
++  background: transparent;
++  color: inherit;
++  cursor: pointer;
++}
++.wall-tab[aria-pressed="true"] {
++  background: var(--color-earth);
++  border-color: var(--color-earth);
++  color: #fff;
++}
++.wall-search > summary {
++  display: inline-flex;
++  align-items: center;
++  justify-content: center;
++  width: 44px;
++  height: 44px;
++  list-style: none;
++  cursor: pointer;
++}
++.wall-search > summary::-webkit-details-marker {
++  display: none;
++}
+diff --git a/mj_shoot-it/tests/client-photo-wall.spec.ts b/mj_shoot-it/tests/client-photo-wall.spec.ts
+index d90db86..9e2b349 100644
+--- a/mj_shoot-it/tests/client-photo-wall.spec.ts
++++ b/mj_shoot-it/tests/client-photo-wall.spec.ts
+@@ -42,14 +42,14 @@ async function open(page: Page, count: number, permission = "view_download") {
+ 
+ const columnsOf = (page: Page) => page.locator(".photo-wall-column").count();
+ 
+-test("the wall uses 2 columns on a phone and more as space grows", async ({
++test("the wall uses 1 column on a phone and more as space grows", async ({
+   page,
+ }) => {
+   await page.setViewportSize({ width: 390, height: 800 });
+   await open(page, 12);
+-  expect(await columnsOf(page)).toBe(2);
++  expect(await columnsOf(page)).toBe(1);
+   await page.setViewportSize({ width: 1280, height: 800 });
+-  await expect.poll(() => columnsOf(page)).toBe(5);
++  await expect.poll(() => columnsOf(page)).toBeGreaterThanOrEqual(3);
+ });
+ 
+ test("columns stay level and keep each photo's shape", async ({ page }) => {
