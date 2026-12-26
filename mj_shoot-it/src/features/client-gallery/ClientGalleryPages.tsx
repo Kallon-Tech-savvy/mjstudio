@@ -1,10 +1,23 @@
 import {
+  ArrowLeft,
   Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Download,
   Heart,
+  Images,
+  ListChecks,
+  Lock,
   MessageSquare,
   Pause,
+  Pencil,
   Play,
+  RotateCw,
+  Send,
+  Star,
+  Trash2,
+  X,
 } from "lucide-react";
 import {
   type FormEvent,
@@ -23,6 +36,7 @@ import { LoadingScreen } from "@/components/LoadingScreen";
 import { ModalDialog } from "@/components/ModalDialog";
 import { PublicInformationLinks } from "@/components/PublicInformationLinks";
 import { Icon } from "@/design-system/Icon";
+import { PinInput } from "@/design-system/PinInput";
 import {
   ApiError,
   type ClientDeliveryResponse,
@@ -185,26 +199,11 @@ function ClientAccessPage() {
               </label>
             )}
 
-            <label className="field">
-              <span>Six-digit gallery PIN</span>
-              <input
-                value={pin}
-                onChange={(event) =>
-                  setPin(event.target.value.replace(/\D/g, "").slice(0, 6))
-                }
-                placeholder="6 digits"
-                aria-describedby="gallery-pin-help"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
-                pattern="\d{6}"
-                required
-              />
-            </label>
-
-            <p id="gallery-pin-help" className="field-help">
-              Enter the PIN paired with this gallery link.
-            </p>
+            <PinInput
+              label="Six-digit gallery PIN"
+              value={pin}
+              onChange={setPin}
+            />
             {error ? (
               <div
                 ref={accessError}
@@ -513,7 +512,10 @@ function ClientPhotoViewer({
               disabled={isFeedbackSubmitting || selectionSaving}
               onClick={onClose}
             >
-              Close
+              <span title="Close">
+                <Icon icon={X} />
+              </span>
+              <span className="visually-hidden">Close</span>
             </button>
           </div>
           <div className="viewer-error">
@@ -559,7 +561,10 @@ function ClientPhotoViewer({
             disabled={isFeedbackSubmitting || selectionSaving}
             onClick={onClose}
           >
-            Close
+            <span title="Close">
+              <Icon icon={X} />
+            </span>
+            <span className="visually-hidden">Close</span>
           </button>
         </div>
 
@@ -591,7 +596,10 @@ function ClientPhotoViewer({
             disabled={!previousPhoto || isFeedbackSubmitting || selectionSaving}
             aria-label="Previous photograph"
           >
-            Previous
+            <span title="Previous">
+              <Icon icon={ChevronLeft} />
+            </span>
+            <span className="visually-hidden">Previous</span>
           </button>
 
           <ActionButton
@@ -609,15 +617,20 @@ function ClientPhotoViewer({
               !selectionEnabled
             }
           >
-            {!selectionEnabled
-              ? "Selection closed"
-              : selectionLocked
-                ? "Selection sent"
-                : selectionSaving
-                  ? "Saving choice…"
-                  : isSelected
-                    ? "Selected"
-                    : "Select photograph"}
+            <span title={isSelected ? "Selected" : "Select photograph"}>
+              <Icon icon={Heart} />
+            </span>
+            <span className="visually-hidden">
+              {!selectionEnabled
+                ? "Selection closed"
+                : selectionLocked
+                  ? "Selection sent"
+                  : selectionSaving
+                    ? "Saving choice…"
+                    : isSelected
+                      ? "Selected"
+                      : "Select photograph"}
+            </span>
           </ActionButton>
 
           {canSave && onSave ? (
@@ -649,13 +662,15 @@ function ClientPhotoViewer({
             disabled={!canAdvance || isFeedbackSubmitting || selectionSaving}
             aria-label="Next photograph"
           >
-            Next
+            <span title="Next">
+              <Icon icon={ChevronRight} />
+            </span>
+            <span className="visually-hidden">Next</span>
           </button>
 
           <ActionButton
             busy={isFeedbackSubmitting}
             confirmed={Boolean(noteFeedback.confirmed)}
-            successLabel={noteFeedback.confirmed ?? undefined}
             type="button"
             className="viewer-feedback-trigger"
             onClick={() => {
@@ -665,7 +680,13 @@ function ClientPhotoViewer({
             }}
             disabled={!photo || isFeedbackSubmitting || selectionSaving}
           >
-            {isFeedbackOpen ? "Close note" : "Leave a note"}
+            <span title={isFeedbackOpen ? "Close note" : "Leave a note"}>
+              <Icon icon={MessageSquare} />
+            </span>
+            <span className="visually-hidden">
+              {noteFeedback.confirmed ??
+                (isFeedbackOpen ? "Close note" : "Leave a note")}
+            </span>
           </ActionButton>
         </nav>
 
@@ -674,17 +695,18 @@ function ClientPhotoViewer({
             {actionError}
           </p>
         ) : null}
-        {!selectionEnabled ? (
-          <output className="action-feedback" aria-live="polite">
-            Your photographer has closed selection. You can still send a photo
-            note or request retouching.
+        {!selectionEnabled || selectionLocked ? (
+          <output
+            className="action-feedback"
+            title={selectionEnabled ? "Choices sent" : "Selection closed"}
+          >
+            <Icon icon={Lock} />
+            <span className="visually-hidden">
+              {selectionEnabled
+                ? "Your choices have been sent."
+                : "Selection closed"}
+            </span>
           </output>
-        ) : null}
-        {selectionLocked ? (
-          <p className="muted">
-            Your choices have been sent. You can still browse and leave a note
-            for your photographer.
-          </p>
         ) : null}
         <PortfolioConsentControl galleryId={galleryId} photoId={photoId} />
         {isFeedbackOpen ? (
@@ -743,7 +765,10 @@ function ClientPhotoViewer({
                 }}
                 disabled={isFeedbackSubmitting || selectionSaving}
               >
-                Cancel
+                <span title="Cancel">
+                  <Icon icon={X} />
+                </span>
+                <span className="visually-hidden">Cancel</span>
               </button>
               <ActionButton
                 busy={isFeedbackSubmitting}
@@ -987,7 +1012,10 @@ function ClientSelectionReviewPage() {
                 type="button"
                 onClick={retryLoad}
               >
-                Try again
+                <span title="Try again">
+                  <Icon icon={RotateCw} />
+                </span>
+                <span className="visually-hidden">Try again</span>
               </button>
             </>
           ) : (
@@ -1026,7 +1054,10 @@ function ClientSelectionReviewPage() {
               to={`/client/gallery/${galleryId}`}
               className="secondary-button"
             >
-              Back to photographs
+              <span title="Back to photographs">
+                <Icon icon={ArrowLeft} />
+              </span>
+              <span className="visually-hidden">Back to photographs</span>
             </Link>
           )}
         </header>
@@ -1087,7 +1118,10 @@ function ClientSelectionReviewPage() {
               to={`/client/gallery/${galleryId}`}
               className="primary-button"
             >
-              Choose photographs
+              <span title="Choose photographs">
+                <Icon icon={Images} />
+              </span>
+              <span className="visually-hidden">Choose photographs</span>
             </Link>
           </section>
         ) : (
@@ -1137,7 +1171,10 @@ function ClientSelectionReviewPage() {
                   }
                   aria-label={`Remove photograph ${photo.position + 1} from your selection`}
                 >
-                  {removingPhotoId === photo.photoId ? "Removing…" : "Remove"}
+                  <Icon icon={Trash2} />
+                  <span className="visually-hidden">
+                    {removingPhotoId === photo.photoId ? "Removing…" : "Remove"}
+                  </span>
                 </button>
               </article>
             ))}
@@ -1172,7 +1209,10 @@ function ClientSelectionReviewPage() {
                   disabled={isSubmitting}
                   onClick={() => void handleReopen()}
                 >
-                  Change my choices
+                  <span title="Change my choices">
+                    <Icon icon={Pencil} />
+                  </span>
+                  <span className="visually-hidden">Change my choices</span>
                 </button>
               ) : null}
               {selectionStatus === "submitted" ? null : (
@@ -1188,17 +1228,16 @@ function ClientSelectionReviewPage() {
                     !selectionEnabled
                   }
                 >
-                  {isSubmitting ? "Sending…" : "Send to photographer"}
+                  <Icon icon={Send} />
+                  <span className="visually-hidden">
+                    {isSubmitting ? "Sending…" : "Send to photographer"}
+                  </span>
                 </button>
               )}
             </>
           )}
         </div>
       </div>
-      <DownloadThankYouModal
-        downloaded={downloads.lastDownloadedPhoto}
-        onClose={downloads.dismissThankYou}
-      />
       <DownloadThankYouModal
         downloaded={downloads.lastDownloadedPhoto}
         onClose={downloads.dismissThankYou}
@@ -1279,7 +1318,10 @@ function ClientSelectionCompletionPage() {
             to={`/client/gallery/${galleryId}/selection`}
             className="primary-button"
           >
-            Return to selection
+            <span title="Return to selection">
+              <Icon icon={ArrowLeft} />
+            </span>
+            <span className="visually-hidden">Return to selection</span>
           </Link>
         </div>
       </main>
@@ -1305,7 +1347,10 @@ function ClientSelectionCompletionPage() {
 
         <div className="completion-actions">
           <Link to={`/client/gallery/${galleryId}`} className="primary-button">
-            Return to gallery
+            <span title="Return to gallery">
+              <Icon icon={ArrowLeft} />
+            </span>
+            <span className="visually-hidden">Return to gallery</span>
           </Link>
         </div>
       </div>
@@ -1408,13 +1453,19 @@ function ClientDeliveryWorkspace() {
             {loadError}
           </p>
           <button className="primary-button" type="button" onClick={retryLoad}>
-            Try again
+            <span title="Try again">
+              <Icon icon={RotateCw} />
+            </span>
+            <span className="visually-hidden">Try again</span>
           </button>
           <Link
             className="secondary-button"
             to={`/client/gallery/${galleryId}`}
           >
-            Return to gallery
+            <span title="Return to gallery">
+              <Icon icon={ArrowLeft} />
+            </span>
+            <span className="visually-hidden">Return to gallery</span>
           </Link>
         </section>
       </main>
@@ -1450,7 +1501,10 @@ function ClientDeliveryWorkspace() {
               to={`/client/gallery/${galleryId}`}
               className="secondary-button"
             >
-              Return to gallery
+              <span title="Return to gallery">
+                <Icon icon={ArrowLeft} />
+              </span>
+              <span className="visually-hidden">Return to gallery</span>
             </Link>
           </div>
         </div>
@@ -1503,7 +1557,10 @@ function ClientDeliveryWorkspace() {
               to={`/client/gallery/${galleryId}`}
               className="secondary-button"
             >
-              Back to gallery
+              <span title="Back to gallery">
+                <Icon icon={ArrowLeft} />
+              </span>
+              <span className="visually-hidden">Back to gallery</span>
             </Link>
             {canDownload ? (
               <button
@@ -1673,10 +1730,6 @@ function ClientDeliveryWorkspace() {
         downloaded={downloads.lastDownloadedPhoto}
         onClose={downloads.dismissThankYou}
       />
-      <DownloadThankYouModal
-        downloaded={downloads.lastDownloadedPhoto}
-        onClose={downloads.dismissThankYou}
-      />
     </main>
   );
 }
@@ -1688,6 +1741,7 @@ function ClientGalleryPage() {
 }
 
 function ClientGalleryWorkspace() {
+  const [picksOnly, setPicksOnly] = useState(false);
   const { galleryId } = useParams();
   const choiceFeedback = useSuccessFeedback<string>(galleryId);
   const [galleryName, setGalleryName] = useState("Gallery");
@@ -2150,7 +2204,10 @@ function ClientGalleryWorkspace() {
                 className="primary-button"
                 onClick={retryLoad}
               >
-                Try again
+                <span title="Try again">
+                  <Icon icon={RotateCw} />
+                </span>
+                <span className="visually-hidden">Try again</span>
               </button>
             </div>
           )}
@@ -2162,10 +2219,53 @@ function ClientGalleryWorkspace() {
   return (
     <main className="page-shell client-gallery-shell">
       <div className="client-gallery">
-        <header className="gallery-header">
-          <div>
-            <h1>{galleryName}</h1>
+        <header className="gallery-header wall-header">
+          <h1>{galleryName}</h1>
+          <div className="wall-tools">
+            <button
+              type="button"
+              className="wall-tab"
+              aria-pressed={!picksOnly}
+              aria-label="Show all photographs"
+              title="Show all photographs"
+              onClick={() => setPicksOnly(false)}
+            >
+              <Icon icon={Images} />
+              <span>{totalPhotos}</span>
+            </button>
+            <button
+              type="button"
+              className="wall-tab"
+              aria-pressed={picksOnly}
+              aria-label="Show my picks"
+              title="Show my picks"
+              onClick={() => setPicksOnly(true)}
+            >
+              <Icon icon={Heart} />
+              <span>{selectedPhotoIds.size}</span>
+            </button>
+            {canDownload && totalPhotos > 1 ? (
+              <button
+                type="button"
+                className="wall-tab"
+                aria-label="Download all"
+                title="Download all"
+                disabled={
+                  downloads.busy ||
+                  saveAllStage === "loading" ||
+                  downloads.blocked ||
+                  downloads.secondsUntilRetry > 0
+                }
+                onClick={() => void startSaveAll()}
+              >
+                <Icon icon={Download} />
+              </button>
+            ) : null}
           </div>
+          <output className="visually-hidden" aria-live="polite">
+            <span>{selectedPhotoIds.size} selected</span>
+            <span>{totalPhotos} photographs</span>
+          </output>
         </header>
 
         {error && !viewerPhotoId ? (
@@ -2190,14 +2290,6 @@ function ClientGalleryWorkspace() {
             {feedbackStatus}
           </output>
         ) : null}
-
-        <div className="gallery-summary" aria-live="polite">
-          <strong>{selectedPhotoIds.size} selected</strong>
-          <span>
-            {totalPhotos} {totalPhotos === 1 ? "photograph" : "photographs"}
-            {photoFilters.q ? " matching your search" : ""}
-          </span>
-        </div>
 
         <CollectionControls
           kind="clientPhotos"
@@ -2225,10 +2317,15 @@ function ClientGalleryWorkspace() {
               </span>
             </div>
           ) : (
-            distributeIntoColumns(photos, wallColumns, (photo) =>
-              photo.thumbnail.width > 0 && photo.thumbnail.height > 0
-                ? photo.thumbnail.width / photo.thumbnail.height
-                : 4 / 3,
+            distributeIntoColumns(
+              picksOnly
+                ? photos.filter((p) => selectedPhotoIds.has(p.photoId))
+                : photos,
+              wallColumns,
+              (photo) =>
+                photo.thumbnail.width > 0 && photo.thumbnail.height > 0
+                  ? photo.thumbnail.width / photo.thumbnail.height
+                  : 4 / 3,
             ).map((column, columnIndex) => (
               <div
                 // biome-ignore lint/suspicious/noArrayIndexKey: columns are positional by design
@@ -2274,7 +2371,7 @@ function ClientGalleryWorkspace() {
 
                       {photo.recommended ? (
                         <span className="photo-recommended tag">
-                          Recommended
+                          <Icon icon={Star} size="sm" label="Recommended" />
                         </span>
                       ) : null}
 
@@ -2352,7 +2449,10 @@ function ClientGalleryWorkspace() {
               onClick={() => void handleLoadMore()}
               disabled={isLoadingMore || applyingFilters}
             >
-              {isLoadingMore ? "Loading…" : "Load more photographs"}
+              <Icon icon={ChevronDown} />
+              <span className="visually-hidden">
+                {isLoadingMore ? "Loading…" : "Load more photographs"}
+              </span>
             </button>
           </div>
         ) : null}
@@ -2513,7 +2613,10 @@ function ClientGalleryWorkspace() {
               onClick={handleCloseGalleryFeedback}
               disabled={isFeedbackSubmitting}
             >
-              Cancel
+              <span title="Cancel">
+                <Icon icon={X} />
+              </span>
+              <span className="visually-hidden">Cancel</span>
             </button>
             <button
               type="submit"
@@ -2536,7 +2639,12 @@ function ClientGalleryWorkspace() {
             aria-controls="gallery-feedback"
             onClick={() => handleOpenGalleryFeedback()}
           >
-            Leave a note for your photographer
+            <span title="Leave a note for your photographer">
+              <Icon icon={MessageSquare} />
+            </span>
+            <span className="visually-hidden">
+              Leave a note for your photographer
+            </span>
           </button>
         )}
       </div>
@@ -2573,7 +2681,10 @@ function ClientGalleryWorkspace() {
                     : "primary-button"
                 }`}
               >
-                Review selection
+                <span title="Review selection">
+                  <Icon icon={ListChecks} />
+                </span>
+                <span className="visually-hidden">Review selection</span>
               </Link>
               {selectionEnabled && !selectionFinalLocked ? (
                 <button
@@ -2584,7 +2695,10 @@ function ClientGalleryWorkspace() {
                     setConfirmSend(true);
                   }}
                 >
-                  Send my picks
+                  <span title="Send my picks">
+                    <Icon icon={Send} />
+                  </span>
+                  <span className="visually-hidden">Send my picks</span>
                 </button>
               ) : null}
             </div>
@@ -2619,7 +2733,10 @@ function ClientGalleryWorkspace() {
                 onClick={() => void handleSendPicks()}
                 disabled={sending}
               >
-                {sending ? "Sending…" : "Send"}
+                <Icon icon={Send} />
+                <span className="visually-hidden">
+                  {sending ? "Sending…" : "Send"}
+                </span>
               </ActionButton>
               <button
                 type="button"
@@ -2627,7 +2744,10 @@ function ClientGalleryWorkspace() {
                 disabled={sending}
                 onClick={() => setConfirmSend(false)}
               >
-                Keep choosing
+                <span title="Keep choosing">
+                  <Icon icon={X} />
+                </span>
+                <span className="visually-hidden">Keep choosing</span>
               </button>
             </div>
           </div>

@@ -291,7 +291,7 @@ for (const width of [320, 1280]) {
     // The long role description lives on the profile page, not in the menu.
     await expect(menu).not.toContainText("Full control over");
     const items = menu.getByRole("menuitem");
-    await expect(items).toHaveCount(6);
+    await expect(items).toHaveCount(5);
     await expect(items.first()).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await expect(

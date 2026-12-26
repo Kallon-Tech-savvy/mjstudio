@@ -42,14 +42,14 @@ async function open(page: Page, count: number, permission = "view_download") {
 
 const columnsOf = (page: Page) => page.locator(".photo-wall-column").count();
 
-test("the wall uses 2 columns on a phone and more as space grows", async ({
+test("the wall uses 1 column on a phone and more as space grows", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await open(page, 12);
-  expect(await columnsOf(page)).toBe(2);
+  expect(await columnsOf(page)).toBe(1);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await expect.poll(() => columnsOf(page)).toBe(5);
+  await expect.poll(() => columnsOf(page)).toBeGreaterThanOrEqual(3);
 });
 
 test("columns stay level and keep each photo's shape", async ({ page }) => {

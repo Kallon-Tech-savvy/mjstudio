@@ -101,7 +101,7 @@ export function CollectionControls(props: Props) {
           </span>
         ) : (
           <span className="shrink-0 text-xs font-normal text-ma-muted">
-            Refine results
+            {props.kind === "clientPhotos" ? null : "Refine results"}
           </span>
         )}
       </summary>

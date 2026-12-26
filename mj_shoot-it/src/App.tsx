@@ -420,19 +420,6 @@ function PhotographerDashboardPage() {
     void load();
   }, [navigate]);
 
-  const handleLogout = async () => {
-    try {
-      await photographerLogout();
-      navigate("/photographer/login", { replace: true });
-    } catch (caughtError) {
-      setError(
-        caughtError instanceof Error
-          ? caughtError.message
-          : "Unable to sign out.",
-      );
-    }
-  };
-
   if (isLoading) {
     return (
       <StudioShell>
@@ -453,7 +440,6 @@ function PhotographerDashboardPage() {
       user={user}
       studioName={studio?.name ? String(studio.name) : undefined}
       mainClassName="page-shell dashboard-shell"
-      onLogout={handleLogout}
     >
       <header className="dashboard-header panel">
         <div>

@@ -1,16 +1,17 @@
 import { useEffect, useState } from "react";
 
-/** Columns for the photo wall: 2 on phones, then 3, 4 and 5 as space grows. */
+/** Columns for the photo wall: 1 on phones, 2-3 on tablets, 3-5 on desktops. */
 export function columnsForWidth(width: number): number {
-  if (width >= 1100) return 5;
-  if (width >= 820) return 4;
-  if (width >= 560) return 3;
-  return 2;
+  if (width >= 1500) return 5;
+  if (width >= 1200) return 4;
+  if (width >= 900) return 3;
+  if (width >= 600) return 2;
+  return 1;
 }
 
 /** Follows the wall's width; pass the element once it exists (a state value). */
 export function useColumnCount(element: HTMLElement | null): number {
-  const [count, setCount] = useState(2);
+  const [count, setCount] = useState(1);
   useEffect(() => {
     if (!element) return;
     const update = () => setCount(columnsForWidth(element.clientWidth));

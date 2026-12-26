@@ -392,3 +392,119 @@
   min-width: 44px;
   min-height: 44px;
 }
+
+/* Photo first: icon controls, large touch targets. */
+.viewer-controls button,
+.viewer-close {
+  min-width: 44px;
+  min-height: 44px;
+}
+.viewer-select.is-selected .icon {
+  fill: currentColor;
+}
+@media (hover: none) {
+  .client-gallery-shell .client-gallery .photo-wall .photo-request-button {
+    display: inline-flex;
+    opacity: 1;
+  }
+}
+
+/* Stitch photo wall: sticky title bar, icon filters, compact tools. */
+.client-gallery-shell .client-gallery .gallery-header.wall-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  background: var(--color-background, #faf7f2);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+}
+.wall-tools {
+  display: flex;
+  gap: 8px;
+}
+.wall-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.wall-tab[aria-pressed="true"] {
+  background: var(--color-earth);
+  border-color: var(--color-earth);
+  color: #fff;
+}
+
+.pin-field {
+  display: grid;
+  gap: 8px;
+}
+.pin-boxes {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+.pin-boxes > span {
+  display: grid;
+  place-items: center;
+  height: 3.25rem;
+  border: 1px solid rgba(0, 0, 0, 0.3);
+  border-radius: 10px;
+  font-size: 1.4rem;
+  font-variant-numeric: tabular-nums;
+}
+.pin-boxes:focus-within > span.is-active {
+  outline: 2px solid var(--color-earth);
+  outline-offset: 1px;
+}
+.pin-boxes > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  z-index: 1;
+  font-size: 16px;
+}
+
+/* Nothing frames the photograph. */
+.client-gallery-shell .photo-card.panel,
+.client-delivery-shell .photo-card {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.client-gallery-shell .client-gallery .gallery-header.wall-header {
+  border: 0;
+  background: transparent;
+}
+.wall-tab {
+  border-color: transparent;
+}
+.client-gallery-shell
+  .photo-wall
+  :is(.photo-select-button, .photo-download-button, .photo-request-button) {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #fff;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.8));
+}
+.client-gallery-shell .photo-wall .photo-select-button.is-selected svg {
+  fill: currentColor;
+}
+
+.client-access-shell .pin-boxes > input {
+  padding-left: 24px !important;
+}
