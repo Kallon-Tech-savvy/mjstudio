@@ -2497,7 +2497,9 @@ function ClientGalleryWorkspace() {
                         />
                       </button>
 
-                      {photo.recommended ? (
+                      {deliveryIsReleased ? (
+                        <span className="photo-recommended tag">Final</span>
+                      ) : photo.recommended ? (
                         <span className="photo-recommended tag">
                           <Icon icon={Star} size="sm" label="Recommended" />
                         </span>
