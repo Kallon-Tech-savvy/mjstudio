@@ -13,6 +13,7 @@ import ReviewModePage from "@/features/review/ReviewModePage";
 import AdminApplicationsPage from "@/features/studio/pages/AdminApplicationsPage";
 import ClientDirectoryPage from "@/features/studio/pages/ClientDirectoryPage";
 import ConfirmEmailPage from "@/features/studio/pages/ConfirmEmailPage";
+import GalleryAccessHistoryPage from "@/features/studio/pages/GalleryAccessHistoryPage";
 import PhotographerProjectsPage from "@/features/studio/pages/PhotographerProjectsPage";
 import StudioInquiriesPage from "@/features/studio/pages/StudioInquiriesPage";
 import StudioProfilePage from "@/features/studio/pages/StudioProfilePage";
@@ -55,80 +56,32 @@ export default function AppRouter({
         <Route path="/support" element={<SupportPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/photographer/login" element={photographerLogin} />
-        <Route
-          path="/photographer/select-studio"
-          element={photographerStudioSelection}
-        />
-        <Route
-          path="/signup"
-          element={<Navigate to="/photographer/create-account" replace />}
-        />
-        <Route
-          path="/photographer/signup"
-          element={<Navigate to="/photographer/create-account" replace />}
-        />
-        <Route
-          path="/photographer/create-account"
-          element={<AccountRequestPage key="signup" />}
-        />
-        <Route
-          path="/photographer/recover"
-          element={<AccountRequestPage key="recover" recovery />}
-        />
-        <Route
-          path="/photographer/setup"
-          element={<AccountCompletePage key="setup" />}
-        />
+        <Route path="/photographer/select-studio" element={photographerStudioSelection} />
+        <Route path="/signup" element={<Navigate to="/photographer/create-account" replace />} />
+        <Route path="/photographer/signup" element={<Navigate to="/photographer/create-account" replace />} />
+        <Route path="/photographer/create-account" element={<AccountRequestPage key="signup" />} />
+        <Route path="/photographer/recover" element={<AccountRequestPage key="recover" recovery />} />
+        <Route path="/photographer/setup" element={<AccountCompletePage key="setup" />} />
         <Route path="/photographer/join" element={<JoinStudioPage />} />
         <Route path="/inquire/:code" element={<PublicInquiryPage />} />
-        <Route
-          path="/photographer/inquiries"
-          element={<StudioInquiriesPage />}
-        />
-        <Route
-          path="/photographer/reset-password"
-          element={<AccountCompletePage key="reset" recovery />}
-        />
+        <Route path="/photographer/inquiries" element={<StudioInquiriesPage />} />
         <Route path="/photographer/dashboard" element={photographerDashboard} />
         <Route path="/photographer/galleries" element={photographerGalleries} />
         <Route path="/photographer/clients" element={<ClientDirectoryPage />} />
         <Route path="/photographer/team" element={<StudioTeamPage />} />
-        <Route
-          path="/photographer/admin/applications"
-          element={<AdminApplicationsPage />}
-        />
+        <Route path="/photographer/admin/applications" element={<AdminApplicationsPage />} />
         <Route path="/photographer/profile" element={<StudioProfilePage />} />
-        <Route
-          path="/photographer/confirm-email"
-          element={<ConfirmEmailPage />}
-        />
+        <Route path="/photographer/confirm-email" element={<ConfirmEmailPage />} />
         <Route path="/photographer/settings" element={<StudioSettingsPage />} />
-        <Route
-          path="/photographer/projects"
-          element={<PhotographerProjectsPage />}
-        />
-        <Route
-          path="/photographer/projects/:projectId"
-          element={<PhotographerProjectsPage />}
-        />
-        <Route
-          path="/photographer/galleries/:galleryId"
-          element={photographerGalleryDetail}
-        />
+        <Route path="/photographer/projects" element={<PhotographerProjectsPage />} />
+        <Route path="/photographer/projects/:projectId" element={<PhotographerProjectsPage />} />
+        <Route path="/photographer/galleries/:galleryId/access-history" element={<GalleryAccessHistoryPage />} />
+        <Route path="/photographer/galleries/:galleryId" element={photographerGalleryDetail} />
         <Route path="/client/access" element={clientAccess} />
         <Route path="/client/gallery/:galleryId" element={clientGallery} />
-        <Route
-          path="/client/gallery/:galleryId/selection"
-          element={clientSelection}
-        />
-        <Route
-          path="/client/gallery/:galleryId/complete"
-          element={clientCompletion}
-        />
-        <Route
-          path="/client/gallery/:galleryId/delivery"
-          element={clientDelivery}
-        />
+        <Route path="/client/gallery/:galleryId/selection" element={clientSelection} />
+        <Route path="/client/gallery/:galleryId/complete" element={clientCompletion} />
+        <Route path="/client/gallery/:galleryId/delivery" element={clientDelivery} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
