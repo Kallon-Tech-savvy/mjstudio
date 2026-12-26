@@ -10,6 +10,7 @@ export const galleryFiltersSchema = z.object({
 export const photoFiltersSchema = z.object({
   q: query,
   status: z.enum(['all', 'active', 'processing', 'failed']).default('all'),
+  selection: z.enum(['all', 'unselected']).default('all'),
   sort: z.enum(['position', 'newest', 'oldest', 'name_asc', 'name_desc']).default('position'),
 }).strict();
 export const clientPhotoFiltersSchema = photoFiltersSchema.omit({ status: true });
