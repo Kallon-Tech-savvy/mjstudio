@@ -100,7 +100,6 @@ async function deliveryFixture(
   return { requests, requestTimes };
 }
 
-
 test("released galleries show only final-delivery actions", async ({
   page,
 }) => {
