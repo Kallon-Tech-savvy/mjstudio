@@ -207,8 +207,8 @@ export default function AdminApplicationsPage() {
                       onClick={() =>
                         void run(`${item.id}-alert`, async () => {
                           const result = await retrySignupApplicationAlert(
-                              item.id,
-                            );
+                            item.id,
+                          );
                           return result.failed > 0
                             ? `Notification retry: ${result.sent} sent, ${result.failed} still failed.`
                             : `Notification sent to ${result.sent} administrator(s).`;
