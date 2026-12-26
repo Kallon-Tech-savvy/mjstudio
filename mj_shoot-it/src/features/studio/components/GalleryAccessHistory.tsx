@@ -98,6 +98,8 @@ export function GalleryAccessSummary({
   const [downloads, setDownloads] = useState<GalleryDownloadSummary | null>(
     null,
   );
+  const [latestActivity, setLatestActivity] =
+    useState<AccessHistoryEvent | null>(null);
 
   useEffect(() => {
     if (!galleryId) return;
@@ -112,6 +114,9 @@ export function GalleryAccessSummary({
     getGalleryDownloadSummary(galleryId)
       .then((summary) => active && isSummary(summary) && setDownloads(summary))
       .catch(() => active && setDownloads(null));
+    listAccessHistory(galleryId)
+      .then((events) => active && setLatestActivity(events[0] ?? null))
+      .catch(() => active && setLatestActivity(null));
     return () => {
       active = false;
     };
@@ -151,6 +156,11 @@ export function GalleryAccessSummary({
           View access history
         </Link>
       </div>
+      {latestActivity ? (
+        <p className="muted" data-testid="latest-access-activity">
+          Last activity: {describeAccessEvent(latestActivity)} {when(latestActivity.occurredAt)}
+        </p>
+      ) : null}
       {downloads ? (
         <p className="muted" data-testid="download-summary">
           {describeDownloads(downloads)}
