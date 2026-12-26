@@ -5,9 +5,9 @@ import { StudioShell } from "@/components/StudioShell";
 import { GalleryAccessHistory } from "@/features/studio/components/GalleryAccessHistory";
 import {
   type GalleryRecord,
-  type PhotographerUser,
   getGallery,
   getPhotographerMe,
+  type PhotographerUser,
 } from "@/lib/api";
 
 export default function GalleryAccessHistoryPage() {
@@ -65,10 +65,7 @@ export default function GalleryAccessHistoryPage() {
           <section className="panel" role="alert">
             <h1>Access history unavailable</h1>
             <p>{error || "This gallery could not be found."}</p>
-            <Link
-              className="secondary-button"
-              to="/photographer/galleries"
-            >
+            <Link className="secondary-button" to="/photographer/galleries">
               Back to galleries
             </Link>
           </section>
