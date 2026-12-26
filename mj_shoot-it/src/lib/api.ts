@@ -1570,6 +1570,20 @@ export type GalleryDownloadSummary = {
   photoCount: number;
 };
 
+export type GalleryDownloadEvent = {
+  id: string;
+  filename: string;
+  downloadedAt: string;
+};
+
+export function listGalleryDownloadHistory(
+  galleryId: string,
+): Promise<GalleryDownloadEvent[]> {
+  return apiRequest(
+    `/galleries/${encodeURIComponent(galleryId)}/access/download-history`,
+  );
+}
+
 export function getGalleryDownloadSummary(
   galleryId: string,
 ): Promise<GalleryDownloadSummary> {
