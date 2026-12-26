@@ -2509,7 +2509,9 @@ function ClientGalleryWorkspace() {
                         {!deliveryIsReleased ? (
                           <ActionButton
                             busy={savingPhotoId === photo.photoId}
-                            confirmed={choiceFeedback.confirmed === photo.photoId}
+                            confirmed={
+                              choiceFeedback.confirmed === photo.photoId
+                            }
                             type="button"
                             className={`photo-select-button ${selected ? "is-selected" : ""}`}
                             onClick={() =>
@@ -2544,7 +2546,9 @@ function ClientGalleryWorkspace() {
                               downloads.blocked ||
                               downloads.secondsUntilRetry > 0
                             }
-                            busy={downloads.downloadingPhotoId === photo.photoId}
+                            busy={
+                              downloads.downloadingPhotoId === photo.photoId
+                            }
                             confirmed={
                               downloads.recentlyHandedPhotoId === photo.photoId
                             }
@@ -2979,3 +2983,4 @@ export {
   ClientSelectionCompletionPage,
   ClientDeliveryPage,
 };
+
