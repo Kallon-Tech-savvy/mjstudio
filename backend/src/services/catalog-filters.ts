@@ -13,7 +13,7 @@ export const photoFiltersSchema = z.object({
   selection: z.enum(['all', 'unselected']).default('all'),
   sort: z.enum(['position', 'newest', 'oldest', 'name_asc', 'name_desc']).default('position'),
 }).strict();
-export const clientPhotoFiltersSchema = photoFiltersSchema.omit({ status: true });
+export const clientPhotoFiltersSchema = photoFiltersSchema.omit({ status: true, selection: true });
 export type GalleryFilters = Partial<z.infer<typeof galleryFiltersSchema>>;
 export type PhotoFilters = Partial<z.infer<typeof photoFiltersSchema>>;
 export type ClientPhotoFilters = Partial<z.infer<typeof clientPhotoFiltersSchema>>;
