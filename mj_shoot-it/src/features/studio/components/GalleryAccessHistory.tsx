@@ -101,7 +101,10 @@ export function GalleryAccessSummary({
 
   useEffect(() => {
     if (!galleryId) return;
-    void refreshKey;
+    if (refreshKey !== undefined) {
+      setAccess(null);
+      setDownloads(null);
+    }
     let active = true;
     getGalleryAccess(galleryId)
       .then((items) => active && setAccess(items))
