@@ -35,7 +35,7 @@ try {
 
 const providers = unavailableProviders(db);
 providers.accountEmail = configuredAccountEmail(env);
-providers.signup = { mode: env.SIGNUP_MODE, adminEmails: env.PLATFORM_ADMIN_EMAILS.split(',').map(item => item.trim()).filter(Boolean) };
+providers.signup = { mode: env.SIGNUP_MODE, adminEmails: env.PLATFORM_ADMIN_EMAILS };
 const supabaseStorage = configuredSupabaseStorage(env);
 if (supabaseStorage) providers.photoStorage = supabaseStorage;
 const localPhotoStorage = env.NODE_ENV === 'development' && !supabaseStorage
