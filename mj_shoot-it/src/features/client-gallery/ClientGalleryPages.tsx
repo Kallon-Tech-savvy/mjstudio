@@ -639,34 +639,34 @@ function ClientPhotoViewer({
 
           {selectionVisible ? (
             <ActionButton
-            busy={selectionSaving}
-            confirmed={selectionConfirmed}
-            type="button"
-            className={`viewer-select ${isSelected ? "is-selected" : ""}`}
-            onClick={() => onSelectToggle(photoId)}
-            aria-pressed={isSelected}
-            disabled={
-              !photo ||
-              isFeedbackSubmitting ||
-              selectionSaving ||
-              selectionLocked ||
-              !selectionEnabled
-            }
-          >
-            <span title={isSelected ? "Selected" : "Select photograph"}>
-              <Icon icon={Heart} />
-            </span>
-            <span className="visually-hidden">
-              {!selectionEnabled
-                ? "Selection closed"
-                : selectionLocked
-                  ? "Selection sent"
-                  : selectionSaving
-                    ? "Saving choice…"
-                    : isSelected
-                      ? "Selected"
-                      : "Select photograph"}
-            </span>
+              busy={selectionSaving}
+              confirmed={selectionConfirmed}
+              type="button"
+              className={`viewer-select ${isSelected ? "is-selected" : ""}`}
+              onClick={() => onSelectToggle(photoId)}
+              aria-pressed={isSelected}
+              disabled={
+                !photo ||
+                isFeedbackSubmitting ||
+                selectionSaving ||
+                selectionLocked ||
+                !selectionEnabled
+              }
+            >
+              <span title={isSelected ? "Selected" : "Select photograph"}>
+                <Icon icon={Heart} />
+              </span>
+              <span className="visually-hidden">
+                {!selectionEnabled
+                  ? "Selection closed"
+                  : selectionLocked
+                    ? "Selection sent"
+                    : selectionSaving
+                      ? "Saving choice…"
+                      : isSelected
+                        ? "Selected"
+                        : "Select photograph"}
+              </span>
             </ActionButton>
           ) : null}
 
@@ -1729,9 +1729,7 @@ function ClientDeliveryWorkspace() {
           {deliveredItems.map((item) => {
             const isChecked = downloadIds.has(item.photoId);
             const aspect =
-              item.preview &&
-              item.preview.width > 0 &&
-              item.preview.height > 0
+              item.preview && item.preview.width > 0 && item.preview.height > 0
                 ? `${item.preview.width} / ${item.preview.height}`
                 : "4 / 3";
 
@@ -1773,7 +1771,8 @@ function ClientDeliveryWorkspace() {
                           onChange={() =>
                             setDownloadIds((current) => {
                               const next = new Set(current);
-                              if (next.has(item.photoId)) next.delete(item.photoId);
+                              if (next.has(item.photoId))
+                                next.delete(item.photoId);
                               else next.add(item.photoId);
                               return next;
                             })
