@@ -60,7 +60,17 @@ describe('client access history', () => {
       'client_access_issued', 'client_access_expired', 'client_access_issued',
     ]);
     const rows = (await access.history(owner.actor, galleryId)) as Row[];
-    expect(rows.find(r => r.eventType === 'client_access_replaced')).toMatchObject({ actorName: 'Olivia Owner', details: { permission: 'view_download', accessId: second.id } });
+    expect(rows.find(r => r.eventType === 'client_access_replaced')).toMatchObject({
+      actorName: 'Olivia Owner',
+      details: {
+        permission: 'view_download',
+        newPermission: 'view_download',
+        oldPermission: 'view',
+        accessId: second.id,
+        oldExpiresAt: null,
+        newExpiresAt: expect.any(String),
+      },
+    });
     expect(rows.find(r => r.eventType === 'client_access_expired')?.actorName).toBeNull(); // system, not a person
     const text = JSON.stringify(rows);
     for (const secret of [first.secretToken, first.pin, second.secretToken, second.pin]) expect(text).not.toContain(secret);
