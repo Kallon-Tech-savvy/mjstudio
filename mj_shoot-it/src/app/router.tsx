@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router-dom";
 import {
   AccountCompletePage,
   AccountRequestPage,
@@ -33,6 +33,11 @@ type AppRouterProps = {
   clientCompletion: ReactNode;
   clientDelivery: ReactNode;
 };
+
+function ClientGalleryRedirect() {
+  const { galleryId } = useParams();
+  return <Navigate to={galleryId ? `/client/gallery/${encodeURIComponent(galleryId)}` : "/client/access"} replace />;
+}
 
 export default function AppRouter({
   home,
@@ -76,9 +81,9 @@ export default function AppRouter({
         <Route path="/photographer/galleries/:galleryId" element={photographerGalleryDetail} />
         <Route path="/client/access" element={clientAccess} />
         <Route path="/client/gallery/:galleryId" element={clientGallery} />
-        <Route path="/client/gallery/:galleryId/selection" element={<Navigate to="../" replace />} />
-        <Route path="/client/gallery/:galleryId/complete" element={<Navigate to="../" replace />} />
-        <Route path="/client/gallery/:galleryId/delivery" element={<Navigate to="../" replace />} />
+        <Route path="/client/gallery/:galleryId/selection" element={<ClientGalleryRedirect />} />
+        <Route path="/client/gallery/:galleryId/complete" element={<ClientGalleryRedirect />} />
+        <Route path="/client/gallery/:galleryId/delivery" element={<ClientGalleryRedirect />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
