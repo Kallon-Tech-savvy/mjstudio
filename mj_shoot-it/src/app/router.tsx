@@ -10,6 +10,7 @@ import { PrivacyPage, SupportPage } from "@/components/PublicInformationPages";
 import { PublicInquiryPage } from "@/components/PublicInquiryPage";
 import PrototypePage from "@/features/prototype/PrototypePage";
 import ReviewModePage from "@/features/review/ReviewModePage";
+import AdminApplicationsPage from "@/features/studio/pages/AdminApplicationsPage";
 import ClientDirectoryPage from "@/features/studio/pages/ClientDirectoryPage";
 import ConfirmEmailPage from "@/features/studio/pages/ConfirmEmailPage";
 import PhotographerProjectsPage from "@/features/studio/pages/PhotographerProjectsPage";
@@ -92,6 +93,10 @@ export default function AppRouter({
         <Route path="/photographer/galleries" element={photographerGalleries} />
         <Route path="/photographer/clients" element={<ClientDirectoryPage />} />
         <Route path="/photographer/team" element={<StudioTeamPage />} />
+        <Route
+          path="/photographer/admin/applications"
+          element={<AdminApplicationsPage />}
+        />
         <Route path="/photographer/profile" element={<StudioProfilePage />} />
         <Route
           path="/photographer/confirm-email"
