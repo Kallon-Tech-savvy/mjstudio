@@ -116,10 +116,7 @@ export default function AppRouter({
           path="/photographer/confirm-email"
           element={<ConfirmEmailPage />}
         />
-        <Route
-          path="/photographer/settings"
-          element={<StudioSettingsPage />}
-        />
+        <Route path="/photographer/settings" element={<StudioSettingsPage />} />
         <Route
           path="/photographer/projects"
           element={<PhotographerProjectsPage />}
