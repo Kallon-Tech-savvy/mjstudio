@@ -638,7 +638,7 @@ function ClientPhotoViewer({
             <span className="visually-hidden">Previous</span>
           </button>
 
-          {selectionEnabled ? <ActionButton
+          {selectionVisible ? <ActionButton
             busy={selectionSaving}
             confirmed={selectionConfirmed}
             type="button"
@@ -2382,10 +2382,11 @@ function ClientGalleryWorkspace() {
         ) : null}
 
         <div className="gallery-summary" aria-live="polite">
-          <strong>{selectedPhotoIds.size} selected</strong>
+          <strong>{deliveryIsReleased ? `${totalPhotos} final photos` : `${selectedPhotoIds.size} selected`}</strong>
           <span>
-            {totalPhotos} {totalPhotos === 1 ? "photograph" : "photographs"}
-            {photoFilters.q ? " matching your search" : ""}
+            {deliveryIsReleased
+              ? "Your photographer has released these photographs."
+              : `${totalPhotos} ${totalPhotos === 1 ? "photograph" : "photographs"}${photoFilters.q ? " matching your search" : ""}`}
           </span>
         </div>
 
@@ -2906,6 +2907,7 @@ function ClientGalleryWorkspace() {
           selectionConfirmed={choiceFeedback.confirmed === viewerPhotoId}
           selectionLocked={selectionFinalLocked}
           selectionEnabled={selectionEnabled}
+          selectionVisible={!deliveryIsReleased}
           requestChanges={requestChanges}
           onSelectToggle={(id) => void handleSelectionToggle(id)}
           onNavigate={(id) => {
