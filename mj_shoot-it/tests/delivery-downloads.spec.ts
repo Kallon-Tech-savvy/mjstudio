@@ -136,7 +136,9 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.clock.install();
     const { requests } = await deliveryFixture(page, 3, true);
-    await page.getByRole("button", { name: "Download all", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Download all", exact: true })
+      .click();
     await expect.poll(() => requests.length).toBe(2);
     await expect(page.getByRole("alert")).toContainText("temporarily limited");
     expect(requests).toEqual(["photo-0", "photo-1"]);
