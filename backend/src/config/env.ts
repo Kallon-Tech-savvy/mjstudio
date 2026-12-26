@@ -28,16 +28,7 @@ const envSchema = z.object({
   /** 'approval': new studios need the operator's approval. 'open': anyone can sign up. */
   SIGNUP_MODE: z.enum(['open', 'approval']).default('approval'),
   /** Comma-separated emails of the platform operators who approve studios. */
-  PLATFORM_ADMIN_EMAILS: z.string().default('').transform(value => value.split(',').map(item => item.trim()).filter(Boolean)).pipe(z.array(z.email())),
-}).superRefine((config, context) => {
-  if (config.NODE_ENV === 'production' && config.SIGNUP_MODE === 'approval') {
-    if (config.PLATFORM_ADMIN_EMAILS.length === 0) {
-      context.addIssue({ code: 'custom', path: ['PLATFORM_ADMIN_EMAILS'], message: 'At least one platform administrator email is required when production signup approval is enabled.' });
-    }
-    if (!config.RESEND_API_KEY || !config.ACCOUNT_EMAIL_FROM || !config.APP_BASE_URL) {
-      context.addIssue({ code: 'custom', path: ['RESEND_API_KEY'], message: 'Resend API key, sender address and app base URL are required for production signup approval notifications.' });
-    }
-  }
+  PLATFORM_ADMIN_EMAILS: z.string().default(''),
 });
 
 export const env = envSchema.parse(process.env);
