@@ -158,7 +158,8 @@ export function GalleryAccessSummary({
       </div>
       {latestActivity ? (
         <p className="muted" data-testid="latest-access-activity">
-          Last activity: {describeAccessEvent(latestActivity)} {when(latestActivity.occurredAt)}
+          Last activity: {describeAccessEvent(latestActivity)}{" "}
+          {when(latestActivity.occurredAt)}
         </p>
       ) : null}
       {downloads ? (
