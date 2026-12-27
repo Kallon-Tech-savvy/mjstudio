@@ -247,7 +247,8 @@ export type ClientSelection = {
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "/api";
 
 function apiResourceUrl(url: string): string {
-  if (/^https?:\/\//i.test(url)) return url;
+  // Preserve data/blob URLs used by browser fixtures and locally generated assets.
+  if (/^[a-z][a-z0-9+.-]*:/i.test(url) || url.startsWith("//")) return url;
   const apiRoot = API_BASE_URL.replace(/\/+$/, "");
   const suffix = url.startsWith("/api/")
     ? url.slice(4)
