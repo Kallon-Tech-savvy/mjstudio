@@ -812,7 +812,9 @@ function ClientPhotoViewer({
                 disabled={
                   isFeedbackSubmitting || selectionSaving || !feedback.trim()
                 }
-                aria-label={requestType === "note" ? "Send note" : "Send request"}
+                aria-label={
+                  requestType === "note" ? "Send note" : "Send request"
+                }
               >
                 {requestType === "note" ? (
                   <span title="Send note">
