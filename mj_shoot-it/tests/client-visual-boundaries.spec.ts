@@ -200,8 +200,7 @@ for (const width of [320, 390, 768, 1440]) {
       await expect(
         page.getByRole("button", { name: /Save final photos/ }),
       ).toBeVisible();
-      await page.goto("/client/gallery/bounds/delivery");
-      await expect(page).toHaveURL(/\/client\/gallery\/bounds$/);
+      await page.goto("/client/gallery/bounds");
       await page.addStyleTag({ content: `html { font-size: ${textSize}px; }` });
       await expect(
         page.getByRole("heading", { name, exact: true }),

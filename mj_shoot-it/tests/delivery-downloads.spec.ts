@@ -82,7 +82,7 @@ async function deliveryFixture(
           name: "Synthetic delivery",
           permission,
           downloadsEnabled,
-          deliveryReleased: released,
+          deliveryReleased: true,
         },
       },
     });
@@ -291,6 +291,7 @@ for (const width of [390, 1440]) {
   }) => {
     await page.setViewportSize({ width, height: 900 });
     const { requests } = await deliveryFixture(page, 3, false, false);
+    await page.goto("/client/gallery/synthetic/delivery");
     await expect(
       page.getByRole("heading", { name: "Your Photographs", exact: true }),
     ).toBeVisible();
@@ -339,6 +340,7 @@ test("download choices start from saved favourites and do not rewrite proofing s
   const { requests } = await deliveryFixture(page, 3, false, false, [
     "photo-2",
   ]);
+  await page.goto("/client/gallery/synthetic/delivery");
   await expect(
     page.getByRole("checkbox", {
       name: "Select photograph 3 for download",

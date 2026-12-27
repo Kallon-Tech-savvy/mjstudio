@@ -131,6 +131,63 @@ export function ClientDeliveryStatus({
         ) : null}
       </div>
       {error ? <p role="alert">Retry above.</p> : null}
+      <details className="action-details">
+        <summary>Permissions and delivery details</summary>
+        {!error ? (
+          <button
+            className="button-ghost"
+            type="button"
+            onClick={onRefresh}
+            disabled={loading}
+          >
+            {loading ? "Checking delivery…" : "Refresh delivery status"}
+          </button>
+        ) : null}
+        {!released ? (
+          <Link
+            className="button-ghost"
+            to={`/client/gallery/${galleryId}/delivery`}
+          >
+            View delivery status
+          </Link>
+        ) : null}
+        <dl className="delivery-boundaries">
+          <div>
+            <dt>Your link permits</dt>
+            <dd>
+              {downloadPaused
+                ? "Downloads blocked by photographer"
+                : canDownload
+                  ? "Downloading published, ready photographs"
+                  : "Viewing photographs only"}
+            </dd>
+          </div>
+          <div>
+            <dt>Photographer release</dt>
+            <dd>
+              {loading
+                ? "Checking…"
+                : error
+                  ? "Could not be checked"
+                  : released
+                    ? "Released"
+                    : "Not released yet"}
+            </dd>
+          </div>
+        </dl>
+        <p>
+          {submitted
+            ? "Selection sent. You can still leave photo notes."
+            : "Choices save as you go. Sending is optional and locks your shortlist."}
+        </p>
+        <p id="download-boundary-help">
+          {downloadPaused
+            ? "Existing download links may work for up to two minutes."
+            : canDownload
+              ? "Save photos one at a time, or all ready or selected photos as separate files."
+              : "Downloads aren’t enabled for this invitation. Ask your photographer for access."}
+        </p>
+      </details>
     </section>
   );
 }
