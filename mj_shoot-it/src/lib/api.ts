@@ -249,8 +249,8 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "/api";
 function apiResourceUrl(url: string): string {
   if (/^https?:\/\//i.test(url)) return url;
   const apiRoot = API_BASE_URL.replace(/\/+$/, "");
-  const suffix = url.startsWith("/api/") ? url.slice(4) : url.startsWith("/") ? url : \`/\${url}\`;
-  return \`\${apiRoot}\${suffix}\`;
+  const suffix = url.startsWith("/api/") ? url.slice(4) : url.startsWith("/") ? url : "/" + url;
+  return apiRoot + suffix;
 }
 
 export class ApiError extends Error {
