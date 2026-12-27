@@ -46,7 +46,11 @@ async function workspace(page: Page, allowed: boolean) {
           subjectName: null,
           subjectEmail: null,
           role: null,
-          details: { permission: "view_download" },
+          details: {
+            permission: "view_download",
+            oldPermission: "view",
+            newPermission: "view_download",
+          },
         },
         {
           id: "e1",
@@ -98,6 +102,8 @@ for (const width of [320, 1440]) {
   }) => {
     await page.setViewportSize({ width, height: 900 });
     await workspace(page, true);
+    await page.getByRole("link", { name: "View access history" }).click();
+    await expect(page).toHaveURL(/\/access-history$/);
     const history = page.getByRole("region", { name: "Who changed access" });
     await expect(history).toBeVisible();
     await expect(
@@ -107,7 +113,7 @@ for (const width of [320, 1440]) {
     ).toBeVisible();
     await expect(
       history.getByText(
-        "Olivia Owner replaced the client link and PIN (view and download). The old link stopped working.",
+        "Olivia Owner replaced the client link and PIN, changing permission from view only to view and download. The old link stopped working.",
       ),
     ).toBeVisible();
     await expect(history.getByText("The client link expired.")).toBeVisible();
