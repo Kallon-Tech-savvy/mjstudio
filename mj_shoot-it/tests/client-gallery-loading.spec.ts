@@ -142,10 +142,8 @@ test("retries delivery independently without resetting a saved choice", async ({
   await expect(
     page.getByRole("button", { name: /Save final photos/ }),
   ).toBeVisible();
-  // Final delivery preserves the saved choice but removes selection controls.
-  await expect(page.locator(".photo-card.is-selected")).toHaveCount(1);
   await expect(
-    page.getByRole("button", { name: /Select(ed)? photograph 1/ }),
-  ).toHaveCount(0);
+    page.getByRole("button", { name: "Selected photograph 1", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   expect(photoLoads).toBe(before);
 });
