@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
           : {
               name: "Portrait session",
               permission: "view_download",
-              deliveryReleased: true,
+              deliveryReleased: false,
             };
     return route.fulfill({ json: { data } });
   });
