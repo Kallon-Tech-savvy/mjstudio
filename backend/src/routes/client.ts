@@ -51,13 +51,36 @@ export function clientRouter(services: ApplicationServices) {
     try { const { galleryId } = parseInput(galleryParamSchema, req.params); await services.clientSessions.assertGallery(req.client!, galleryId); res.json(successEnvelope(await services.catalog.getClientGallery(req.client!, galleryId))); }
     catch (error) { next(error); }
   });
+  router.get('/galleries/:galleryId/photos/:photoId/representation/:derivative', auth, async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const { galleryId } = parseInput(galleryParamSchema, req.params);
+      const { photoId } = parseInput(photoParamSchema, req.params);
+      const { derivative } = parseInput(z.object({ derivative: z.enum(['thumbnail', 'preview']) }).strict(), req.params);
+      await services.clientSessions.assertGallery(req.client!, galleryId);
+      const representation = await services.clientPhotoRepresentations.read(req.client!, galleryId, photoId, derivative);
+      res.set({
+        'Cache-Control': 'private, no-store',
+        'Content-Disposition': 'inline',
+        'Content-Length': String(representation.body.length),
+        'Content-Type': representation.mimeType,
+        'X-Content-Type-Options': 'nosniff',
+      });
+      res.status(200).send(representation.body);
+    } catch (error) { next(error); }
+  });
+
   router.get('/galleries/:galleryId/photos/:photoId', auth, async (req: AuthenticatedRequest, res, next) => {
     try {
       const { galleryId } = parseInput(galleryParamSchema, req.params);
       const { photoId } = parseInput(photoParamSchema, req.params);
       await services.clientSessions.assertGallery(req.client!, galleryId);
       const photo = await services.catalog.getClientPhoto(req.client!, galleryId, photoId);
-      res.json(successEnvelope(photo));
+      const apiOrigin = `${req.protocol}://${req.get('host')}`;
+      res.json(successEnvelope({
+        ...photo,
+        preview: { ...photo.preview, url: new URL(photo.preview.url, apiOrigin).toString() },
+        ...(photo.thumbnail ? { thumbnail: { ...photo.thumbnail, url: new URL(photo.thumbnail.url, apiOrigin).toString() } } : {}),
+      }));
     } catch (error) { next(error); }
   });
   router.get('/galleries/:galleryId/selection', auth, async (req: AuthenticatedRequest, res, next) => {
@@ -70,7 +93,12 @@ export function clientRouter(services: ApplicationServices) {
       const { page, limit, ...filters } = parseInput(paginationSchema.extend(clientPhotoFiltersSchema.shape), req.query);
       await services.clientSessions.assertGallery(req.client!, galleryId);
       const result = await services.catalog.listClientPhotos(req.client!, galleryId, page, limit, filters);
-      res.json({ ...collectionEnvelope(result.items), meta: { count: result.items.length, total: result.total, page, limit } });
+      const apiOrigin = `${req.protocol}://${req.get('host')}`;
+      const items = result.items.map((item) => ({
+        ...item,
+        thumbnail: { ...item.thumbnail, url: new URL(item.thumbnail.url, apiOrigin).toString() },
+      }));
+      res.json({ ...collectionEnvelope(items), meta: { count: items.length, total: result.total, page, limit } });
     } catch (error) { next(error); }
   });
   router.put('/galleries/:galleryId/photos/:photoId/selection', auth, async (req: AuthenticatedRequest, res, next) => {
