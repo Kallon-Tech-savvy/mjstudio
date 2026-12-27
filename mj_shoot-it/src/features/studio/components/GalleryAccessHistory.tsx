@@ -251,6 +251,7 @@ export function GalleryAccessHistory({ galleryId }: { galleryId?: string }) {
         </p>
       ) : null}
       <section
+        aria-labelledby="gallery-download-history-heading"
         className="gallery-download-history"
         aria-labelledby="gallery-download-history-heading"
       >
@@ -275,6 +276,8 @@ export function GalleryAccessHistory({ galleryId }: { galleryId?: string }) {
           </ol>
         )}
       </section>
+      <section aria-labelledby="who-changed-access-heading">
+        <h3 id="who-changed-access-heading">Who changed access</h3>
       {error ? (
         <output className="muted">{error}</output>
       ) : events === null ? (
@@ -293,6 +296,7 @@ export function GalleryAccessHistory({ galleryId }: { galleryId?: string }) {
           ))}
         </ol>
       )}
+      </section>
     </section>
   );
 }
