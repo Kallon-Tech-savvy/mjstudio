@@ -105,7 +105,7 @@ for (const width of [320, 1440]) {
             name: "Download photograph 1",
             exact: true,
           }),
-        ).toBeDisabled();
+        ).toHaveCount(0);
       } else {
         await expect(action).toHaveAttribute(
           "aria-label",
