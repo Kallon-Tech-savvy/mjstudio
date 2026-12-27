@@ -238,11 +238,11 @@ test("switching a long note draft to an enquiry preserves it and enforces the me
 }) => {
   const messages = await session(page, "released");
   await page
-    .getByRole("button", { name: "Leave a note for your photographer" })
+    .getByRole("button", { name: "Share gallery feedback" })
     .click();
   const draft = "a".repeat(5000);
   await page
-    .getByRole("textbox", { name: "Note for your photographer" })
+    .getByRole("textbox", { name: "Gallery feedback" })
     .fill(draft);
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.getByRole("button", { name: "Ask about another session" }).click();
