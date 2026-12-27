@@ -59,16 +59,20 @@ export function ClientDeliveryStatus({
           </h2>
         </div>
         <div className="session-status-group">
-          {downloadPaused || canDownload ? (
-            <StatusBadge tone={downloadPaused ? "warning" : "success"}>
-              {downloadPaused ? "Downloads paused" : "Downloads allowed"}
-            </StatusBadge>
-          ) : null}
-          {submitted || !selectionEnabled ? (
-            <StatusBadge tone={submitted ? "success" : "neutral"}>
-              {submitted ? "Selection sent" : "Selection closed"}
-            </StatusBadge>
-          ) : null}
+          <StatusBadge tone={downloadPaused ? "warning" : canDownload ? "success" : "neutral"}>
+            {downloadPaused
+              ? "Downloads paused"
+              : canDownload
+                ? "Downloads allowed"
+                : "Downloads unavailable"}
+          </StatusBadge>
+          <StatusBadge tone={submitted ? "success" : "neutral"}>
+            {submitted
+              ? "Selection sent"
+              : selectionEnabled && !released
+                ? "Selection open"
+                : "Selection closed"}
+          </StatusBadge>
         </div>
       </div>
       <div className="inline-actions">
@@ -102,9 +106,13 @@ export function ClientDeliveryStatus({
           >
             <Icon icon={Download} size="sm" />
           </button>
-        ) : verified && released ? (
+        ) : verified && released && canDownload ? (
           <p className="muted">Your final photographs are shown above.</p>
-        ) : null}
+        ) : (
+          <a className="primary-button" href="#gallery-photos">
+            View photographs
+          </a>
+        )}
         {error ? (
           <button
             className="button-ghost"
