@@ -55,7 +55,7 @@ export function clientRouter(services: ApplicationServices) {
     try {
       const { galleryId } = parseInput(galleryParamSchema, req.params);
       const { photoId } = parseInput(photoParamSchema, req.params);
-      const { derivative } = parseInput(z.object({ derivative: z.enum(['thumbnail', 'preview']) }).strict(), req.params);
+      const { derivative } = parseInput(z.object({ derivative: z.enum(['thumbnail', 'preview']) }).strict(), { derivative: req.params.derivative });
       await services.clientSessions.assertGallery(req.client!, galleryId);
       const representation = await services.clientPhotoRepresentations.read(req.client!, galleryId, photoId, derivative);
       res.set({
