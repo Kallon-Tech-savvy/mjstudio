@@ -48,8 +48,15 @@ async function readyPhoto(galleryId: string, missingThumbnail = false, position 
   await pool.query("INSERT INTO photos (id, gallery_id, filename, position, status) VALUES ($1, $2, 'portrait.jpg', $3, 'active')", [photoId, galleryId, position]);
   for (const type of missingThumbnail ? ['original', 'preview'] : ['original', 'preview', 'thumbnail', 'download']) {
     await pool.query(`INSERT INTO photo_assets (id, photo_id, type, state, storage_key, mime_type, upload_status, processing_status)
-      VALUES ($1, $2, $3, 'current', $4, 'image/jpeg', 'uploaded', $5)`,
-    [randomUUID(), photoId, type, `integration/${photoId}/${type}`, type === 'original' ? 'not_required' : 'ready']);
+      VALUES ($1, $2, $3, 'current', $4, $5, 'uploaded', $6)`,
+    [
+      randomUUID(),
+      photoId,
+      type,
+      `integration/${photoId}/${type}`,
+      type === 'preview' || type === 'thumbnail' ? 'image/webp' : 'image/jpeg',
+      type === 'original' ? 'not_required' : 'ready',
+    ]);
   }
   return photoId;
 }
