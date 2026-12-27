@@ -46,7 +46,12 @@ for (const width of [320, 390, 768, 1440]) {
               : [],
           });
         if (path.endsWith("/photos"))
-          return ok(photos.map((photo) => ({ ...photo, filename })));
+          return ok(
+            (released ? [photos[0]] : photos).map((photo) => ({
+              ...photo,
+              filename,
+            })),
+          );
         if (path.endsWith("/photos/photo"))
           return ok({
             photoId: "photo",
@@ -200,11 +205,16 @@ for (const width of [320, 390, 768, 1440]) {
         page.getByRole("button", { name: /Save final photos/ }),
       ).toBeVisible();
       await page.goto("/client/gallery/bounds/delivery");
+      await expect(page).toHaveURL(/\\/client\\/gallery\\/bounds$/);
       await page.addStyleTag({ content: `html { font-size: ${textSize}px; }` });
+      await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+      await expect(page.locator(".photo-wall .photo-card")).toHaveCount(1);
       await expect(
-        page.getByRole("heading", { name: "Your Final Photographs" }),
-      ).toBeVisible();
-      await expect(page.getByText(filename, { exact: true })).toBeVisible();
+        page.getByRole("button", {
+          name: "Select photograph 1",
+          exact: true,
+        }),
+      ).toHaveCount(0);
       await noOverflow();
       await expect(
         page.getByRole("button", {
