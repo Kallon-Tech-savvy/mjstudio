@@ -246,6 +246,13 @@ export type ClientSelection = {
 // Set VITE_API_BASE_URL only when the deployed API uses a separate origin.
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "/api";
 
+function apiResourceUrl(url: string): string {
+  if (/^https?:\\/\\//i.test(url)) return url;
+  const apiRoot = API_BASE_URL.replace(/\\/+$/, "");
+  const suffix = url.startsWith("/api/") ? url.slice(4) : url.startsWith("/") ? url : `/${url}`;
+  return `${apiRoot}${suffix}`;
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -1184,7 +1191,10 @@ export async function listClientPhotos(
       position: Number(item.position ?? 0),
       filename: typeof item.filename === "string" ? item.filename : undefined,
       recommended: Boolean(item.recommended),
-      thumbnail: item.thumbnail as PhotoRepresentation,
+      thumbnail: {
+        ...(item.thumbnail as PhotoRepresentation),
+        url: apiResourceUrl(String((item.thumbnail as PhotoRepresentation)?.url ?? "")),
+      },
       averageColor:
         typeof item.averageColor === "string" &&
         /^#[0-9a-f]{6}$/i.test(item.averageColor)
@@ -1198,9 +1208,14 @@ export async function getClientPhoto(
   galleryId: string,
   photoId: string,
 ): Promise<ClientPhotoDetail> {
-  return apiRequest<ClientPhotoDetail>(
+  const photo = await apiRequest<ClientPhotoDetail>(
     `/client/galleries/${galleryId}/photos/${photoId}`,
   );
+  return {
+    ...photo,
+    preview: { ...photo.preview, url: apiResourceUrl(photo.preview.url) },
+    ...(photo.thumbnail ? { thumbnail: { ...photo.thumbnail, url: apiResourceUrl(photo.thumbnail.url) } } : {}),
+  };
 }
 
 export async function getClientSelection(
