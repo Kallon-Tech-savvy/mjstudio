@@ -854,10 +854,10 @@ dialog.viewer-backdrop {
   margin-top: var(--space-2);
 }
 .client-access-shell .auth-panel .panel-header {
-  gap: var(--space-4);
+  gap: 20px;
   margin-bottom: var(--space-4);
 }
 .client-access-shell .auth-panel .stack {
-  gap: var(--space-4);
+  gap: 20px;
   margin-top: var(--space-4);
 }
