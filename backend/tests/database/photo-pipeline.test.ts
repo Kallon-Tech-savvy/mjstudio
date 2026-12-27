@@ -358,18 +358,24 @@ describe('real image, storage and PostgreSQL pipeline', () => {
     // Clients receive the location-free copy; the stored original is never touched.
     expect(await sharp(original.body).metadata()).toMatchObject({ format: 'png', width: 1200, height: 800 });
     expect((await f.storage.verifyObject(f.sourceKey))?.sha256).toBe(sha256Hex(f.image));
-    await f.photos.delete(f.actor, f.galleryId, f.photoId);
-    await new JobWorker(f.jobs, new CleanupPhotoAssetsHandler(f.storage)).runOne();
-    expect(await f.storage.verifyObject(f.sourceKey)).toBeNull();
-    expect((await binaryResponse(clientApp, detail.preview.url, cookie)).status).toBe(404);
+
     await sessions.revoke(client.clientSessionId, session.sessionToken);
     expect((await binaryResponse(clientApp, detail.preview.url, cookie)).status).toBe(401);
 
     const secondSession = await sessions.create(grant.secretToken, grant.pin, randomUUID());
     const secondCookie = `${clientCookieName(f.galleryId)}=${secondSession.sessionToken}`;
-    expect((await binaryResponse(clientApp, detail.preview.url, secondCookie)).status).toBe(404);
+    expect((await binaryResponse(clientApp, detail.preview.url, secondCookie)).status).toBe(200);
     await access.revoke(f.actor, f.galleryId);
     expect((await binaryResponse(clientApp, detail.preview.url, secondCookie)).status).toBe(401);
+
+    const replacementGrant = await access.create(f.actor, f.galleryId, { permission: 'view_download' });
+    const replacementSession = await sessions.create(replacementGrant.secretToken, replacementGrant.pin, randomUUID());
+    const replacementCookie = `${clientCookieName(f.galleryId)}=${replacementSession.sessionToken}`;
+    expect((await binaryResponse(clientApp, detail.preview.url, replacementCookie)).status).toBe(200);
+    await f.photos.delete(f.actor, f.galleryId, f.photoId);
+    await new JobWorker(f.jobs, new CleanupPhotoAssetsHandler(f.storage)).runOne();
+    expect(await f.storage.verifyObject(f.sourceKey)).toBeNull();
+    expect((await binaryResponse(clientApp, detail.preview.url, replacementCookie)).status).toBe(404);
   });
 
   it('recovers an interrupted verification by queuing processing exactly once', async () => {
