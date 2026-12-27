@@ -289,7 +289,9 @@ export function GalleryAccessHistory({ galleryId }: { galleryId?: string }) {
           <ol className="plain-list">
             {events.map((event) => (
               <li key={event.id}>
-                <time dateTime={event.occurredAt}>{when(event.occurredAt)}</time>{" "}
+                <time dateTime={event.occurredAt}>
+                  {when(event.occurredAt)}
+                </time>{" "}
                 · {describeAccessEvent(event)}
               </li>
             ))}
