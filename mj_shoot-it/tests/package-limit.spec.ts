@@ -46,7 +46,7 @@ async function open(
       selectionLimit: state.limit,
     });
   });
-  await page.goto("/client/gallery/pkg/selection");
+  await page.goto("/client/gallery/pkg");
   return calls;
 }
 
@@ -61,7 +61,7 @@ for (const width of [320, 1280]) {
       "Your package includes 2 photos. Remove 1 to send, or talk to your photographer",
     );
     await expect(
-      page.getByRole("button", { name: "Send to photographer" }),
+      page.getByRole("button", { name: "Send my picks" }),
     ).toBeDisabled();
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations).toEqual([]);
@@ -74,7 +74,7 @@ test("within the package Send is allowed and shows N of limit", async ({
   await open(page, { status: "draft", limit: 3 });
   await expect(page.getByText("3 of 3 selected")).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Send to photographer" }),
+    page.getByRole("button", { name: "Send my picks" }),
   ).toBeEnabled();
 });
 
@@ -82,12 +82,12 @@ test("a sent selection can be taken back until it is approved", async ({
   page,
 }) => {
   const calls = await open(page, { status: "submitted", limit: 5 });
-  await expect(
-    page.getByRole("button", { name: "Send to photographer" }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Send my picks" })).toHaveCount(
+    0,
+  );
   await page.getByRole("button", { name: "Change my choices" }).click();
   await expect(
-    page.getByRole("button", { name: "Send to photographer" }),
+    page.getByRole("button", { name: "Send my picks" }),
   ).toBeEnabled();
   expect(calls).toEqual(["reopen"]);
 });
