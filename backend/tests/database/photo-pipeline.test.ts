@@ -364,6 +364,12 @@ describe('real image, storage and PostgreSQL pipeline', () => {
     expect((await binaryResponse(clientApp, detail.preview.url, cookie)).status).toBe(404);
     await sessions.revoke(client.clientSessionId, session.sessionToken);
     expect((await binaryResponse(clientApp, detail.preview.url, cookie)).status).toBe(401);
+
+    const secondSession = await sessions.create(grant.secretToken, grant.pin, randomUUID());
+    const secondCookie = `${clientCookieName(f.galleryId)}=${secondSession.sessionToken}`;
+    expect((await binaryResponse(clientApp, detail.preview.url, secondCookie)).status).toBe(404);
+    await access.revoke(f.actor, f.galleryId);
+    expect((await binaryResponse(clientApp, detail.preview.url, secondCookie)).status).toBe(401);
   });
 
   it('recovers an interrupted verification by queuing processing exactly once', async () => {
