@@ -275,26 +275,26 @@ export function GalleryAccessHistory({ galleryId }: { galleryId?: string }) {
           </ol>
         )}
       </section>
-      <section role="region" aria-labelledby="who-changed-access-heading">
+      <section aria-labelledby="who-changed-access-heading">
         <h3 id="who-changed-access-heading">Who changed access</h3>
-      {error ? (
-        <output className="muted">{error}</output>
-      ) : events === null ? (
-        <p className="muted">Loading access history…</p>
-      ) : events.length === 0 ? (
-        <p className="muted">
-          No access changes have been recorded for this gallery yet.
-        </p>
-      ) : (
-        <ol className="plain-list">
-          {events.map((event) => (
-            <li key={event.id}>
-              <time dateTime={event.occurredAt}>{when(event.occurredAt)}</time>{" "}
-              · {describeAccessEvent(event)}
-            </li>
-          ))}
-        </ol>
-      )}
+        {error ? (
+          <output className="muted">{error}</output>
+        ) : events === null ? (
+          <p className="muted">Loading access history…</p>
+        ) : events.length === 0 ? (
+          <p className="muted">
+            No access changes have been recorded for this gallery yet.
+          </p>
+        ) : (
+          <ol className="plain-list">
+            {events.map((event) => (
+              <li key={event.id}>
+                <time dateTime={event.occurredAt}>{when(event.occurredAt)}</time>{" "}
+                · {describeAccessEvent(event)}
+              </li>
+            ))}
+          </ol>
+        )}
       </section>
     </section>
   );
