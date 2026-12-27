@@ -15,6 +15,7 @@ import { CatalogService } from './catalog-service.js';
 import { PostgresRateLimitService } from './rate-limit-service.js';
 import { JobService } from './job-service.js';
 import { PhotoRepresentationService } from './photo-representation-service.js';
+import { ClientPhotoRepresentationService } from './client-photo-representation-service.js';
 import { ProofingService } from './proofing-service.js';
 import { PortfolioConsentService } from './portfolio-consent-service.js';
 import { ReferralService } from './referral-service.js';
@@ -39,6 +40,7 @@ export type ApplicationServices = {
   referrals: ReferralService;
   delivery: DeliveryService;
   catalog: CatalogService;
+  clientPhotoRepresentations: ClientPhotoRepresentationService;
   rateLimits: RateLimitProvider;
   jobs: JobService;
   projects: ProjectService;
@@ -84,6 +86,7 @@ export function createApplicationServices(providers: ServiceProviders): Applicat
       providers.database,
       new PhotoRepresentationService(providers.photoStorage),
     ),
+    clientPhotoRepresentations: new ClientPhotoRepresentationService(providers.database, providers.photoStorage),
     rateLimits: providers.rateLimits,
     jobs: new JobService(providers.database),
     projects: new ProjectService(providers.database),
@@ -111,6 +114,7 @@ export function unavailableServices(): ApplicationServices {
     portfolioConsent: { listForClient: unavailable, setForClient: unavailable, listForStudio: unavailable, withdrawForStudio: unavailable } as unknown as PortfolioConsentService,
     delivery: { getDelivery: unavailable, prepareDelivery: unavailable, releaseDelivery: unavailable } as unknown as DeliveryService,
     catalog: { listClients: unavailable, getClient: unavailable, getClientHistory: unavailable, createClient: unavailable, updateClient: unavailable, listGalleries: unavailable, listPhotos: unavailable, getClientGallery: unavailable, listClientPhotos: unavailable, getStudioSummary: unavailable, listStudioMembers: unavailable } as unknown as CatalogService,
+    clientPhotoRepresentations: { read: unavailable } as unknown as ClientPhotoRepresentationService,
     rateLimits: { assertAllowed: unavailable },
     jobs: { enqueue: unavailable, enqueueInTransaction: unavailable, claim: unavailable, heartbeat: unavailable, complete: unavailable, fail: unavailable } as unknown as JobService,
     projects: { create: unavailable, list: unavailable, get: unavailable, update: unavailable, linkGallery: unavailable, unlinkGallery: unavailable } as unknown as ProjectService,
@@ -140,6 +144,7 @@ export function unavailableProviders(database: Pool): ServiceProviders {
     photoStorage: {
       createUploadCapability: unavailable,
       verifyObject: unavailable,
+      readObject: unavailable,
       createViewCapability: unavailable,
       createDownloadCapability: unavailable,
     },

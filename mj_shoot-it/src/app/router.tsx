@@ -63,6 +63,7 @@ export default function AppRouter({
   photographerGalleryDetail,
   clientAccess,
   clientGallery,
+  clientDelivery,
 }: AppRouterProps) {
   return (
     <BrowserRouter>
@@ -149,7 +150,7 @@ export default function AppRouter({
         />
         <Route
           path="/client/gallery/:galleryId/delivery"
-          element={<ClientGalleryRedirect />}
+          element={clientDelivery}
         />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

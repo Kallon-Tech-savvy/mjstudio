@@ -17,6 +17,7 @@ import {
   SendHorizontal,
   Star,
   Trash2,
+  Undo2,
   X,
 } from "lucide-react";
 import {
@@ -718,6 +719,11 @@ function ClientPhotoViewer({
               setIsFeedbackOpen((open) => !open);
             }}
             disabled={!photo || isFeedbackSubmitting || selectionSaving}
+            aria-label={
+              isFeedbackOpen
+                ? "Close note"
+                : "Leave a note for your photographer"
+            }
           >
             {isFeedbackOpen ? (
               <span title="Close note">
@@ -808,6 +814,9 @@ function ClientPhotoViewer({
                 busy={isFeedbackSubmitting}
                 type="submit"
                 className="viewer-feedback-submit"
+                aria-label={
+                  requestType === "note" ? "Send note" : "Send request"
+                }
                 disabled={
                   isFeedbackSubmitting || selectionSaving || !feedback.trim()
                 }
@@ -1872,6 +1881,8 @@ function ClientGalleryWorkspace() {
   const [selectionStatus, setSelectionStatus] =
     useState<ClientSelection["status"]>("draft");
   const [selectionLimit, setSelectionLimit] = useState<number | null>(null);
+  const [selectionApproved, setSelectionApproved] = useState(false);
+  const [reopening, setReopening] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -1915,6 +1926,7 @@ function ClientGalleryWorkspace() {
           );
           setSelectionStatus(selectionResponse.status);
           setSelectionLimit(selectionResponse.selectionLimit ?? null);
+          setSelectionApproved(Boolean(selectionResponse.approvedAt));
         } catch (caughtError) {
           if (isCurrent())
             setLoadError(
@@ -2031,6 +2043,33 @@ function ClientGalleryWorkspace() {
       );
     } finally {
       if (activeGallery.current) setSending(false);
+    }
+  };
+
+  const overPackage =
+    selectionLimit !== null && selectedPhotoIds.size > selectionLimit;
+  const handleReopenPicks = async () => {
+    if (!galleryId || reopening) return;
+    setReopening(true);
+    setError("");
+    try {
+      await reopenSelection(galleryId);
+      if (!activeGallery.current) return;
+      setSelectionStatus("draft");
+    } catch (caughtError) {
+      if (!activeGallery.current) return;
+      if (
+        caughtError instanceof ApiError &&
+        caughtError.code === "SELECTION_APPROVED"
+      )
+        setSelectionApproved(true);
+      setError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Your selection could not be reopened.",
+      );
+    } finally {
+      if (activeGallery.current) setReopening(false);
     }
   };
 
@@ -2346,24 +2385,24 @@ function ClientGalleryWorkspace() {
               type="button"
               className="wall-tab"
               aria-pressed={!picksOnly}
-              aria-label="Show all photographs"
+              aria-label={`Show all photographs, ${totalPhotos}`}
               title="Show all photographs"
               onClick={() => setPicksOnly(false)}
             >
               <Icon icon={Images} />
-              <span>{totalPhotos}</span>
+              <span aria-hidden="true">{totalPhotos}</span>
             </button>
             {!deliveryIsReleased ? (
               <button
                 type="button"
                 className="wall-tab"
                 aria-pressed={picksOnly}
-                aria-label="Show my picks"
+                aria-label={`Show my picks, ${selectedPhotoIds.size}`}
                 title="Show my picks"
                 onClick={() => setPicksOnly(true)}
               >
                 <Icon icon={Heart} />
-                <span>{selectedPhotoIds.size}</span>
+                <span aria-hidden="true">{selectedPhotoIds.size}</span>
               </button>
             ) : null}
             {canDownload && totalPhotos > 1 ? (
@@ -2847,8 +2886,20 @@ function ClientGalleryWorkspace() {
                 ? "Saving your choice…"
                 : error
                   ? "A change could not be saved. Check the message above."
-                  : "Your choices are saved."}
+                  : selectionStatus === "submitted"
+                    ? selectionApproved
+                      ? "Your photographer approved your selection."
+                      : "Sent to your photographer."
+                    : "Your choices are saved."}
             </span>
+            {overPackage && selectionStatus !== "submitted" ? (
+              <span className="error-box" role="alert">
+                Your package includes {selectionLimit}{" "}
+                {selectionLimit === 1 ? "photo" : "photos"}. Remove{" "}
+                {selectedPhotoIds.size - (selectionLimit ?? 0)} to send, or talk
+                to your photographer.
+              </span>
+            ) : null}
           </div>
           {savingPhotoId ? (
             <span className="muted">Saving…</span>
@@ -2867,10 +2918,26 @@ function ClientGalleryWorkspace() {
                 </span>
                 <span className="visually-hidden">Review selection</span>
               </Link>
-              {selectionEnabled && !selectionFinalLocked ? (
+              {selectionStatus === "submitted" && !selectionApproved ? (
+                <button
+                  type="button"
+                  className="secondary-button"
+                  disabled={reopening}
+                  onClick={() => void handleReopenPicks()}
+                >
+                  <span title="Change my choices">
+                    <Icon icon={Undo2} />
+                  </span>
+                  <span className="visually-hidden">Change my choices</span>
+                </button>
+              ) : null}
+              {selectionEnabled &&
+              !selectionFinalLocked &&
+              selectionStatus !== "submitted" ? (
                 <button
                   type="button"
                   className="primary-button"
+                  disabled={overPackage}
                   onClick={() => {
                     setSendError("");
                     setConfirmSend(true);

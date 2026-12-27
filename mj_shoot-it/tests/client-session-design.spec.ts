@@ -175,11 +175,13 @@ for (const width of [320, 1440]) {
     });
     await enquiry.click();
     const textbox = page.getByRole("textbox", {
-      name: "Enquiry for your photographer",
+      name: "Enquiry",
     });
     await expect(textbox).toBeFocused();
     await expect(
-      page.getByText("This sends an enquiry, not a booking", { exact: false }),
+      page.getByText("You’re enquiring about a future session.", {
+        exact: false,
+      }),
     ).toBeVisible();
     expect(messages).toHaveLength(0);
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -197,7 +199,7 @@ for (const width of [320, 1440]) {
       .getByRole("button", { name: "Send enquiry", exact: true })
       .click();
     await expect(
-      page.getByText("Your enquiry was sent.", { exact: false }),
+      page.getByText("Enquiry received", { exact: false }),
     ).toBeVisible();
     await expect(enquiry).toBeFocused();
     expect(messages).toEqual(
@@ -237,19 +239,15 @@ test("switching a long note draft to an enquiry preserves it and enforces the me
   page,
 }) => {
   const messages = await session(page, "released");
-  await page
-    .getByRole("button", { name: "Leave a note for your photographer" })
-    .click();
+  await page.getByRole("button", { name: "Share gallery feedback" }).click();
   const draft = "a".repeat(5000);
-  await page
-    .getByRole("textbox", { name: "Note for your photographer" })
-    .fill(draft);
+  await page.getByRole("textbox", { name: "Gallery feedback" }).fill(draft);
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.getByRole("button", { name: "Ask about another session" }).click();
-  await expect(
-    page.getByRole("textbox", { name: "Enquiry for your photographer" }),
-  ).toHaveValue(draft);
+  await expect(page.getByRole("textbox", { name: "Enquiry" })).toHaveValue(
+    draft,
+  );
   await page.getByRole("button", { name: "Send enquiry", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("shorten your enquiry");
+  await expect(page.getByRole("alert")).toContainText("shorten your message");
   expect(messages).toHaveLength(0);
 });

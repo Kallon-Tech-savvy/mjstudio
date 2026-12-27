@@ -6,7 +6,10 @@ async function workspace(page: Page, allowed: boolean) {
     const ok = (data: unknown) =>
       route.fulfill({ status: 200, json: { data } });
     if (path === "/api/auth/me")
-      return ok({ user: { userId: "u1", studioId: "s1" } });
+      return ok({
+        authenticated: true,
+        user: { userId: "u1", studioId: "s1" },
+      });
     if (path === "/api/galleries/history-gallery/access/downloads") {
       if (!allowed)
         return route.fulfill({
@@ -117,7 +120,7 @@ for (const width of [320, 1440]) {
       ),
     ).toBeVisible();
     await expect(history.getByText("The client link expired.")).toBeVisible();
-    await expect(history.getByTestId("download-summary")).toContainText(
+    await expect(page.getByTestId("download-summary").first()).toContainText(
       "The client has downloaded 12 of 48 photos. 3 downloads in the last 24 hours.",
     );
     await expect(

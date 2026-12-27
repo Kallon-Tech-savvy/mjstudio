@@ -18,18 +18,16 @@ for (const width of [360, 1440]) {
       return route.fulfill({ json: { data } });
     });
     await page.goto("/client/gallery/journey");
-    await page
-      .getByRole("button", { name: "Leave a note for your photographer" })
-      .click();
+    await page.getByRole("button", { name: "Share gallery feedback" }).click();
     await expect(
-      page.getByRole("textbox", { name: "Note for your photographer" }),
+      page.getByRole("textbox", { name: "Gallery feedback" }),
     ).toBeFocused();
     await expect(
-      page.getByText("This note is about the gallery.", { exact: false }),
+      page.getByText("General thoughts on this gallery.", { exact: false }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(
-      page.getByRole("button", { name: "Leave a note for your photographer" }),
+      page.getByRole("button", { name: "Share gallery feedback" }),
     ).toBeFocused();
     submitted = true;
     await page.reload();

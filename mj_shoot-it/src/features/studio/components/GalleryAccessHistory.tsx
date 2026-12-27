@@ -275,7 +275,10 @@ export function GalleryAccessHistory({ galleryId }: { galleryId?: string }) {
           </ol>
         )}
       </section>
-      <section aria-labelledby="who-changed-access-heading">
+      <section
+        aria-label="Who changed access"
+        aria-labelledby="who-changed-access-heading"
+      >
         <h3 id="who-changed-access-heading">Who changed access</h3>
         {error ? (
           <output className="muted">{error}</output>

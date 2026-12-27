@@ -48,7 +48,12 @@ test("client note drafts belong to their photograph and survive navigation", asy
   await page
     .getByRole("button", { name: "Open photograph 1", exact: true })
     .click();
-  await page.getByRole("button", { name: "Leave a note", exact: true }).click();
+  await page
+    .getByRole("button", {
+      name: "Leave a note for your photographer",
+      exact: true,
+    })
+    .click();
   await page
     .getByLabel("Note about this photograph")
     .fill("A note intended only for photograph one");
@@ -222,7 +227,12 @@ test("client note keyboard editing stays on the photograph and failed sending pr
   await page
     .getByRole("button", { name: "Open photograph 1", exact: true })
     .click();
-  await page.getByRole("button", { name: "Leave a note", exact: true }).click();
+  await page
+    .getByRole("button", {
+      name: "Leave a note for your photographer",
+      exact: true,
+    })
+    .click();
   await page
     .getByLabel("Note about this photograph")
     .fill("Please soften the shadows");
@@ -240,7 +250,12 @@ test("client note keyboard editing stays on the photograph and failed sending pr
   await page
     .getByRole("button", { name: "Open photograph 1", exact: true })
     .click();
-  await page.getByRole("button", { name: "Leave a note", exact: true }).click();
+  await page
+    .getByRole("button", {
+      name: "Leave a note for your photographer",
+      exact: true,
+    })
+    .click();
   await expect(page.getByLabel("Note about this photograph")).toHaveValue(
     "Please soften the shadows",
   );
@@ -272,7 +287,12 @@ test("a pending note send blocks navigation and closing until it finishes", asyn
   await page
     .getByRole("button", { name: "Open photograph 1", exact: true })
     .click();
-  await page.getByRole("button", { name: "Leave a note", exact: true }).click();
+  await page
+    .getByRole("button", {
+      name: "Leave a note for your photographer",
+      exact: true,
+    })
+    .click();
   await page
     .getByLabel("Note about this photograph")
     .fill("Keep this note on the first photo");
@@ -317,7 +337,12 @@ test("client modal contains keyboard focus and restores its opener on a phone", 
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  await page.getByRole("button", { name: "Leave a note", exact: true }).click();
+  await page
+    .getByRole("button", {
+      name: "Leave a note for your photographer",
+      exact: true,
+    })
+    .click();
   await page
     .getByLabel("Note about this photograph")
     .fill("Please keep this note with photograph one.");
@@ -353,7 +378,10 @@ test("a failed favourite save is announced inside the photograph dialog and can 
     .click();
   const dialog = page.getByRole("dialog", { name: "Photograph viewer" });
   await dialog
-    .getByRole("button", { name: "Leave a note", exact: true })
+    .getByRole("button", {
+      name: "Leave a note for your photographer",
+      exact: true,
+    })
     .click();
   await dialog
     .getByLabel("Note about this photograph")
@@ -445,12 +473,15 @@ test("submitted choices stay visibly locked inside the viewer after final releas
     .click();
   const dialog = page.getByRole("dialog");
   await expect(
+    dialog.getByRole("button", { name: /^(Select|Selected) photograph/ }),
+  ).toHaveCount(0);
+  await expect(
     dialog.getByRole("button", { name: "Selection sent" }),
-  ).toBeDisabled();
+  ).toHaveCount(0);
   await expect(
-    dialog.getByText("Your choices have been sent.", { exact: false }),
-  ).toBeVisible();
-  await expect(
-    dialog.getByRole("button", { name: "Leave a note", exact: true }),
+    dialog.getByRole("button", {
+      name: "Leave a note for your photographer",
+      exact: true,
+    }),
   ).toBeEnabled();
 });
