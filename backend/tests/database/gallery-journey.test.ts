@@ -796,7 +796,7 @@ describe('Scoped collection filters and stable sorting', () => {
       await pool.query('UPDATE photos SET filename = $2 WHERE id = $1', [photoId, names[index]]);
     }
     await pool.query("INSERT INTO photos (id,gallery_id,filename,position,status) VALUES ($1,$2,'processing-target.jpg',24,'processing'),($3,$2,'missing-thumbnail.jpg',25,'active')", [randomUUID(), f.galleryId, randomUUID()]);
-    await pool.query('UPDATE photo_assets SET width = 10, height = 10, mime_type = 'image/webp' WHERE photo_id IN (SELECT id FROM photos WHERE gallery_id = $1)', [f.galleryId]);
+    await pool.query(`UPDATE photo_assets SET width = 10, height = 10, mime_type = 'image/webp' WHERE photo_id IN (SELECT id FROM photos WHERE gallery_id = $1)`, [f.galleryId]);
     const { PhotoRepresentationService } = await import('../../src/services/photo-representation-service.js');
     const representations = new PhotoRepresentationService({ createViewCapability: async (key: string, ttl: number) => {
       expect(ttl).toBeLessThanOrEqual(600);
