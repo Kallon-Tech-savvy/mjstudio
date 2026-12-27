@@ -195,12 +195,8 @@ for (const width of [320, 390, 768, 1440]) {
       ).toBeLessThanOrEqual(width + 1);
       await dialog.getByRole("button", { name: "Close", exact: true }).click();
       released = true;
-      await page
-        .getByText("Permissions and delivery details", { exact: true })
-        .click();
-      await page
-        .getByRole("button", { name: "Refresh delivery status", exact: true })
-        .click();
+      // The delivery panel no longer has a manual refresh; a reload re-reads it.
+      await page.reload();
       await expect(
         page.getByRole("button", { name: /Save final photos/ }),
       ).toBeVisible();

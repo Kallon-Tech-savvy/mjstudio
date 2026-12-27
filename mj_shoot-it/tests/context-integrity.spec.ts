@@ -473,11 +473,11 @@ test("submitted choices stay visibly locked inside the viewer after final releas
     .click();
   const dialog = page.getByRole("dialog");
   await expect(
-    dialog.getByRole("button", { name: "Selection sent" }),
-  ).toBeDisabled();
+    dialog.getByRole("button", { name: /^(Select|Selected) photograph/ }),
+  ).toHaveCount(0);
   await expect(
-    dialog.getByText("Your choices have been sent.", { exact: false }),
-  ).toBeVisible();
+    dialog.getByRole("button", { name: "Selection sent" }),
+  ).toHaveCount(0);
   await expect(
     dialog.getByRole("button", {
       name: "Leave a note for your photographer",
