@@ -344,18 +344,16 @@ export class CatalogService {
       photoId: item.id,
       position: item.position,
       recommended: item.recommended,
-      thumbnail: item.thumbnailStorageKey ? await this.photoRepresentations.createView({
-        storageKey: item.thumbnailStorageKey,
+      thumbnail: item.thumbnailStorageKey ? this.photoRepresentations.createClientView(galleryId, photoId, 'thumbnail', {
         width: item.thumbnailWidth,
         height: item.thumbnailHeight,
         mimeType: item.thumbnailMimeType,
-      }, 600) : undefined,
-      preview: await this.photoRepresentations.createView({
-        storageKey: item.previewStorageKey,
+      }) : undefined,
+      preview: this.photoRepresentations.createClientView(galleryId, photoId, 'preview', {
         width: item.previewWidth,
         height: item.previewHeight,
         mimeType: item.previewMimeType,
-      }, 600),
+      }),
     };
   }
 
@@ -414,12 +412,11 @@ export class CatalogService {
       position: item.position,
       recommended: item.recommended,
       averageColor: item.averageColor ?? undefined,
-      thumbnail: await this.photoRepresentations!.createView({
-        storageKey: item.thumbnailStorageKey,
+      thumbnail: this.photoRepresentations!.createClientView(galleryId, item.id, 'thumbnail', {
         width: item.thumbnailWidth,
         height: item.thumbnailHeight,
         mimeType: item.thumbnailMimeType,
-      }, 600),
+      }),
     })));
     return { items: resolvedItems, total: Number(count.rows[0]?.count ?? 0) };
   }
