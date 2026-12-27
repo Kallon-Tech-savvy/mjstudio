@@ -276,7 +276,6 @@ export function GalleryAccessHistory({ galleryId }: { galleryId?: string }) {
         )}
       </section>
       <section
-        role="region"
         aria-label="Who changed access"
         aria-labelledby="who-changed-access-heading"
       >
