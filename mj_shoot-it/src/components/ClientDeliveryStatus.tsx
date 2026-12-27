@@ -67,11 +67,13 @@ export function ClientDeliveryStatus({
                 : "Downloads unavailable"}
           </StatusBadge>
           <StatusBadge tone={submitted ? "success" : "neutral"}>
-            {submitted
-              ? "Selection sent"
-              : selectionEnabled && !released
-                ? "Selection open"
-                : "Selection closed"}
+            {released
+              ? "Delivery released"
+              : submitted
+                ? "Selection sent"
+                : selectionEnabled
+                  ? "Selection open"
+                  : "Selection closed"}
           </StatusBadge>
         </div>
       </div>
