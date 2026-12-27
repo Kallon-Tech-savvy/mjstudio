@@ -97,6 +97,10 @@ export default function AppRouter({
           path="/photographer/setup"
           element={<AccountCompletePage key="setup" />}
         />
+        <Route
+          path="/photographer/reset-password"
+          element={<AccountCompletePage key="reset" recovery />}
+        />
         <Route path="/photographer/join" element={<JoinStudioPage />} />
         <Route path="/inquire/:code" element={<PublicInquiryPage />} />
         <Route
