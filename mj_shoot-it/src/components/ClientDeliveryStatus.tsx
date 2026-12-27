@@ -59,7 +59,9 @@ export function ClientDeliveryStatus({
           </h2>
         </div>
         <div className="session-status-group">
-          <StatusBadge tone={downloadPaused ? "warning" : canDownload ? "success" : "neutral"}>
+          <StatusBadge
+            tone={downloadPaused ? "warning" : canDownload ? "success" : "neutral"}
+          >
             {downloadPaused
               ? "Downloads paused"
               : canDownload
