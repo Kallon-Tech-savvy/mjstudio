@@ -15,7 +15,7 @@ const client: ClientContext = {
 describe('client photo representation authorization', () => {
   it('reads only a ready thumbnail or preview after checking the complete access chain', async () => {
     const body = Buffer.from('webp-image');
-    const query = vi.fn(async () => ({
+    const query = vi.fn(async (_sql: string, _params: unknown[]) => ({
       rows: [{ storageKey: 'studios/private/gallery/photo/preview', mimeType: 'image/webp' }],
     }));
     const readObject = vi.fn(async () => body);
