@@ -6,7 +6,12 @@ async function workspace(page: Page, allowed: boolean) {
     const ok = (data: unknown) =>
       route.fulfill({ status: 200, json: { data } });
     if (path === "/api/auth/me")
-      return ok({ user: { userId: "u1", studioId: "s1" } });
+      return ok({
+        authenticated: true,
+        selectionRequired: false,
+        studios: [],
+        user: { userId: "u1", studioId: "s1" },
+      });
     if (path === "/api/galleries/history-gallery/access/downloads") {
       if (!allowed)
         return route.fulfill({
