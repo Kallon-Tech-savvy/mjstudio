@@ -718,6 +718,7 @@ function ClientPhotoViewer({
               setIsFeedbackOpen((open) => !open);
             }}
             disabled={!photo || isFeedbackSubmitting || selectionSaving}
+            aria-label="Leave a note for your photographer"
           >
             {isFeedbackOpen ? (
               <span title="Close note">
@@ -810,6 +811,9 @@ function ClientPhotoViewer({
                 className="viewer-feedback-submit"
                 disabled={
                   isFeedbackSubmitting || selectionSaving || !feedback.trim()
+                }
+                aria-label={
+                  requestType === "note" ? "Send note" : "Send request"
                 }
               >
                 {requestType === "note" ? (
@@ -2767,7 +2771,9 @@ function ClientGalleryWorkspace() {
                   : "What stood out, or anything unclear about this gallery?"
               }
               aria-label={
-                feedbackIntent === "enquiry" ? "Enquiry" : "Gallery feedback"
+                feedbackIntent === "enquiry"
+                  ? "Enquiry for your photographer"
+                  : "Gallery feedback"
               }
               maxLength={maxFeedbackChars}
               disabled={isFeedbackSubmitting}
