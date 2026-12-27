@@ -35,7 +35,7 @@ export class ClientPhotoRepresentationService {
          JOIN client_sessions cs ON cs.id = $3
            AND cs.gallery_access_id = $4
          JOIN gallery_access ga ON ga.id = cs.gallery_access_id
-           AND ga.id = $4 AND ga.gallery_id = g.id
+           AND ga.id = $4 AND ga.gallery_id = g.id AND ga.client_id = g.client_id
          JOIN photo_assets pa ON pa.photo_id = p.id
            AND pa.type = $5 AND pa.state = 'current'
            AND pa.upload_status = 'uploaded'
