@@ -718,6 +718,7 @@ function ClientPhotoViewer({
               setIsFeedbackOpen((open) => !open);
             }}
             disabled={!photo || isFeedbackSubmitting || selectionSaving}
+            aria-label={isFeedbackOpen ? "Close note" : "Leave a note for your photographer"}
           >
             {isFeedbackOpen ? (
               <span title="Close note">
@@ -808,6 +809,7 @@ function ClientPhotoViewer({
                 busy={isFeedbackSubmitting}
                 type="submit"
                 className="viewer-feedback-submit"
+                aria-label={requestType === "note" ? "Send note" : "Send request"}
                 disabled={
                   isFeedbackSubmitting || selectionSaving || !feedback.trim()
                 }
