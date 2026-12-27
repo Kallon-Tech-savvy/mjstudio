@@ -54,7 +54,7 @@ describe('Private Supabase photo storage contract', () => {
     expect(await f.storage.verifyObject(key)).toMatchObject({ mimeType: 'image/png', fileSize: bytes.length, width: 900, height: 600 });
     const destination = 'studios/assets/photo/thumbnail-version';
     const derivative = await f.storage.createThumbnail(key, destination);
-    expect(derivative).toMatchObject({ mimeType: 'image/webp', width: 480, height: 320 });
+    expect(derivative).toMatchObject({ mimeType: 'image/webp', width: 900, height: 600 });
     const upload = f.calls.find(call => call.url.pathname.endsWith(destination))!;
     expect((await sharp(upload.init?.body as Buffer).metadata()).format).toBe('webp');
     expect(new Headers(upload.init?.headers).get('x-upsert')).toBe('true');

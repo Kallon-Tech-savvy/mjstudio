@@ -120,7 +120,7 @@ export class LocalDevelopmentPhotoStorage implements PhotoStorage, AssetStorage 
   }
 
   async createThumbnail(sourceKey: string, destinationKey: string, options?: { watermark?: boolean }): Promise<DerivativeObject> {
-    return this.createDerivative(sourceKey, destinationKey, 480, 78, options);
+    return this.createDerivative(sourceKey, destinationKey, 960, 80, options);
   }
 
   async deleteObject(storageKey: string): Promise<void> {

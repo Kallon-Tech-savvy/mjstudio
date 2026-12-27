@@ -143,7 +143,7 @@ export class SupabasePhotoStorage implements PhotoStorage, AssetStorage, ImagePr
     } catch { throw unavailable(); }
   }
   createPreview(source: string, destination: string, options?: { watermark?: boolean }) { return this.derivative(source, destination, 2048, 84, options); }
-  createThumbnail(source: string, destination: string, options?: { watermark?: boolean }) { return this.derivative(source, destination, 480, 78, options); }
+  createThumbnail(source: string, destination: string, options?: { watermark?: boolean }) { return this.derivative(source, destination, 960, 80, options); }
 
   async createDownloadCopy(source: string, destination: string) {
     this.key(destination);
