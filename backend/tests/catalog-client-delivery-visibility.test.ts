@@ -48,6 +48,7 @@ describe('client gallery final-delivery visibility', () => {
     };
     const representations = {
       createView: async ({ storageKey }: { storageKey: string }) => ({ url: `https://assets.test/${storageKey}` }),
+      createClientView: async (_galleryId: string, photoId: string, derivative: string) => ({ url: `/api/client/galleries/gallery-1/photos/${photoId}/representation/${derivative}`, width: 10, height: 10, mimeType: 'image/webp' }),
     };
     const service = new CatalogService(database as any, representations as any);
 
@@ -70,6 +71,7 @@ describe('client gallery final-delivery visibility', () => {
     };
     const representations = {
       createView: async ({ storageKey }: { storageKey: string }) => ({ url: `https://assets.test/${storageKey}` }),
+      createClientView: async (_galleryId: string, photoId: string, derivative: string) => ({ url: `/api/client/galleries/gallery-1/photos/${photoId}/representation/${derivative}`, width: 10, height: 10, mimeType: 'image/webp' }),
     };
     const service = new CatalogService(database as any, representations as any);
 
