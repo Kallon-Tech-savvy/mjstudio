@@ -342,8 +342,6 @@ describe('real image, storage and PostgreSQL pipeline', () => {
     const preview = await binaryResponse(clientApp, detail.preview.url, cookie);
     expect(preview.status).toBe(200);
     expect(await sharp(preview.body).metadata()).toMatchObject({ format: 'webp', width: 1200, height: 800 });
-    await sessions.revoke(client.clientSessionId, session.sessionToken);
-    expect((await binaryResponse(clientApp, detail.preview.url, cookie)).status).toBe(401);
     const downloads = new DownloadService(pool, f.storage);
     await expect(downloads.create(client, f.photoId)).rejects.toMatchObject({ code: 'DOWNLOAD_NOT_RELEASED' });
     const selections = new SelectionService(pool);
@@ -363,6 +361,8 @@ describe('real image, storage and PostgreSQL pipeline', () => {
     await f.photos.delete(f.actor, f.galleryId, f.photoId);
     await new JobWorker(f.jobs, new CleanupPhotoAssetsHandler(f.storage)).runOne();
     expect(await f.storage.verifyObject(f.sourceKey)).toBeNull();
+    expect((await binaryResponse(clientApp, detail.preview.url, cookie)).status).toBe(404);
+    await sessions.revoke(client.clientSessionId, session.sessionToken);
     expect((await binaryResponse(clientApp, detail.preview.url, cookie)).status).toBe(401);
   });
 
