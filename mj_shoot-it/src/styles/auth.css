@@ -34,6 +34,10 @@
   font-size: clamp(2rem, 3.5vw, 2.5rem);
   line-height: 1.1;
 }
+.auth-panel .stack,
+.auth-panel .form-stack {
+  gap: 20px;
+}
 .auth-panel .inline-actions {
   display: flex;
   flex-wrap: wrap;

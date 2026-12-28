@@ -6,7 +6,10 @@ async function workspace(page: Page, allowed: boolean) {
     const ok = (data: unknown) =>
       route.fulfill({ status: 200, json: { data } });
     if (path === "/api/auth/me")
-      return ok({ user: { userId: "u1", studioId: "s1" } });
+      return ok({
+        authenticated: true,
+        user: { userId: "u1", studioId: "s1" },
+      });
     if (path === "/api/galleries/history-gallery/access/downloads") {
       if (!allowed)
         return route.fulfill({
@@ -46,7 +49,11 @@ async function workspace(page: Page, allowed: boolean) {
           subjectName: null,
           subjectEmail: null,
           role: null,
-          details: { permission: "view_download" },
+          details: {
+            permission: "view_download",
+            oldPermission: "view",
+            newPermission: "view_download",
+          },
         },
         {
           id: "e1",
@@ -98,6 +105,8 @@ for (const width of [320, 1440]) {
   }) => {
     await page.setViewportSize({ width, height: 900 });
     await workspace(page, true);
+    await page.getByRole("link", { name: "View access history" }).click();
+    await expect(page).toHaveURL(/\/access-history$/);
     const history = page.getByRole("region", { name: "Who changed access" });
     await expect(history).toBeVisible();
     await expect(
@@ -107,11 +116,11 @@ for (const width of [320, 1440]) {
     ).toBeVisible();
     await expect(
       history.getByText(
-        "Olivia Owner replaced the client link and PIN (view and download). The old link stopped working.",
+        "Olivia Owner replaced the client link and PIN, changing permission from view only to view and download. The old link stopped working.",
       ),
     ).toBeVisible();
     await expect(history.getByText("The client link expired.")).toBeVisible();
-    await expect(history.getByTestId("download-summary")).toContainText(
+    await expect(page.getByTestId("download-summary").first()).toContainText(
       "The client has downloaded 12 of 48 photos. 3 downloads in the last 24 hours.",
     );
     await expect(

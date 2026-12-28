@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
           : {
               name: "Portrait session",
               permission: "view_download",
-              deliveryReleased: true,
+              deliveryReleased: false,
             };
     return route.fulfill({ json: { data } });
   });
@@ -143,7 +143,10 @@ test("retries delivery independently without resetting a saved choice", async ({
     page.getByRole("button", { name: /Save final photos/ }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Selected photograph 1", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
+    page.getByRole("button", {
+      name: "Open photograph 1, selected",
+      exact: true,
+    }),
+  ).toBeVisible();
   expect(photoLoads).toBe(before);
 });

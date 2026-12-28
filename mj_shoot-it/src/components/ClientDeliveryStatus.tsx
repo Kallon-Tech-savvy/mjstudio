@@ -1,4 +1,4 @@
-import { Download, Eye } from "lucide-react";
+import { Download } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Badge as StatusBadge } from "@/design-system/Badge";
 import { Icon } from "@/design-system/Icon";
@@ -68,14 +68,16 @@ export function ClientDeliveryStatus({
               ? "Downloads paused"
               : canDownload
                 ? "Downloads allowed"
-                : "View-only link"}
+                : "Downloads unavailable"}
           </StatusBadge>
           <StatusBadge tone={submitted ? "success" : "neutral"}>
-            {submitted
-              ? "Selection sent"
-              : selectionEnabled
-                ? "Selection optional"
-                : "Selection closed"}
+            {released
+              ? "Delivery released"
+              : submitted
+                ? "Selection sent"
+                : selectionEnabled
+                  ? "Selection open"
+                  : "Selection closed"}
           </StatusBadge>
         </div>
       </div>
@@ -110,18 +112,11 @@ export function ClientDeliveryStatus({
           >
             <Icon icon={Download} size="sm" />
           </button>
-        ) : canDownload || (verified && released) ? (
-          <Link
-            className="primary-button icon-only-button"
-            to={`/client/gallery/${galleryId}/delivery`}
-            aria-label={canDownload ? "Save final photos" : "View final photos"}
-            title={canDownload ? "Save final photos" : "View final photos"}
-          >
-            <Icon icon={canDownload ? Download : Eye} size="sm" />
-          </Link>
+        ) : verified && released && canDownload ? (
+          <p className="muted">Your final photographs are shown above.</p>
         ) : (
           <a className="primary-button" href="#gallery-photos">
-            View photos
+            View photographs
           </a>
         )}
         {error ? (

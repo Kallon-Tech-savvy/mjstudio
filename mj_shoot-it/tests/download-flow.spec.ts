@@ -68,7 +68,7 @@ for (const width of [390, 1440]) {
         await expect(status).toContainText(
           permission === "view_download" && released
             ? "Downloads allowed"
-            : "View-only link",
+            : "Downloads unavailable",
         );
         await expect(status).toContainText(
           released ? "Released" : "Not released yet",
@@ -89,19 +89,12 @@ for (const width of [390, 1440]) {
             );
             expect(downloads).toHaveLength(1);
           } else {
-            const action = status.getByRole("link", {
-              name: "View final photos",
-              exact: true,
-            });
-            await action.click();
+            await expect(
+              status.getByRole("link", { name: "View photographs" }),
+            ).toBeVisible();
             await expect(
               page.getByRole("button", { name: /Download/ }),
             ).toHaveCount(0);
-            await expect(
-              page.getByText("This gallery link allows viewing only.", {
-                exact: false,
-              }),
-            ).toBeVisible();
             expect(downloads).toHaveLength(0);
           }
         } else {
@@ -115,7 +108,7 @@ for (const width of [390, 1440]) {
             .click();
           await expect(
             page.getByRole("heading", {
-              name: "Your photographs are being prepared",
+              name: "Photographs are being prepared",
             }),
           ).toBeVisible();
           expect(downloads).toHaveLength(0);
@@ -192,6 +185,9 @@ test("checking for release reveals downloads without losing a saved favourite", 
     status.getByRole("button", { name: /Save final photos/ }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Selected photograph 1", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
+    page.getByRole("button", {
+      name: "Open photograph 1, selected",
+      exact: true,
+    }),
+  ).toBeVisible();
 });

@@ -64,6 +64,28 @@ describe('studio approval', () => {
     expect(linkFor(email)).toBeUndefined();
   });
 
+  it('records failed operator alerts and lets an operator retry them', async () => {
+    const email = fresh();
+    failMail = true;
+    await services.signups.apply({ email, displayName: 'Retry', studioName: 'Retry Studio', about: '' });
+    failMail = false;
+    const id = (await pool.query<{ id: string }>('SELECT id FROM signup_applications WHERE lower(email)=$1', [email])).rows[0].id;
+    const failed = (await services.signups.list('pending')).applications.find(item => item.id === id);
+    expect(failed).toMatchObject({ notificationStatus: 'failed', notificationAttempts: 1 });
+    expect(failed?.notificationLastAttemptAt).toBeTruthy();
+    // A process crash after claiming an alert must not strand it forever.
+    await pool.query(`UPDATE signup_application_notifications SET status='sending', last_attempt_at=NOW() - INTERVAL '10 minutes' WHERE application_id=$1`, [id]);
+
+    const retried = await services.signups.retryApplicationAlerts(id);
+    expect(retried).toEqual({ sent: 1, failed: 0 });
+    const delivered = (await services.signups.list('pending')).applications.find(item => item.id === id);
+    expect(delivered).toMatchObject({ notificationStatus: 'sent', notificationAttempts: 2 });
+    const attempts = await pool.query('SELECT status, attempt_count, failure_code, sent_at FROM signup_application_notifications WHERE application_id=$1', [id]);
+    expect(attempts.rows).toHaveLength(1);
+    expect(attempts.rows[0]).toMatchObject({ status: 'sent', attempt_count: 2, failure_code: null });
+    expect(attempts.rows[0].sent_at).not.toBeNull();
+  });
+
   it('only a platform operator can decide; studio owners and strangers cannot', async () => {
     const owner = await member(fresh());
     const target = fresh();

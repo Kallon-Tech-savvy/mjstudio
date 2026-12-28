@@ -73,16 +73,31 @@ export class ResendAccountEmail implements AccountEmailDelivery {
       const lifetime = message.expiresInHours ? `${message.expiresInHours / 24 >= 1 ? Math.round(message.expiresInHours / 24) + ' days' : message.expiresInHours + ' hours'}` : `${signup ? 30 : 15} minutes`;
       text = `${signup ? (message.expiresInHours ? 'Your studio was approved. Continue creating your private photography studio' : 'Continue creating your private photography studio') : 'Continue your account recovery request'}:\n\n${url.toString()}\n\nThis link expires in ${lifetime} and can be used once. If you did not request it, ignore this email. Never share this link or your password.\n\nMJ Studio`;
     }
-    try {
-      const response = await this.request('https://api.resend.com/emails', {
-        method: 'POST', signal: AbortSignal.timeout(10_000),
-        headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from: this.from, to: [message.email], subject, text }),
-      });
-      if (!response.ok) { await response.body?.cancel(); throw unavailable(); }
-      const result = await response.json() as { id?: unknown };
-      if (typeof result.id !== 'string' || !result.id) throw unavailable();
-    } catch { throw unavailable(); }
+    const payload = JSON.stringify({ from: this.from, to: [message.email], subject, text });
+    // Retry only transient provider/network failures. Permanent 4xx responses are
+    // not retried, and the public error never includes provider response details.
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        const response = await this.request('https://api.resend.com/emails', {
+          method: 'POST', signal: AbortSignal.timeout(10_000),
+          headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json' },
+          body: payload,
+        });
+        if (!response.ok) {
+          const retryable = response.status === 429 || response.status >= 500;
+          await response.body?.cancel();
+          if (!retryable || attempt === 2) throw unavailable();
+        } else {
+          const result = await response.json() as { id?: unknown };
+          if (typeof result.id === 'string' && result.id) return;
+          if (attempt === 2) throw unavailable();
+        }
+      } catch (error) {
+        if (attempt === 2 || error instanceof ServiceUnavailableError) throw unavailable();
+      }
+      await new Promise((resolve) => setTimeout(resolve, 200 * (attempt + 1)));
+    }
+    throw unavailable();
   }
 }
 

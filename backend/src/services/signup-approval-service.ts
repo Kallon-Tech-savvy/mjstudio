@@ -23,10 +23,16 @@ type Row = {
   id: string; email: string; display_name: string; studio_name: string; about: string;
   status: ApplicationStatus; source: 'application' | 'invitation';
   decided_by: string | null; decided_at: Date | null; created_at: Date;
+  notification_status?: 'not_configured' | 'pending' | 'sent' | 'failed';
+  notification_attempts?: number;
+  notification_last_attempt_at?: Date | null;
 };
 const view = (row: Row) => ({
   id: row.id, email: row.email, displayName: row.display_name, studioName: row.studio_name, about: row.about,
   status: row.status, source: row.source, decidedBy: row.decided_by, decidedAt: row.decided_at, createdAt: row.created_at,
+  notificationStatus: row.notification_status ?? 'not_configured',
+  notificationAttempts: Number(row.notification_attempts ?? 0),
+  notificationLastAttemptAt: row.notification_last_attempt_at ?? null,
 });
 const COLUMNS = 'id,email,display_name,studio_name,about,status,source,decided_by,decided_at,created_at';
 
@@ -63,21 +69,69 @@ export class SignupApprovalService {
            SET display_name = EXCLUDED.display_name, studio_name = EXCLUDED.studio_name, about = EXCLUDED.about, updated_at = NOW()
            WHERE signup_applications.status = 'pending'
          RETURNING id`, [randomUUID(), email, data.displayName, data.studioName, data.about]);
-      if (result.rows[0]) await this.alertOperators(data.studioName);
+      if (result.rows[0]) await this.alertOperators(result.rows[0].id, data.studioName);
     }
     return { accepted: true };
   }
 
-  private async alertOperators(studioName: string) {
-    for (const adminEmail of this.adminEmails) {
-      try { await this.mail.send({ email: adminEmail, purpose: 'application_alert', studioName }); }
-      catch { logger.warn({ event: 'signup.application_alert_failed' }, 'Application saved; operator alert failed.'); }
+  private async alertOperators(applicationId: string, studioName: string) {
+    if (this.adminEmails.length === 0) return;
+    for (const recipient of this.adminEmails) {
+      await this.database.query(
+        `INSERT INTO signup_application_notifications (id, application_id, recipient_email)
+         VALUES ($1,$2,$3) ON CONFLICT (application_id, recipient_email) DO NOTHING`,
+        [randomUUID(), applicationId, accountEmail(recipient)],
+      );
     }
+    const pending = await this.database.query<{ id: string; recipient_email: string }>(
+      `SELECT id, recipient_email FROM signup_application_notifications
+        WHERE application_id = $1 AND status = 'pending' ORDER BY created_at, id`, [applicationId]);
+    await this.deliverOperatorAlerts(pending.rows, studioName);
+  }
+
+  private async deliverOperatorAlerts(rows: Array<{ id: string; recipient_email: string }>, studioName: string) {
+    let sent = 0;
+    let failed = 0;
+    for (const row of rows) {
+      const claimed = await this.database.query<{ id: string }>(
+        `UPDATE signup_application_notifications
+            SET status='sending', attempt_count=attempt_count+1, last_attempt_at=NOW(), updated_at=NOW()
+          WHERE id=$1 AND (status IN ('pending','failed') OR (status='sending' AND last_attempt_at < NOW() - INTERVAL '5 minutes')) RETURNING id`, [row.id]);
+      if (!claimed.rows[0]) continue;
+      try {
+        await this.mail.send({ email: row.recipient_email, purpose: 'application_alert', studioName });
+        await this.database.query(
+          `UPDATE signup_application_notifications SET status='sent', sent_at=NOW(), failure_code=NULL, updated_at=NOW() WHERE id=$1`, [row.id]);
+        sent += 1;
+      } catch {
+        await this.database.query(
+          `UPDATE signup_application_notifications SET status='failed', failure_code='delivery_failed', updated_at=NOW() WHERE id=$1`, [row.id]);
+        logger.warn({ event: 'signup.application_alert_failed', notificationId: row.id }, 'Application saved; operator alert delivery failed.');
+        failed += 1;
+      }
+    }
+    return { sent, failed };
+  }
+
+  async retryApplicationAlerts(id: string) {
+    const application = await this.database.query<{ studio_name: string; source: string }>(
+      'SELECT studio_name, source FROM signup_applications WHERE id=$1', [id]);
+    const row = application.rows[0];
+    if (!row) throw new NotFoundError('APPLICATION_NOT_FOUND', 'Application not found.');
+    if (row.source !== 'application') throw new ConflictError('APPLICATION_ALERT_NOT_APPLICABLE', 'Direct invitations do not have application alerts.');
+    const failed = await this.database.query<{ id: string; recipient_email: string }>(
+      `SELECT id, recipient_email FROM signup_application_notifications
+        WHERE application_id=$1 AND (status='failed' OR (status='sending' AND last_attempt_at < NOW() - INTERVAL '5 minutes')) ORDER BY created_at, id`, [id]);
+    return this.deliverOperatorAlerts(failed.rows, row.studio_name);
   }
 
   async list(status?: ApplicationStatus) {
     const result = await this.database.query<Row>(
-      `SELECT ${COLUMNS} FROM signup_applications WHERE ($1::text IS NULL OR status = $1) ORDER BY created_at DESC LIMIT 200`, [status ?? null]);
+      `SELECT ${COLUMNS},
+        COALESCE((SELECT CASE WHEN COUNT(*)=0 THEN 'not_configured' WHEN BOOL_AND(n.status='sent') THEN 'sent' WHEN BOOL_OR(n.status='failed' OR (n.status='sending' AND n.last_attempt_at < NOW() - INTERVAL '5 minutes')) THEN 'failed' ELSE 'pending' END FROM signup_application_notifications n WHERE n.application_id=signup_applications.id), 'not_configured') AS notification_status,
+        COALESCE((SELECT SUM(n.attempt_count)::int FROM signup_application_notifications n WHERE n.application_id=signup_applications.id), 0) AS notification_attempts,
+        (SELECT MAX(n.last_attempt_at) FROM signup_application_notifications n WHERE n.application_id=signup_applications.id) AS notification_last_attempt_at
+       FROM signup_applications WHERE ($1::text IS NULL OR status = $1) ORDER BY created_at DESC LIMIT 200`, [status ?? null]);
     return { applications: result.rows.map(view) };
   }
 

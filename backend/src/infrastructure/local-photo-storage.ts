@@ -71,6 +71,18 @@ export class LocalDevelopmentPhotoStorage implements PhotoStorage, AssetStorage 
     }
   }
 
+  async readObject(storageKey: string): Promise<Buffer | null> {
+    const filePath = this.resolveObjectPath(storageKey);
+    try {
+      const fileStats = await stat(filePath);
+      if (!fileStats.isFile() || fileStats.size <= 0) return null;
+      return await readFile(filePath);
+    } catch (error) {
+      if (isMissingFile(error)) return null;
+      throw error;
+    }
+  }
+
   async createViewCapability(storageKey: string, expiresInSeconds: number) {
     return this.createReadCapability(storageKey, expiresInSeconds, 'view');
   }

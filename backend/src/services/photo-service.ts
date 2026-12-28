@@ -11,6 +11,8 @@ export type VerifiedStoredObject = { storageKey: string; mimeType: string; fileS
 export interface PhotoStorage {
   createUploadCapability(storageKey: string, expiresInSeconds: number, contentType: string): Promise<{ url: string; expiresAt: Date; method?: 'PUT' | 'POST'; headers?: Record<string, string> }>;
   verifyObject(storageKey: string): Promise<VerifiedStoredObject | null>;
+  /** Server-only byte read. Client callers must resolve keys from authorized database records. */
+  readObject?(storageKey: string): Promise<Buffer | null>;
   createViewCapability(storageKey: string, expiresInSeconds: number): Promise<{ url: string; expiresAt: Date }>;
   createDownloadCapability(storageKey: string, expiresInSeconds: number, filename?: string): Promise<{ url: string; expiresAt: Date }>;
 }

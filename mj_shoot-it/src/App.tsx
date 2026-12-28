@@ -39,7 +39,7 @@ const howItWorks = [
   {
     icon: Download,
     title: "Download",
-    text: "Save your photos when your photographer enables downloads. Ask for retouching if needed.",
+    text: "Save your photos when your photographer enables downloads. Ask for retouching or re-editing if needed.",
   },
 ];
 
@@ -608,7 +608,7 @@ import {
   ClientSelectionReviewPage,
 } from "@/features/client-gallery/ClientGalleryPages";
 import PhotographerGalleryDetailPage from "@/features/studio/pages/PhotographerGalleryDetailPage";
-
+ 
 export default function App() {
   return (
     <AppRouter

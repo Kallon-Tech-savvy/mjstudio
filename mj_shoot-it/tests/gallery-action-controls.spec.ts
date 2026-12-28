@@ -185,7 +185,7 @@ test("closed controls preserve saved choices and disable new selection and downl
   ).toBeDisabled();
   await expect(
     page.getByRole("button", { name: "Download photograph 1", exact: true }),
-  ).toBeDisabled();
+  ).toHaveCount(0);
   await expect(
     page.getByRole("heading", { name: "Downloads paused" }),
   ).toBeVisible();
@@ -384,6 +384,7 @@ test("studio can check newly received retouch requests without reloading or mark
 test("choice feedback waits for confirmation, resets, and never celebrates failure", async ({
   page,
 }) => {
+  test.setTimeout(90_000);
   await client(page);
   let release!: () => void;
   let fail = false;
@@ -412,8 +413,9 @@ test("choice feedback waits for confirmation, resets, and never celebrates failu
   await expect(choice).toHaveAttribute("data-feedback", "success");
   await expect(choice.locator(".action-button-indicator")).toHaveText("✓");
   await expect(choice).toHaveAttribute("aria-pressed", "true");
+  // Success feedback stays visible for 30 seconds by design.
   await expect(choice).toHaveAttribute("data-feedback", "idle", {
-    timeout: 4000,
+    timeout: 35_000,
   });
   fail = true;
   await choice.click();

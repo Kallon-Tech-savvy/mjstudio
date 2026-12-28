@@ -57,6 +57,7 @@ jobs:
 
   frontend:
     name: Frontend production build
+    timeout-minutes: 20
     # Keep the OS compatible with the locked Playwright browser/dependency installer.
     runs-on: ubuntu-24.04
     defaults:
