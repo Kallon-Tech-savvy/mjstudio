@@ -36,6 +36,12 @@ export function authRouter(services: ApplicationServices) {
       } catch (error) { next(error); }
     });
   }
+  router.post('/signup/apply', async (req, res, next) => {
+    try {
+      await services.rateLimits.assertAllowed(`account-request:${req.ip}`, 'account-request');
+      res.status(202).json(successEnvelope(await services.signups.apply(req.body)));
+    } catch (error) { next(error); }
+  });
   router.post('/account/inspect', async (req, res, next) => {
     try {
       const { token, purpose } = parseInput(z.object({ token: accountTokenSchema, purpose: z.enum(['signup','password_reset']) }).strict(), req.body, 'ACCOUNT_LINK_INVALID');
@@ -88,6 +94,7 @@ export function authRouter(services: ApplicationServices) {
         authenticated: true,
         studios: state.studios,
         selectionRequired: !active,
+        isPlatformAdmin: services.signups.isPlatformAdmin(state.email),
       }));
     } catch (error) { next(error); }
   });
@@ -112,6 +119,7 @@ export function authRouter(services: ApplicationServices) {
         authenticated: true,
         studios: state.studios,
         selectionRequired: !active,
+        isPlatformAdmin: services.signups.isPlatformAdmin(state.email),
       }));
     } catch (error) { next(error); }
   });

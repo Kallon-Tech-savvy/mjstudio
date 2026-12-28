@@ -39,7 +39,7 @@ const howItWorks = [
   {
     icon: Download,
     title: "Download",
-    text: "Save your photos when your photographer enables downloads. Ask for retouching if needed.",
+    text: "Save your photos when your photographer enables downloads. Ask for retouching or re-editing if needed.",
   },
 ];
 

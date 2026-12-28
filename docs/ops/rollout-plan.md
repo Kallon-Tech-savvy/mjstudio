@@ -47,3 +47,14 @@ Never paste connection strings, keys or client data into chat, issues or this fi
 ## After
 - Re-run `production_audit_readonly.sql`; keep the output (counts only, no content) with the date.
 - Record the date, the commit and the migration ledger in the runbook's contacts section.
+
+## Studio approval (migration 038)
+
+New studios are admitted by the platform operator. Before deploying:
+
+1. Run migration `038_signup_approval.sql` (additive: `studios.status` defaults to `active`, new table `signup_applications`).
+2. Set `PLATFORM_ADMIN_EMAILS` (comma-separated valid email addresses) to one or more platform operator accounts that already exist. Empty or malformed values are rejected.
+3. Set `RESEND_API_KEY`, `ACCOUNT_EMAIL_FROM` and `APP_BASE_URL`. In production, `SIGNUP_MODE=approval` now fails configuration validation if recipients or any of these email settings are missing, rather than silently accepting applications with no operator notification path.
+4. `SIGNUP_MODE` defaults to `approval`. Set `open` only to turn approval off.
+
+The operator reviews applications at `/photographer/admin/applications` (also linked from the application alert email). Approving emails a 7-day signup link. Suspending a studio removes it from its members' sessions at their next request; clients holding a gallery link to a suspended studio are **not** blocked by this change.

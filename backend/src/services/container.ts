@@ -15,14 +15,18 @@ import { CatalogService } from './catalog-service.js';
 import { PostgresRateLimitService } from './rate-limit-service.js';
 import { JobService } from './job-service.js';
 import { PhotoRepresentationService } from './photo-representation-service.js';
+import { ClientPhotoRepresentationService } from './client-photo-representation-service.js';
 import { ProofingService } from './proofing-service.js';
 import { PortfolioConsentService } from './portfolio-consent-service.js';
 import { ReferralService } from './referral-service.js';
+import { accountEmail } from './account-identity.js';
 import { ProjectService } from './project-service.js';
+import { SignupApprovalService } from './signup-approval-service.js';
 
 export type ApplicationServices = {
   auth: PhotographerAuthService;
   accounts: AccountService;
+  signups: SignupApprovalService;
   galleries: GalleryService;
   photos: PhotoService;
   galleryAccess: GalleryAccessService;
@@ -36,6 +40,7 @@ export type ApplicationServices = {
   referrals: ReferralService;
   delivery: DeliveryService;
   catalog: CatalogService;
+  clientPhotoRepresentations: ClientPhotoRepresentationService;
   rateLimits: RateLimitProvider;
   jobs: JobService;
   projects: ProjectService;
@@ -55,12 +60,16 @@ export type ServiceProviders = {
   accessDelivery: AccessCredentialDelivery;
   pinAttemptLimiter: PinAttemptLimiter;
   rateLimits: RateLimitProvider;
+  signup?: { mode: 'open' | 'approval'; adminEmails: readonly string[] };
 };
 
 export function createApplicationServices(providers: ServiceProviders): ApplicationServices {
+  const mail = providers.accountEmail ?? unavailableAccountEmail();
+  const accounts = new AccountService(providers.database, mail, providers.rateLimits, providers.passwords, providers.signup?.mode ?? 'open');
   return {
     auth: new AuthService(providers.database, providers.passwords),
-    accounts: new AccountService(providers.database, providers.accountEmail ?? unavailableAccountEmail(), providers.rateLimits, providers.passwords),
+    accounts,
+    signups: new SignupApprovalService(providers.database, accounts, mail, (providers.signup?.adminEmails ?? []).map(accountEmail)),
     galleries: new GalleryService(providers.database),
     photos: new PhotoService(providers.database, providers.photoStorage, new JobService(providers.database)),
     galleryAccess: new GalleryAccessService(providers.database, providers.accessDelivery, undefined, providers.accountEmail),
@@ -77,6 +86,7 @@ export function createApplicationServices(providers: ServiceProviders): Applicat
       providers.database,
       new PhotoRepresentationService(providers.photoStorage),
     ),
+    clientPhotoRepresentations: new ClientPhotoRepresentationService(providers.database, providers.photoStorage),
     rateLimits: providers.rateLimits,
     jobs: new JobService(providers.database),
     projects: new ProjectService(providers.database),
@@ -89,10 +99,11 @@ export function unavailableServices(): ApplicationServices {
   const unavailable = async (): Promise<never> => { throw new ServiceUnavailableError(); };
   return {
     accounts: { request: unavailable, inspect: unavailable, create: unavailable, resetPassword: unavailable, requestEmailChange: unavailable, confirmEmailChange: unavailable } as unknown as AccountService,
+    signups: { apply: unavailable, list: unavailable, approve: unavailable, deny: unavailable, resend: unavailable, invite: unavailable, listStudios: unavailable, setStudioStatus: unavailable, isPlatformAdmin: () => false } as unknown as SignupApprovalService,
     auth: { login: unavailable, resolve: unavailable, logout: unavailable, updateDisplayName: unavailable } as unknown as PhotographerAuthService,
     galleries: { create: unavailable, get: unavailable, update: unavailable, publish: unavailable, archive: unavailable } as unknown as GalleryService,
     photos: { create: unavailable, get: unavailable, update: unavailable, delete: unavailable, reorder: unavailable, uploadComplete: unavailable, list: unavailable, resolveGalleryId: unavailable } as unknown as PhotoService,
-    galleryAccess: { create: unavailable, get: unavailable, reset: unavailable, revoke: unavailable, revokeAllForStudio: unavailable, resend: unavailable } as unknown as GalleryAccessService,
+    galleryAccess: { create: unavailable, get: unavailable, reset: unavailable, revoke: unavailable, revokeAllForStudio: unavailable, resend: unavailable, history: unavailable, downloadSummary: unavailable, downloadHistory: unavailable, recordShare: unavailable } as unknown as GalleryAccessService,
     clientSessions: { create: unavailable, resolve: unavailable, revoke: unavailable } as unknown as ClientSessionService,
     selections: { setSelection: unavailable, getSelections: unavailable, getSelection: unavailable, submitSelection: unavailable } as unknown as SelectionService,
     recommendations: { recommend: unavailable, unrecommend: unavailable, list: unavailable } as unknown as RecommendationService,
@@ -103,6 +114,7 @@ export function unavailableServices(): ApplicationServices {
     portfolioConsent: { listForClient: unavailable, setForClient: unavailable, listForStudio: unavailable, withdrawForStudio: unavailable } as unknown as PortfolioConsentService,
     delivery: { getDelivery: unavailable, prepareDelivery: unavailable, releaseDelivery: unavailable } as unknown as DeliveryService,
     catalog: { listClients: unavailable, getClient: unavailable, getClientHistory: unavailable, createClient: unavailable, updateClient: unavailable, listGalleries: unavailable, listPhotos: unavailable, getClientGallery: unavailable, listClientPhotos: unavailable, getStudioSummary: unavailable, listStudioMembers: unavailable } as unknown as CatalogService,
+    clientPhotoRepresentations: { read: unavailable } as unknown as ClientPhotoRepresentationService,
     rateLimits: { assertAllowed: unavailable },
     jobs: { enqueue: unavailable, enqueueInTransaction: unavailable, claim: unavailable, heartbeat: unavailable, complete: unavailable, fail: unavailable } as unknown as JobService,
     projects: { create: unavailable, list: unavailable, get: unavailable, update: unavailable, linkGallery: unavailable, unlinkGallery: unavailable } as unknown as ProjectService,
@@ -132,6 +144,7 @@ export function unavailableProviders(database: Pool): ServiceProviders {
     photoStorage: {
       createUploadCapability: unavailable,
       verifyObject: unavailable,
+      readObject: unavailable,
       createViewCapability: unavailable,
       createDownloadCapability: unavailable,
     },

@@ -25,8 +25,31 @@ const envSchema = z.object({
   ACCOUNT_EMAIL_FROM: z.string().min(1).optional(),
   CRON_SECRET: z.string().min(32).optional(),
   SESSION_SECRET: z.string().min(32).optional(),
+  /** 'approval': new studios need the operator's approval. 'open': anyone can sign up. */
+  SIGNUP_MODE: z.enum(['open', 'approval']).default('approval'),
+  /** Comma-separated emails of the platform operators who approve studios. */
+  PLATFORM_ADMIN_EMAILS: z.string().default(''),
 });
 
 export const env = envSchema.parse(process.env);
+
+export function getPlatformAdminEmails(config: typeof env = env): string[] {
+  return config.PLATFORM_ADMIN_EMAILS.split(',').map(item => item.trim().toLowerCase()).filter(Boolean);
+}
+
+/** Validate production-only signup notification requirements at server initialization,
+ * not when CLI tools or tests import the shared environment module. */
+export function assertSignupNotificationConfiguration(config: typeof env = env): string[] {
+  const adminEmails = getPlatformAdminEmails(config);
+  if (config.NODE_ENV === 'production' && config.SIGNUP_MODE === 'approval') {
+    if (adminEmails.length === 0 || adminEmails.some(email => !z.email().safeParse(email).success)) {
+      throw new Error('Production signup approval requires valid PLATFORM_ADMIN_EMAILS.');
+    }
+    if (!config.RESEND_API_KEY || !config.ACCOUNT_EMAIL_FROM || !config.APP_BASE_URL) {
+      throw new Error('Production signup approval requires RESEND_API_KEY, ACCOUNT_EMAIL_FROM and APP_BASE_URL.');
+    }
+  }
+  return adminEmails;
+}
 
 export const isProduction = env.NODE_ENV === 'production';

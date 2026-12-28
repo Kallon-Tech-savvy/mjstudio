@@ -19,13 +19,13 @@ const membership = {
   archived_at: null,
 };
 
-const createDatabase = (current: Array<{ id: string; expires_at: Date | null }> = []) => {
+const createDatabase = (current: Array<{ id: string; expires_at: Date | null; permission: 'view' | 'view_download' }> = []) => {
   const statements: Array<{ sql: string; values?: unknown[] }> = [];
   const transaction = {
     query: vi.fn(async (sql: string, values?: unknown[]) => {
       statements.push({ sql, values });
       if (sql.includes('SELECT id, client_id FROM galleries')) return { rows: [{ id: 'gallery-1', client_id: 'client-1' }] };
-      if (sql.includes('SELECT id, expires_at FROM gallery_access')) return { rows: current };
+      if (sql.includes('SELECT id, expires_at, permission FROM gallery_access')) return { rows: current };
       return { rows: [] };
     }),
     release: vi.fn(),
@@ -39,7 +39,7 @@ const createDatabase = (current: Array<{ id: string; expires_at: Date | null }> 
 
 describe('GalleryAccessService invitation response provenance', () => {
   it('creates a fresh grant on reset without reassigning any historical responses', async () => {
-    const { database, transaction, statements } = createDatabase([{ id: 'previous-grant', expires_at: null }]);
+    const { database, transaction, statements } = createDatabase([{ id: 'previous-grant', expires_at: null, permission: 'view' }]);
     const service = new GalleryAccessService(database as never, { deliver: vi.fn(), resend: vi.fn() }, () => 'replacement-grant');
 
     await service.reset(actor, 'gallery-1', 'view_download');
@@ -55,8 +55,8 @@ describe('GalleryAccessService invitation response provenance', () => {
   });
 
   it.each([
-    { state: 'revoked', current: [] as Array<{ id: string; expires_at: Date | null }> },
-    { state: 'expired', current: [{ id: 'expired-grant', expires_at: new Date(0) }] },
+    { state: 'revoked', current: [] as Array<{ id: string; expires_at: Date | null; permission: 'view' | 'view_download' }> },
+    { state: 'expired', current: [{ id: 'expired-grant', expires_at: new Date(0), permission: 'view' }] },
   ])('issues a fresh invitation after the previous grant was $state without carrying over responses', async ({ current }) => {
     const { database, statements } = createDatabase(current);
     const service = new GalleryAccessService(database as never, { deliver: vi.fn(), resend: vi.fn() }, () => 'replacement-grant');

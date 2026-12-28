@@ -20,6 +20,9 @@ import { CleanupPhotoAssetsHandler, ProcessPhotoAssetsHandler, ReconcilePhotoAss
 import { ClientSessionService, GalleryAccessService } from '../../src/services/client-access-service.js';
 import { CatalogService } from '../../src/services/catalog-service.js';
 import { PhotoRepresentationService } from '../../src/services/photo-representation-service.js';
+import { ClientPhotoRepresentationService } from '../../src/services/client-photo-representation-service.js';
+import { unavailableServices } from '../../src/services/container.js';
+import { clientCookieName } from '../../src/middleware/authentication.js';
 import { SelectionService, DownloadService } from '../../src/services/client-workflow-services.js';
 import { ProofingService } from '../../src/services/proofing-service.js';
 import { DeliveryService } from '../../src/services/delivery-service.js';
@@ -72,9 +75,11 @@ afterEach(async () => {
 });
 afterAll(async () => { await pool.end(); });
 
-async function binaryResponse(app: ReturnType<typeof createApp>, capabilityUrl: string) {
-  const url = new URL(capabilityUrl);
-  return request(app).get(`${url.pathname}${url.search}`).buffer(true).parse((response, callback) => {
+async function binaryResponse(app: ReturnType<typeof createApp>, capabilityUrl: string, cookie?: string) {
+  const url = new URL(capabilityUrl, 'http://localhost:3001');
+  const call = request(app).get(`${url.pathname}${url.search}`);
+  if (cookie) call.set('Cookie', cookie);
+  return call.buffer(true).parse((response, callback) => {
     const chunks: Buffer[] = [];
     response.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
     response.on('end', () => callback(null, Buffer.concat(chunks)));
@@ -314,17 +319,27 @@ describe('real image, storage and PostgreSQL pipeline', () => {
     const session = await sessions.create(grant.secretToken, grant.pin, randomUUID());
     const client = await sessions.resolve(session.sessionToken);
     const catalog = new CatalogService(pool, new PhotoRepresentationService(f.storage));
+    const clientServices = {
+      ...unavailableServices(),
+      clientSessions: sessions,
+      catalog,
+      clientPhotoRepresentations: new ClientPhotoRepresentationService(pool, f.storage),
+    };
+    const clientApp = createApp(clientServices, { allowedOrigins: ['http://localhost:3000'], localPhotoStorage: f.storage });
+    const cookie = `${clientCookieName(f.galleryId)}=${session.sessionToken}`;
     const listed = await catalog.listClientPhotos(client, f.galleryId, 1, 20);
     expect(listed.items[0].thumbnail).toMatchObject({ mimeType: 'image/webp', width: 480, height: 320 });
-    const thumbnail = await binaryResponse(f.app, listed.items[0].thumbnail.url);
+    expect(listed.items[0].thumbnail.url).not.toContain('storage');
+    const thumbnail = await binaryResponse(clientApp, listed.items[0].thumbnail.url, cookie);
     expect(thumbnail.status).toBe(200);
+    expect(thumbnail.headers['cache-control']).toContain('no-store');
     expect(await sharp(thumbnail.body).metadata()).toMatchObject({ format: 'webp', width: 480, height: 320 });
     const detail = await catalog.getClientPhoto(client, f.galleryId, f.photoId);
     expect(detail.thumbnail).toMatchObject({ mimeType: 'image/webp', width: 480, height: 320 });
-    const refreshedThumbnail = await binaryResponse(f.app, detail.thumbnail!.url);
+    const refreshedThumbnail = await binaryResponse(clientApp, detail.thumbnail!.url, cookie);
     expect(refreshedThumbnail.status).toBe(200);
     expect(await sharp(refreshedThumbnail.body).metadata()).toMatchObject({ format: 'webp', width: 480, height: 320 });
-    const preview = await binaryResponse(f.app, detail.preview.url);
+    const preview = await binaryResponse(clientApp, detail.preview.url, cookie);
     expect(preview.status).toBe(200);
     expect(await sharp(preview.body).metadata()).toMatchObject({ format: 'webp', width: 1200, height: 800 });
     const downloads = new DownloadService(pool, f.storage);
@@ -343,10 +358,24 @@ describe('real image, storage and PostgreSQL pipeline', () => {
     // Clients receive the location-free copy; the stored original is never touched.
     expect(await sharp(original.body).metadata()).toMatchObject({ format: 'png', width: 1200, height: 800 });
     expect((await f.storage.verifyObject(f.sourceKey))?.sha256).toBe(sha256Hex(f.image));
+
+    await sessions.revoke(client.clientSessionId, session.sessionToken);
+    expect((await binaryResponse(clientApp, detail.preview.url, cookie)).status).toBe(401);
+
+    const secondSession = await sessions.create(grant.secretToken, grant.pin, randomUUID());
+    const secondCookie = `${clientCookieName(f.galleryId)}=${secondSession.sessionToken}`;
+    expect((await binaryResponse(clientApp, detail.preview.url, secondCookie)).status).toBe(200);
+    await access.revoke(f.actor, f.galleryId);
+    expect((await binaryResponse(clientApp, detail.preview.url, secondCookie)).status).toBe(401);
+
+    const replacementGrant = await access.create(f.actor, f.galleryId, { permission: 'view_download' });
+    const replacementSession = await sessions.create(replacementGrant.secretToken, replacementGrant.pin, randomUUID());
+    const replacementCookie = `${clientCookieName(f.galleryId)}=${replacementSession.sessionToken}`;
+    expect((await binaryResponse(clientApp, detail.preview.url, replacementCookie)).status).toBe(200);
     await f.photos.delete(f.actor, f.galleryId, f.photoId);
     await new JobWorker(f.jobs, new CleanupPhotoAssetsHandler(f.storage)).runOne();
     expect(await f.storage.verifyObject(f.sourceKey)).toBeNull();
-    expect((await binaryResponse(f.app, detail.preview.url)).status).toBe(404);
+    expect((await binaryResponse(clientApp, detail.preview.url, replacementCookie)).status).toBe(404);
   });
 
   it('recovers an interrupted verification by queuing processing exactly once', async () => {

@@ -1,14 +1,20 @@
 import { lazy, type ReactNode, Suspense } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useParams,
+} from "react-router-dom";
 
-const AccountRequestPage = lazy(() =>
-  import("@/components/AccountPages").then((m) => ({
-    default: m.AccountRequestPage,
-  })),
-);
 const AccountCompletePage = lazy(() =>
   import("@/components/AccountPages").then((m) => ({
     default: m.AccountCompletePage,
+  })),
+);
+const AccountRequestPage = lazy(() =>
+  import("@/components/AccountPages").then((m) => ({
+    default: m.AccountRequestPage,
   })),
 );
 const JoinStudioPage = lazy(() =>
@@ -33,11 +39,17 @@ const PublicInquiryPage = lazy(() =>
 );
 const PrototypePage = lazy(() => import("@/features/prototype/PrototypePage"));
 const ReviewModePage = lazy(() => import("@/features/review/ReviewModePage"));
+const AdminApplicationsPage = lazy(
+  () => import("@/features/studio/pages/AdminApplicationsPage"),
+);
 const ClientDirectoryPage = lazy(
   () => import("@/features/studio/pages/ClientDirectoryPage"),
 );
 const ConfirmEmailPage = lazy(
   () => import("@/features/studio/pages/ConfirmEmailPage"),
+);
+const GalleryAccessHistoryPage = lazy(
+  () => import("@/features/studio/pages/GalleryAccessHistoryPage"),
 );
 const PhotographerProjectsPage = lazy(
   () => import("@/features/studio/pages/PhotographerProjectsPage"),
@@ -69,6 +81,20 @@ type AppRouterProps = {
   clientDelivery: ReactNode;
 };
 
+function ClientGalleryRedirect() {
+  const { galleryId } = useParams();
+  return (
+    <Navigate
+      to={
+        galleryId
+          ? `/client/gallery/${encodeURIComponent(galleryId)}`
+          : "/client/access"
+      }
+      replace
+    />
+  );
+}
+
 export default function AppRouter({
   home,
   photographerLogin,
@@ -78,8 +104,6 @@ export default function AppRouter({
   photographerGalleryDetail,
   clientAccess,
   clientGallery,
-  clientSelection,
-  clientCompletion,
   clientDelivery,
 }: AppRouterProps) {
   return (
@@ -116,15 +140,15 @@ export default function AppRouter({
             path="/photographer/setup"
             element={<AccountCompletePage key="setup" />}
           />
+          <Route
+            path="/photographer/reset-password"
+            element={<AccountCompletePage key="reset" recovery />}
+          />
           <Route path="/photographer/join" element={<JoinStudioPage />} />
           <Route path="/inquire/:code" element={<PublicInquiryPage />} />
           <Route
             path="/photographer/inquiries"
             element={<StudioInquiriesPage />}
-          />
-          <Route
-            path="/photographer/reset-password"
-            element={<AccountCompletePage key="reset" recovery />}
           />
           <Route
             path="/photographer/dashboard"
@@ -139,6 +163,10 @@ export default function AppRouter({
             element={<ClientDirectoryPage />}
           />
           <Route path="/photographer/team" element={<StudioTeamPage />} />
+          <Route
+            path="/photographer/admin/applications"
+            element={<AdminApplicationsPage />}
+          />
           <Route path="/photographer/profile" element={<StudioProfilePage />} />
           <Route
             path="/photographer/confirm-email"
@@ -157,6 +185,10 @@ export default function AppRouter({
             element={<PhotographerProjectsPage />}
           />
           <Route
+            path="/photographer/galleries/:galleryId/access-history"
+            element={<GalleryAccessHistoryPage />}
+          />
+          <Route
             path="/photographer/galleries/:galleryId"
             element={photographerGalleryDetail}
           />
@@ -164,11 +196,11 @@ export default function AppRouter({
           <Route path="/client/gallery/:galleryId" element={clientGallery} />
           <Route
             path="/client/gallery/:galleryId/selection"
-            element={clientSelection}
+            element={<ClientGalleryRedirect />}
           />
           <Route
             path="/client/gallery/:galleryId/complete"
-            element={clientCompletion}
+            element={<ClientGalleryRedirect />}
           />
           <Route
             path="/client/gallery/:galleryId/delivery"

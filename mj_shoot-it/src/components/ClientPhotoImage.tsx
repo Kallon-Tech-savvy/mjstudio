@@ -81,6 +81,7 @@ export function ClientPhotoImage({
   return (
     <img
       src={image.url}
+      crossOrigin="use-credentials"
       alt={alt}
       width={image.width}
       height={image.height}

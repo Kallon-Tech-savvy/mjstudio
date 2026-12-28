@@ -48,8 +48,15 @@ async function readyPhoto(galleryId: string, missingThumbnail = false, position 
   await pool.query("INSERT INTO photos (id, gallery_id, filename, position, status) VALUES ($1, $2, 'portrait.jpg', $3, 'active')", [photoId, galleryId, position]);
   for (const type of missingThumbnail ? ['original', 'preview'] : ['original', 'preview', 'thumbnail', 'download']) {
     await pool.query(`INSERT INTO photo_assets (id, photo_id, type, state, storage_key, mime_type, upload_status, processing_status)
-      VALUES ($1, $2, $3, 'current', $4, 'image/jpeg', 'uploaded', $5)`,
-    [randomUUID(), photoId, type, `integration/${photoId}/${type}`, type === 'original' ? 'not_required' : 'ready']);
+      VALUES ($1, $2, $3, 'current', $4, $5, 'uploaded', $6)`,
+    [
+      randomUUID(),
+      photoId,
+      type,
+      `integration/${photoId}/${type}`,
+      type === 'preview' || type === 'thumbnail' ? 'image/webp' : 'image/jpeg',
+      type === 'original' ? 'not_required' : 'ready',
+    ]);
   }
   return photoId;
 }
@@ -112,6 +119,22 @@ afterEach(async () => {
 afterAll(async () => { await pool.end(); });
 
 describe('PostgreSQL gallery journey', () => {
+  it('sets a seven-day expiry by default and respects a photographer-selected expiry', async () => {
+    const f = await fixture();
+    const created = await galleries.get(f.actor, f.galleryId);
+    const remaining = new Date(created.expiresAt as string | Date).getTime() - Date.now();
+    expect(remaining).toBeGreaterThan(6 * 24 * 60 * 60 * 1000);
+    expect(remaining).toBeLessThanOrEqual(7 * 24 * 60 * 60 * 1000);
+
+    const chosenExpiry = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+    const custom = await galleries.create(f.actor, {
+      name: 'Custom expiry',
+      newClient: { name: 'Custom expiry client' },
+      expiresAt: chosenExpiry,
+    });
+    const customGallery = await galleries.get(f.actor, custom.id as string);
+    expect(new Date(customGallery.expiresAt as string | Date).getTime()).toBe(chosenExpiry.getTime());
+  });
   it('lets the photographer close selection without deleting choices or blocking retouch notes', async () => {
     const f = await publishedFixture();
     await selections.setSelection(f.client, f.photoId, true);
@@ -773,7 +796,7 @@ describe('Scoped collection filters and stable sorting', () => {
       await pool.query('UPDATE photos SET filename = $2 WHERE id = $1', [photoId, names[index]]);
     }
     await pool.query("INSERT INTO photos (id,gallery_id,filename,position,status) VALUES ($1,$2,'processing-target.jpg',24,'processing'),($3,$2,'missing-thumbnail.jpg',25,'active')", [randomUUID(), f.galleryId, randomUUID()]);
-    await pool.query('UPDATE photo_assets SET width = 10, height = 10 WHERE photo_id IN (SELECT id FROM photos WHERE gallery_id = $1)', [f.galleryId]);
+    await pool.query(`UPDATE photo_assets SET width = 10, height = 10, mime_type = 'image/webp' WHERE photo_id IN (SELECT id FROM photos WHERE gallery_id = $1)`, [f.galleryId]);
     const { PhotoRepresentationService } = await import('../../src/services/photo-representation-service.js');
     const representations = new PhotoRepresentationService({ createViewCapability: async (key: string, ttl: number) => {
       expect(ttl).toBeLessThanOrEqual(600);

@@ -186,8 +186,22 @@ export class CatalogService {
              AND prev.upload_status = 'uploaded' AND prev.processing_status = 'ready'
           WHERE p.gallery_id = $1 AND p.deleted_at IS NULL
             AND strpos(lower(p.filename), lower($4)) > 0 AND ($5 = 'all' OR p.status = $5)
-          ORDER BY ${photoOrder[options.sort]} LIMIT $2 OFFSET $3`, [galleryId, limit, offset, options.q, options.status]),
-      this.database.query<{ count: string }>(`SELECT COUNT(*)::text AS count FROM photos WHERE gallery_id = $1 AND deleted_at IS NULL AND strpos(lower(filename), lower($2)) > 0 AND ($3 = 'all' OR status = $3)`, [galleryId, options.q, options.status]),
+            AND ($6 = 'all' OR (
+              EXISTS (SELECT 1 FROM gallery_deliveries released WHERE released.gallery_id = p.gallery_id AND released.released_at IS NOT NULL)
+              AND NOT EXISTS (SELECT 1 FROM gallery_deliveries released
+                JOIN gallery_delivery_items delivered ON delivered.delivery_id = released.id
+               WHERE released.gallery_id = p.gallery_id AND released.released_at IS NOT NULL
+                 AND delivered.photo_id = p.id AND delivered.status = 'ready')
+            ))
+          ORDER BY ${photoOrder[options.sort]} LIMIT $2 OFFSET $3`, [galleryId, limit, offset, options.q, options.status, options.selection]),
+      this.database.query<{ count: string }>(`SELECT COUNT(*)::text AS count FROM photos p WHERE p.gallery_id = $1 AND p.deleted_at IS NULL AND strpos(lower(p.filename), lower($2)) > 0 AND ($3 = 'all' OR p.status = $3)
+        AND ($4 = 'all' OR (
+          EXISTS (SELECT 1 FROM gallery_deliveries released WHERE released.gallery_id = p.gallery_id AND released.released_at IS NOT NULL)
+          AND NOT EXISTS (SELECT 1 FROM gallery_deliveries released
+            JOIN gallery_delivery_items delivered ON delivered.delivery_id = released.id
+           WHERE released.gallery_id = p.gallery_id AND released.released_at IS NOT NULL
+             AND delivered.photo_id = p.id AND delivered.status = 'ready')
+        ))`, [galleryId, options.q, options.status, options.selection]),
     ]);
     const resolvedItems = await Promise.all(items.rows.map(async (item) => {
       const base = {
@@ -303,6 +317,13 @@ export class CatalogService {
          LEFT JOIN photo_assets thumbnail ON thumbnail.photo_id = p.id AND thumbnail.type = 'thumbnail'
            AND thumbnail.state = 'current' AND thumbnail.upload_status = 'uploaded' AND thumbnail.processing_status = 'ready'
         WHERE p.id = $1 AND p.gallery_id = $2 AND p.deleted_at IS NULL AND p.status = 'active'
+          AND (
+            NOT EXISTS (SELECT 1 FROM gallery_deliveries released WHERE released.gallery_id = p.gallery_id AND released.released_at IS NOT NULL)
+            OR EXISTS (SELECT 1 FROM gallery_deliveries released
+              JOIN gallery_delivery_items delivered ON delivered.delivery_id = released.id
+              WHERE released.gallery_id = p.gallery_id AND released.released_at IS NOT NULL
+                AND delivered.photo_id = p.id AND delivered.status = 'ready')
+          )
           AND EXISTS (
             SELECT 1 FROM client_sessions cs
             JOIN gallery_access ga ON ga.id = cs.gallery_access_id
@@ -323,18 +344,16 @@ export class CatalogService {
       photoId: item.id,
       position: item.position,
       recommended: item.recommended,
-      thumbnail: item.thumbnailStorageKey ? await this.photoRepresentations.createView({
-        storageKey: item.thumbnailStorageKey,
+      thumbnail: item.thumbnailStorageKey ? this.photoRepresentations.createClientView(galleryId, photoId, 'thumbnail', {
         width: item.thumbnailWidth,
         height: item.thumbnailHeight,
         mimeType: item.thumbnailMimeType,
-      }, 600) : undefined,
-      preview: await this.photoRepresentations.createView({
-        storageKey: item.previewStorageKey,
+      }) : undefined,
+      preview: this.photoRepresentations.createClientView(galleryId, photoId, 'preview', {
         width: item.previewWidth,
         height: item.previewHeight,
         mimeType: item.previewMimeType,
-      }, 600),
+      }),
     };
   }
 
@@ -353,6 +372,13 @@ export class CatalogService {
            JOIN photo_assets pa ON pa.photo_id = p.id AND pa.type = 'thumbnail' AND pa.state = 'current'
              AND pa.upload_status = 'uploaded' AND pa.processing_status = 'ready'
           WHERE p.gallery_id = $1 AND p.deleted_at IS NULL AND p.status = 'active'
+          AND (
+            NOT EXISTS (SELECT 1 FROM gallery_deliveries released WHERE released.gallery_id = p.gallery_id AND released.released_at IS NOT NULL)
+            OR EXISTS (SELECT 1 FROM gallery_deliveries released
+              JOIN gallery_delivery_items delivered ON delivered.delivery_id = released.id
+              WHERE released.gallery_id = p.gallery_id AND released.released_at IS NOT NULL
+                AND delivered.photo_id = p.id AND delivered.status = 'ready')
+          )
             AND EXISTS (SELECT 1 FROM client_sessions cs JOIN gallery_access ga ON ga.id = cs.gallery_access_id
               JOIN galleries g ON g.id = ga.gallery_id
               WHERE cs.id = $4 AND ga.id = $5 AND ga.gallery_id = p.gallery_id AND cs.revoked_at IS NULL AND ga.revoked_at IS NULL
@@ -363,6 +389,13 @@ export class CatalogService {
           ORDER BY ${clientPhotoOrder[options.sort]} LIMIT $2 OFFSET $3`, [galleryId, limit, offset, client.clientSessionId, client.galleryAccessId, options.q]),
       this.database.query<{ count: string }>(
         `SELECT COUNT(*)::text AS count FROM photos p WHERE p.gallery_id = $1 AND p.deleted_at IS NULL AND p.status = 'active'
+          AND (
+            NOT EXISTS (SELECT 1 FROM gallery_deliveries released WHERE released.gallery_id = p.gallery_id AND released.released_at IS NOT NULL)
+            OR EXISTS (SELECT 1 FROM gallery_deliveries released
+              JOIN gallery_delivery_items delivered ON delivered.delivery_id = released.id
+              WHERE released.gallery_id = p.gallery_id AND released.released_at IS NOT NULL
+                AND delivered.photo_id = p.id AND delivered.status = 'ready')
+          )
           AND EXISTS (SELECT 1 FROM client_sessions cs JOIN gallery_access ga ON ga.id = cs.gallery_access_id
             JOIN galleries g ON g.id = ga.gallery_id
             WHERE cs.id = $2 AND ga.id = $3 AND ga.gallery_id = p.gallery_id AND cs.revoked_at IS NULL AND ga.revoked_at IS NULL
@@ -379,12 +412,11 @@ export class CatalogService {
       position: item.position,
       recommended: item.recommended,
       averageColor: item.averageColor ?? undefined,
-      thumbnail: await this.photoRepresentations!.createView({
-        storageKey: item.thumbnailStorageKey,
+      thumbnail: this.photoRepresentations!.createClientView(galleryId, item.id, 'thumbnail', {
         width: item.thumbnailWidth,
         height: item.thumbnailHeight,
         mimeType: item.thumbnailMimeType,
-      }, 600),
+      }),
     })));
     return { items: resolvedItems, total: Number(count.rows[0]?.count ?? 0) };
   }

@@ -6,6 +6,8 @@ async function deliveryFixture(
   failSecond = false,
   released = true,
   favourites: string[] = [],
+  permission = "view_download",
+  downloadsEnabled = true,
 ) {
   const requests: string[] = [];
   const requestTimes: number[] = [];
@@ -78,7 +80,8 @@ async function deliveryFixture(
       json: {
         data: {
           name: "Synthetic delivery",
-          permission: "view_download",
+          permission,
+          downloadsEnabled,
           deliveryReleased: true,
         },
       },
@@ -93,9 +96,41 @@ async function deliveryFixture(
   await page.route("**/synthetic-download/*", (route) =>
     route.fulfill({ contentType: "text/plain", body: "Synthetic test file" }),
   );
-  await page.goto("/client/gallery/synthetic/delivery");
+  await page.goto("/client/gallery/synthetic");
   return { requests, requestTimes };
 }
+
+test("released galleries show only final-delivery actions", async ({
+  page,
+}) => {
+  await deliveryFixture(page, 3, false, true, ["photo-0"]);
+  await expect(
+    page.getByRole("button", { name: /^(Select|Selected) photograph 1$/ }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Download photograph 1" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Download all", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: /Review/ })).toHaveCount(0);
+});
+
+test("view-only clients do not see download or selection controls", async ({
+  page,
+}) => {
+  await deliveryFixture(page, 2, false, true, ["photo-0"], "view", false);
+  await expect(
+    page.getByRole("button", { name: /^(Select|Selected) photograph/ }),
+  ).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Download/ })).toHaveCount(0);
+  await expect(
+    page.getByRole("region", { name: "Final photograph downloads" }),
+  ).toContainText("Downloads paused");
+  await expect(
+    page.getByRole("link", { name: "View photographs" }),
+  ).toBeVisible();
+});
 
 for (const width of [390, 1440]) {
   test(`rate limiting pauses the queue and resumes only the remaining files (${width}px)`, async ({
@@ -104,18 +139,24 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.clock.install();
     const { requests } = await deliveryFixture(page, 3, true);
-    await page.getByRole("button", { name: "Save all", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Download all", exact: true })
+      .click();
     await expect.poll(() => requests.length).toBe(2);
     await expect(page.getByRole("alert")).toContainText("temporarily limited");
     expect(requests).toEqual(["photo-0", "photo-1"]);
-    await expect(page.getByLabel("Download progress")).toContainText("1 of 3");
+    await expect(page.locator(".save-all-bar output")).toContainText(
+      /1 (of|\/) 3/,
+    );
     await expect(
-      page.getByRole("button", { name: "Resume saving" }),
+      page.getByRole("button", { name: /^Wait \d+ seconds$/ }),
     ).toBeDisabled();
     await page.clock.fastForward(61_000);
     await page.getByRole("button", { name: "Resume saving" }).click();
     await expect.poll(() => requests.length).toBe(4);
-    await expect(page.getByLabel("Download progress")).toContainText("3 of 3");
+    await expect(page.locator(".save-all-bar output")).toContainText(
+      /3 (of|\/) 3/,
+    );
     expect(requests).toEqual(["photo-0", "photo-1", "photo-1", "photo-2"]);
     expect(
       await page.evaluate(
@@ -130,10 +171,13 @@ test("downloads 64 files without artificial delay and requires an explicit resta
 }) => {
   test.setTimeout(60_000);
   const { requests } = await deliveryFixture(page, 64);
-  await page.getByRole("button", { name: "Save all", exact: true }).click();
-  await expect(page.getByLabel("Download progress")).toContainText("64 of 64", {
-    timeout: 30_000,
-  });
+  await page.getByRole("button", { name: "Download all", exact: true }).click();
+  await expect(page.locator(".save-all-bar output")).toContainText(
+    /64 (of|\/) 64/,
+    {
+      timeout: 30_000,
+    },
+  );
   expect(new Set(requests).size).toBe(64);
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(
@@ -154,10 +198,12 @@ test("a network failure keeps the failed photograph and unsent files for retry",
     }
     return route.fallback();
   });
-  await page.getByRole("button", { name: "Save all", exact: true }).click();
+  await page.getByRole("button", { name: "Download all", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Downloads paused");
   await page.getByRole("button", { name: "Resume saving" }).click();
-  await expect(page.getByLabel("Download progress")).toContainText("3 of 3");
+  await expect(page.locator(".save-all-bar output")).toContainText(
+    /3 (of|\/) 3/,
+  );
   expect(requests).toEqual(["photo-0", "photo-1", "photo-2"]);
 });
 
@@ -174,9 +220,11 @@ test("leaving delivery cancels the queue before another file is requested", asyn
     await secondGate;
     return route.fallback();
   });
-  await page.getByRole("button", { name: "Save all", exact: true }).click();
-  await expect(page.getByLabel("Download progress")).toContainText("1 of 3");
-  await page.getByRole("link", { name: "Back to gallery" }).click();
+  await page.getByRole("button", { name: "Download all", exact: true }).click();
+  await expect(page.locator(".save-all-bar output")).toContainText(
+    /1 (of|\/) 3/,
+  );
+  await page.goto("/client/access");
   releaseSecond();
   await page.clock.fastForward(120_000);
   expect(requests).toEqual(["photo-0"]);
@@ -196,15 +244,19 @@ test("pausing a queue preserves progress and resumes without starting earlier fi
     if (gateActive) await secondGate;
     return route.fallback();
   });
-  await page.getByRole("button", { name: "Save all", exact: true }).click();
-  await expect(page.getByLabel("Download progress")).toContainText("1 of 3");
+  await page.getByRole("button", { name: "Download all", exact: true }).click();
+  await expect(page.locator(".save-all-bar output")).toContainText(
+    /1 (of|\/) 3/,
+  );
   await page.getByRole("button", { name: "Pause saving" }).click();
   gateActive = false;
   releaseSecond();
   await page.clock.fastForward(10_000);
   expect(requests).toEqual(["photo-0"]);
   await page.getByRole("button", { name: "Resume saving" }).click();
-  await expect(page.getByLabel("Download progress")).toContainText("3 of 3");
+  await expect(page.locator(".save-all-bar output")).toContainText(
+    /3 (of|\/) 3/,
+  );
   expect(requests).toEqual(["photo-0", "photo-1", "photo-2"]);
 });
 
@@ -219,13 +271,17 @@ test("a changed permission stops the queue with an access-specific next step", a
       json: { error: { code: "FORBIDDEN", message: "Forbidden" } },
     }),
   );
-  await page.getByRole("button", { name: "Save all", exact: true }).click();
-  await expect(page.getByLabel("Download progress")).toContainText("1 of 3");
+  await page.getByRole("button", { name: "Download all", exact: true }).click();
+  await expect(page.locator(".save-all-bar output")).toContainText(
+    /1 (of|\/) 3/,
+  );
   await page.clock.runFor(1100);
   await expect(page.getByRole("alert")).toContainText(
     "contact your photographer for download access",
   );
-  await expect(page.getByLabel("Download progress")).toContainText("1 of 3");
+  await expect(page.locator(".save-all-bar output")).toContainText(
+    /1 (of|\/) 3/,
+  );
   expect(requests).toEqual(["photo-0"]);
 });
 
@@ -235,6 +291,7 @@ for (const width of [390, 1440]) {
   }) => {
     await page.setViewportSize({ width, height: 900 });
     const { requests } = await deliveryFixture(page, 3, false, false);
+    await page.goto("/client/gallery/synthetic/delivery");
     await expect(
       page.getByRole("heading", { name: "Your Photographs", exact: true }),
     ).toBeVisible();
@@ -283,6 +340,7 @@ test("download choices start from saved favourites and do not rewrite proofing s
   const { requests } = await deliveryFixture(page, 3, false, false, [
     "photo-2",
   ]);
+  await page.goto("/client/gallery/synthetic/delivery");
   await expect(
     page.getByRole("checkbox", {
       name: "Select photograph 3 for download",

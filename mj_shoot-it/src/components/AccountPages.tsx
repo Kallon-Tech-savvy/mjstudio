@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { type AccountContext, accountAction } from "@/lib/api";
+import { type AccountContext, accountAction, applyForStudio } from "@/lib/api";
 import { ActionButton } from "./ActionButton";
 import { AuthLayout } from "./AuthLayout";
 import { PasswordField } from "./PasswordField";
@@ -32,6 +32,12 @@ export function AccountRequestPage({
   recovery?: boolean;
 }) {
   const [email, setEmail] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [studioName, setStudioName] = useState("");
+  const [about, setAbout] = useState("");
+  // New studios apply and wait for approval; approved ones can ask for their link again.
+  const [alreadyApproved, setAlreadyApproved] = useState(false);
+  const applying = !recovery && !alreadyApproved;
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
@@ -50,9 +56,12 @@ export function AccountRequestPage({
     setBusy(true);
     setError("");
     try {
-      await accountAction(recovery ? "password/request" : "account/request", {
-        email,
-      });
+      if (applying)
+        await applyForStudio({ email, displayName, studioName, about });
+      else
+        await accountAction(recovery ? "password/request" : "account/request", {
+          email,
+        });
       if (active.current) setSent(true);
     } catch (failure) {
       if (active.current) setError(errorMessage(failure));
@@ -69,28 +78,44 @@ export function AccountRequestPage({
           ? "Check your email"
           : recovery
             ? "Recover your account"
-            : "Create your private studio"
+            : applying
+              ? "Apply to create your private studio"
+              : "Create your private studio"
       }
       description={
         sent
-          ? "Open the link in your email to continue. Check spam if it does not arrive."
+          ? applying
+            ? "We review every studio. If you are approved, we will email you a link to finish."
+            : "Open the link in your email to continue. Check spam if it does not arrive."
           : recovery
             ? "We will email a one-use link. Your current password cannot be retrieved."
-            : "Verify your email first, then choose a password and studio name."
+            : applying
+              ? "MJ Studio is invite-only while we learn what studios need. Tell us about your studio."
+              : "Verify your email first, then choose a password and studio name."
       }
     >
       {sent ? (
         <div aria-live="polite">
-          <p>
-            A link was requested for <strong>{email}</strong>. It expires in{" "}
-            {recovery ? "15" : "30"} minutes. Only the account holder can
-            continue.
-          </p>
-          <p>
-            {recovery
-              ? "If there’s no account for this address, we’ll explain how to create one."
-              : "Next: open the verification link to set a password and name your studio. No studio is created until you finish."}
-          </p>
+          {applying ? (
+            <p>
+              Thank you. Your application for <strong>{studioName}</strong> was
+              received. We will email <strong>{email}</strong> if it is
+              approved. No studio is created until you finish setup.
+            </p>
+          ) : (
+            <>
+              <p>
+                A link was requested for <strong>{email}</strong>. It expires in{" "}
+                {recovery ? "15 minutes" : "7 days if you were approved"}. Only
+                the account holder can continue.
+              </p>
+              <p>
+                {recovery
+                  ? "If there’s no account for this address, we’ll explain how to create one."
+                  : "Next: open the link to set a password and name your studio. No studio is created until you finish. No email? Your studio may not be approved yet."}
+              </p>
+            </>
+          )}
           <button
             className="secondary-button"
             type="button"
@@ -105,7 +130,11 @@ export function AccountRequestPage({
       ) : (
         <form className="form-stack" onSubmit={submit}>
           {!recovery ? (
-            <p className="field-help">Step 1 of 2 · Verify your email</p>
+            <p className="field-help">
+              {applying
+                ? "Step 1 of 2 · Apply"
+                : "Step 1 of 2 · Verify your email"}
+            </p>
           ) : null}
           <label className="field" htmlFor="account-email">
             Email address
@@ -120,6 +149,44 @@ export function AccountRequestPage({
               onChange={(event) => setEmail(event.target.value)}
             />
           </label>
+          {applying ? (
+            <>
+              <label className="field" htmlFor="apply-name">
+                Your name
+                <input
+                  id="apply-name"
+                  autoComplete="name"
+                  maxLength={100}
+                  required
+                  value={displayName}
+                  disabled={busy}
+                  onChange={(event) => setDisplayName(event.target.value)}
+                />
+              </label>
+              <label className="field" htmlFor="apply-studio">
+                Studio name
+                <input
+                  id="apply-studio"
+                  autoComplete="organization"
+                  maxLength={200}
+                  required
+                  value={studioName}
+                  disabled={busy}
+                  onChange={(event) => setStudioName(event.target.value)}
+                />
+              </label>
+              <label className="field" htmlFor="apply-about">
+                What do you photograph? (optional)
+                <input
+                  id="apply-about"
+                  maxLength={500}
+                  value={about}
+                  disabled={busy}
+                  onChange={(event) => setAbout(event.target.value)}
+                />
+              </label>
+            </>
+          ) : null}
           <p className="field-help">
             {recovery
               ? "After you reset your password, all previous photographer sign-ins will end."
@@ -148,11 +215,27 @@ export function AccountRequestPage({
           <Failure message={error} />
           <ActionButton className="primary-button" type="submit" busy={busy}>
             {busy
-              ? "Requesting link…"
+              ? applying
+                ? "Sending…"
+                : "Requesting link…"
               : recovery
                 ? "Send recovery link"
-                : "Send verification link"}
+                : applying
+                  ? "Apply"
+                  : "Send verification link"}
           </ActionButton>
+          {!recovery ? (
+            <button
+              type="button"
+              className="secondary-button"
+              disabled={busy}
+              onClick={() => setAlreadyApproved((value) => !value)}
+            >
+              {alreadyApproved
+                ? "Apply as a new studio"
+                : "I was already approved"}
+            </button>
+          ) : null}
         </form>
       )}
       <div className="inline-actions">

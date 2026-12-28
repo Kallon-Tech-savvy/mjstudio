@@ -17,7 +17,7 @@ export function useSuccessFeedback<T = boolean>(scope?: string) {
       if (!mounted.current) return;
       clearTimeout(timer.current);
       setConfirmed({ value, scope });
-      timer.current = setTimeout(() => setConfirmed(null), 2400);
+      timer.current = setTimeout(() => setConfirmed(null), 30_000);
     },
     [scope],
   );

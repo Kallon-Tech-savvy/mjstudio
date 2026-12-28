@@ -93,6 +93,10 @@ export class SupabasePhotoStorage implements PhotoStorage, AssetStorage, ImagePr
     } catch (error) { if (error instanceof ValidationError) throw error; throw unavailable(); }
   }
 
+  async readObject(key: string): Promise<Buffer | null> {
+    return this.bytes(key);
+  }
+
   async verifyObject(key: string) {
     const bytes = await this.bytes(key);
     if (!bytes) return null;

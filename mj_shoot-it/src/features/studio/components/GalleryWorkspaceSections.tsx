@@ -332,9 +332,11 @@ export function StudioPhotoList({
   onCheck,
   onRemove,
   onOpenPhoto,
+  emptyMessage = "No photos have been added to this gallery yet.",
 }: {
   photos: PhotoRecord[];
   busy?: boolean;
+  emptyMessage?: string;
   onCheck?: (photo: PhotoRecord) => void;
   onRemove?: (photo: PhotoRecord) => void;
   onOpenPhoto?: (photo: PhotoRecord) => void;
@@ -345,9 +347,7 @@ export function StudioPhotoList({
   if (photos.length === 0) {
     return (
       <ul className="list-stack spaced-list">
-        <li className="empty-state">
-          No photos have been added to this gallery yet.
-        </li>
+        <li className="empty-state">{emptyMessage}</li>
       </ul>
     );
   }

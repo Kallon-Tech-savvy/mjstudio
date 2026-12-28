@@ -29,6 +29,7 @@ export type PhotographerSession = {
   authenticated: boolean;
   studios: StudioMembership[];
   selectionRequired: boolean;
+  isPlatformAdmin?: boolean;
 };
 
 export type StudioSummary = {
@@ -152,7 +153,7 @@ export type ClientRecord = {
 
 export type PhotoRepresentation = {
   url: string;
-  expiresAt: string;
+  expiresAt?: string;
   width: number;
   height: number;
   mimeType: string;
@@ -244,6 +245,18 @@ export type ClientSelection = {
 // Same-origin by default; Vite proxies /api to the backend during development.
 // Set VITE_API_BASE_URL only when the deployed API uses a separate origin.
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "/api";
+
+function apiResourceUrl(url: string): string {
+  // Preserve data/blob URLs used by browser fixtures and locally generated assets.
+  if (/^[a-z][a-z0-9+.-]*:/i.test(url) || url.startsWith("//")) return url;
+  const apiRoot = API_BASE_URL.replace(/\/+$/, "");
+  const suffix = url.startsWith("/api/")
+    ? url.slice(4)
+    : url.startsWith("/")
+      ? url
+      : `/${url}`;
+  return `${apiRoot}${suffix}`;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -1183,7 +1196,12 @@ export async function listClientPhotos(
       position: Number(item.position ?? 0),
       filename: typeof item.filename === "string" ? item.filename : undefined,
       recommended: Boolean(item.recommended),
-      thumbnail: item.thumbnail as PhotoRepresentation,
+      thumbnail: {
+        ...(item.thumbnail as PhotoRepresentation),
+        url: apiResourceUrl(
+          String((item.thumbnail as PhotoRepresentation)?.url ?? ""),
+        ),
+      },
       averageColor:
         typeof item.averageColor === "string" &&
         /^#[0-9a-f]{6}$/i.test(item.averageColor)
@@ -1197,9 +1215,21 @@ export async function getClientPhoto(
   galleryId: string,
   photoId: string,
 ): Promise<ClientPhotoDetail> {
-  return apiRequest<ClientPhotoDetail>(
+  const photo = await apiRequest<ClientPhotoDetail>(
     `/client/galleries/${galleryId}/photos/${photoId}`,
   );
+  return {
+    ...photo,
+    preview: { ...photo.preview, url: apiResourceUrl(photo.preview.url) },
+    ...(photo.thumbnail
+      ? {
+          thumbnail: {
+            ...photo.thumbnail,
+            url: apiResourceUrl(photo.thumbnail.url),
+          },
+        }
+      : {}),
+  };
 }
 
 export async function getClientSelection(
@@ -1394,6 +1424,65 @@ export function accountAction<T = { accepted: boolean }>(
   });
 }
 
+export type SignupApplication = {
+  id: string;
+  email: string;
+  displayName: string;
+  studioName: string;
+  about: string;
+  status: "pending" | "approved" | "denied";
+  source: "application" | "invitation";
+  decidedBy: string | null;
+  decidedAt: string | null;
+  createdAt: string;
+  notificationStatus?: "not_configured" | "pending" | "sent" | "failed";
+  notificationAttempts?: number;
+  notificationLastAttemptAt?: string | null;
+};
+export type AdminStudio = {
+  id: string;
+  name: string;
+  status: "active" | "suspended";
+  createdAt: string;
+  members: number;
+};
+export const applyForStudio = (input: {
+  email: string;
+  displayName: string;
+  studioName: string;
+  about: string;
+}) => accountAction("signup/apply", input);
+export const listSignupApplications = (status: SignupApplication["status"]) =>
+  apiRequest<{ applications: SignupApplication[] }>(
+    `/admin/signup-applications?status=${status}`,
+  );
+export const retrySignupApplicationAlert = (id: string) =>
+  apiRequest<{ sent: number; failed: number }>(
+    `/admin/signup-applications/${encodeURIComponent(id)}/retry-alert`,
+    { method: "POST" },
+  );
+export const decideSignupApplication = (
+  id: string,
+  action: "approve" | "deny" | "resend",
+) =>
+  apiRequest<{ emailSent?: boolean }>(
+    `/admin/signup-applications/${id}/${action}`,
+    { method: "POST" },
+  );
+export const inviteStudio = (input: {
+  email: string;
+  studioName: string;
+  displayName: string;
+}) =>
+  apiRequest<{ emailSent: boolean }>("/admin/invitations", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+export const listAdminStudios = () =>
+  apiRequest<{ studios: AdminStudio[] }>("/admin/studios");
+export const setStudioStatus = (id: string, action: "suspend" | "reactivate") =>
+  apiRequest(`/admin/studios/${id}/${action}`, { method: "POST" });
+
 export type InvitableRole = "admin" | "photographer" | "assistant";
 export type StudioMemberRecord = {
   id: string;
@@ -1517,6 +1606,20 @@ export type GalleryDownloadSummary = {
   lastDownloadedAt: string | null;
   photoCount: number;
 };
+
+export type GalleryDownloadEvent = {
+  id: string;
+  filename: string;
+  downloadedAt: string;
+};
+
+export function listGalleryDownloadHistory(
+  galleryId: string,
+): Promise<GalleryDownloadEvent[]> {
+  return apiRequest(
+    `/galleries/${encodeURIComponent(galleryId)}/access/download-history`,
+  );
+}
 
 export function getGalleryDownloadSummary(
   galleryId: string,
