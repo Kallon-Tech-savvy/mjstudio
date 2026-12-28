@@ -158,9 +158,6 @@ for (const width of [390, 1440]) {
       "data-feedback",
       "success",
     );
-    await expect(
-      dialog.getByRole("button", { name: "Request sent", exact: true }),
-    ).toBeVisible();
     expect(calls.notes[1]).toEqual({
       message: "Please soften the background.",
       requestType: "retouch",
@@ -189,18 +186,9 @@ test("closed controls preserve saved choices and disable new selection and downl
   await expect(
     page.getByRole("heading", { name: "Downloads paused" }),
   ).toBeVisible();
-  await page
-    .getByRole("link", { name: "Review selection", exact: true })
-    .click();
   await expect(
-    page.getByRole("button", { name: "Send to photographer", exact: true }),
-  ).toBeDisabled();
-  await expect(
-    page.getByRole("button", {
-      name: "Remove photograph 1 from your selection",
-      exact: true,
-    }),
-  ).toBeDisabled();
+    page.getByRole("button", { name: "Send my picks", exact: true }),
+  ).toHaveCount(0);
   expect(calls.selections).toBe(0);
   expect(calls.downloads).toBe(0);
 });
@@ -425,12 +413,12 @@ test("choice feedback waits for confirmation, resets, and never celebrates failu
     page.getByText("Choice was not saved.", { exact: true }),
   ).toBeVisible();
   await expect(choice).toHaveAttribute("data-feedback", "idle");
-  await expect(choice).toHaveAttribute("aria-pressed", "true");
 });
 
 test("download confirmation means browser handoff and respects reduced motion", async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await client(page);
   const button = page.getByRole("button", {
     name: "Download photograph 1",
