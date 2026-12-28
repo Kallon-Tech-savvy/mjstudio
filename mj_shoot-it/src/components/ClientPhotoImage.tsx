@@ -8,6 +8,8 @@ type Props = {
   variant: "preview" | "thumbnail";
   alt: string;
   loading?: "lazy" | "eager";
+  /** The first screenful: fetch now and at high priority. */
+  priority?: boolean;
   insideButton?: boolean;
 };
 
@@ -19,6 +21,7 @@ export function ClientPhotoImage({
   variant,
   alt,
   loading,
+  priority = false,
   insideButton = false,
 }: Props) {
   const [image, setImage] = useState(representation);
@@ -85,7 +88,8 @@ export function ClientPhotoImage({
       alt={alt}
       width={image.width}
       height={image.height}
-      loading={loading}
+      loading={priority ? "eager" : loading}
+      fetchPriority={priority ? "high" : undefined}
       decoding="async"
       draggable={false}
       className="protected-image"

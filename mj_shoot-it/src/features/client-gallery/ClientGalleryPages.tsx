@@ -2491,6 +2491,7 @@ function ClientGalleryWorkspace() {
                           insideButton
                           alt={`Photograph ${photo.position + 1} from this gallery`}
                           loading="lazy"
+                          priority={photo.position < 4}
                         />
                       </button>
 

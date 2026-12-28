@@ -686,3 +686,9 @@ dialog.viewer-backdrop {
   opacity: 0.3;
   cursor: default;
 }
+
+/* Long galleries: skip layout and paint for tiles far off screen. */
+.client-gallery-shell .client-gallery .photo-wall .photo-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 24rem;
+}
