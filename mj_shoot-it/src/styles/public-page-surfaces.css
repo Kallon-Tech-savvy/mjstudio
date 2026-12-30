@@ -610,3 +610,36 @@
     gap: 0 14px;
   }
 }
+
+/* Calm photo surfaces: no tap flash, no mouse-click focus rings on tiles.
+   Keyboard users keep a clear :focus-visible ring. */
+.photo-card,
+.photo-card *,
+.pswp,
+.pswp * {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.photo-card:focus:not(:focus-visible),
+.photo-select-button:focus:not(:focus-visible),
+.photo-wall button:focus:not(:focus-visible),
+.pswp button:focus:not(:focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+
+.photo-card:focus-visible,
+.photo-wall button:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+.studio-selection-card .photo-thumb {
+  aspect-ratio: auto;
+  background: transparent;
+}
+
+.studio-selection-card .photo-thumb img {
+  height: auto;
+  object-fit: contain;
+}

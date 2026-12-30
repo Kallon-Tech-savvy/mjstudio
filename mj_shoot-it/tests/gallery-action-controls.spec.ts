@@ -409,7 +409,7 @@ test("choice feedback waits for confirmation, resets, and never celebrates failu
   await expect(choice).toBeDisabled();
   release();
   await expect(choice).toHaveAttribute("data-feedback", "success");
-  await expect(choice.locator(".action-button-indicator")).toHaveText("✓");
+  await expect(choice.locator(".action-button-indicator svg")).toBeVisible();
   await expect(choice).toHaveAttribute("aria-pressed", "true");
   // Success feedback stays visible for 30 seconds by design.
   await expect(choice).toHaveAttribute("data-feedback", "idle", {

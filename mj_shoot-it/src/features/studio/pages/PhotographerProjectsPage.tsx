@@ -1,3 +1,4 @@
+import { ArrowLeft } from "lucide-react";
 import {
   type FormEvent,
   useCallback,
@@ -9,6 +10,7 @@ import {
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { StatusBadge } from "@/components/StatusBadge";
 import { StudioShell } from "@/components/StudioShell";
+import { IconLabel } from "@/design-system/Icon";
 import {
   ApiError,
   createProject,
@@ -514,7 +516,7 @@ export default function PhotographerProjectsPage() {
             </section>
           ) : null}
           <Link to="/photographer/projects" className="tiny-link">
-            ← Back to projects
+            <IconLabel icon={ArrowLeft} label="Back to projects" />
           </Link>
         </div>
       ) : projectId ? (

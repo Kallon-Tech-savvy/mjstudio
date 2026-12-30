@@ -1,4 +1,6 @@
+import { Check } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { Icon } from "@/design-system/Icon";
 import {
   ApiError,
   type ClientRecord,
@@ -116,7 +118,11 @@ export function NewGalleryForm({ clients, initialClient, onCreated }: Props) {
                   }}
                 >
                   <span className="step-number">
-                    {index < step ? "✓" : `0${index + 1}`}
+                    {index < step ? (
+                      <Icon icon={Check} size="sm" label="Done" />
+                    ) : (
+                      `0${index + 1}`
+                    )}
                   </span>
                   <span>{label}</span>
                 </button>
@@ -252,8 +258,8 @@ export function NewGalleryForm({ clients, initialClient, onCreated }: Props) {
               {busy
                 ? "Creating gallery…"
                 : step === 2
-                  ? "Create gallery →"
-                  : "Continue →"}
+                  ? "Create gallery"
+                  : "Continue"}
             </button>
           </div>
         </footer>

@@ -1,3 +1,5 @@
+import { Check } from "lucide-react";
+import { Icon } from "@/design-system/Icon";
 import "./GalleryWorkflowOverview.css";
 import { ArrowIcon } from "@/components/ArrowIcon";
 
@@ -110,7 +112,11 @@ export function GalleryWorkflowOverview({
                   aria-current={index === currentStep ? "step" : undefined}
                 >
                   <span className="gallery-workflow-marker" aria-hidden="true">
-                    {step.complete ? "✓" : String(index + 1).padStart(2, "0")}
+                    {step.complete ? (
+                      <Icon icon={Check} size="sm" />
+                    ) : (
+                      String(index + 1).padStart(2, "0")
+                    )}
                   </span>
                   <span className="gallery-workflow-label">{step.label}</span>
                   <span className="gallery-workflow-state">

@@ -1,4 +1,6 @@
+import { Eye, EyeOff } from "lucide-react";
 import { type KeyboardEvent, type Ref, useState } from "react";
+import { Icon } from "@/design-system/Icon";
 import "../styles/PasswordField.css";
 
 type Props = {
@@ -105,7 +107,7 @@ export function PasswordField({
           title={toggleLabel}
           className="pf-toggle absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-ma-md text-ma-muted transition-colors hover:text-ma-forest motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ma-earth disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <VisibilityIcon revealed={revealed} />
+          <Icon icon={revealed ? EyeOff : Eye} />
         </button>
       </div>
 
@@ -139,29 +141,5 @@ export function PasswordField({
         </p>
       ) : null}
     </div>
-  );
-}
-
-const iconProps = {
-  width: 20,
-  height: 20,
-  viewBox: "0 0 24 24",
-  fill: "none",
-  stroke: "currentColor",
-  strokeWidth: 1.75,
-  strokeLinecap: "round",
-  strokeLinejoin: "round",
-  "aria-hidden": true,
-  focusable: false,
-} as const;
-
-function VisibilityIcon({ revealed }: { revealed: boolean }) {
-  return (
-    <svg {...iconProps} className="pf-eye" data-revealed={revealed}>
-      <title>Toggle password visibility</title>
-      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
-      <circle className="pf-pupil" cx="12" cy="12" r="3" />
-      <path className="pf-slash" d="M3 3l18 18" pathLength={1} />
-    </svg>
   );
 }

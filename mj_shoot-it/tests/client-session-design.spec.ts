@@ -93,7 +93,7 @@ for (const width of [320, 1440]) {
       await expect(action).toHaveCount(1);
       await expect(action).toBeVisible();
       if (state === "shortlist") {
-        await expect(action).toHaveText("Review 1 choice →");
+        await expect(action).toHaveText("Review 1 choice");
         await expect(action).toHaveAttribute(
           "href",
           "/client/gallery/session/selection",

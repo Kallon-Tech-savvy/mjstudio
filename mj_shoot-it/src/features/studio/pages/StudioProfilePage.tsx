@@ -1,7 +1,9 @@
+import { Check, Minus } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { StudioShell } from "@/components/StudioShell";
+import { Icon } from "@/design-system/Icon";
 import {
   getPhotographerMe,
   type PhotographerUser,
@@ -225,7 +227,13 @@ export default function StudioProfilePage() {
               const value = row[role];
               return (
                 <li key={row.capability} data-allowed={Boolean(value)}>
-                  <span aria-hidden="true">{value ? "✓" : "–"}</span>
+                  <span aria-hidden="true">
+                    {value ? (
+                      <Icon icon={Check} size="sm" />
+                    ) : (
+                      <Icon icon={Minus} size="sm" />
+                    )}
+                  </span>
                   <span>
                     {row.capability}
                     <span className="muted">
