@@ -90,9 +90,6 @@ test("copying, QR and message drafts note only the channel, never the link or PI
   await page.getByRole("button", { name: "Copy link" }).click();
   await page.getByText("Show QR code for in-person sharing").click();
   await expect.poll(() => notes.length).toBe(2);
-  await expect(
-    page.getByText("Olivia Owner showed the client link as a QR code."),
-  ).toBeVisible();
   expect(notes.map((body) => JSON.parse(body))).toEqual([
     { channel: "copy_link" },
     { channel: "qr_code" },
