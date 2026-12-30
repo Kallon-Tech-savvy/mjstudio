@@ -7,15 +7,10 @@ const representation = (url: string) => ({
   mimeType: "image/svg+xml",
   expiresAt: "2020-01-01T00:00:00Z",
 });
+
 async function fixture(page: Page, expiredThumbnail = false) {
-  await page.route("**/images/**", (route) =>
-    route.request().url().includes("expired")
-      ? route.fulfill({ status: 403, body: "Expired" })
-      : route.fulfill({
-          contentType: "image/svg+xml",
-          body: '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"/>',
-        }),
-  );
+  // Register the broad API route first. The more specific image route below
+  // must be registered later so it receives /api/images/* requests first.
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
     const data = path.endsWith("/photos")
@@ -42,6 +37,16 @@ async function fixture(page: Page, expiredThumbnail = false) {
             : { name: "Portrait session", permission: "view" };
     return route.fulfill({ json: { data } });
   });
+
+  // apiResourceUrl() prefixes local image paths with /api in this test setup.
+  await page.route("**/api/images/**", (route) =>
+    route.request().url().includes("expired")
+      ? route.fulfill({ status: 403, body: "Expired" })
+      : route.fulfill({
+          contentType: "image/svg+xml",
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"/>',
+        }),
+  );
 }
 
 test("refreshes an expired thumbnail through the authenticated photo endpoint", async ({
@@ -52,7 +57,7 @@ test("refreshes an expired thumbnail through the authenticated photo endpoint", 
   const image = page
     .getByRole("button", { name: "Open photograph 1", exact: true })
     .getByRole("img");
-  await expect(image).toHaveAttribute("src", "/images/fresh-thumb.svg");
+  await expect(image).toHaveAttribute("src", "/api/images/fresh-thumb.svg");
   expect(
     await image.evaluate((el) => (el as HTMLImageElement).naturalWidth),
   ).toBeGreaterThan(0);
@@ -65,7 +70,7 @@ test("stops after one failed automatic refresh and allows an explicit retry", as
   await fixture(page);
   let calls = 0;
   let initialCalls = 0;
-  await page.route("**/images/expired-*.svg", (route) => {
+  await page.route("**/api/images/expired-*.svg", (route) => {
     if (!initialCalls) initialCalls = calls;
     return route.fulfill({ status: 403, body: "Expired" });
   });
@@ -101,7 +106,7 @@ test("stops after one failed automatic refresh and allows an explicit retry", as
   await dialog.getByRole("button", { name: "Retry photograph" }).click();
   await expect(dialog.getByRole("img")).toHaveAttribute(
     "src",
-    "/images/fresh.svg",
+    "/api/images/fresh.svg",
   );
   expect(calls).toBe(initialCalls + 2);
 });
@@ -122,7 +127,10 @@ for (const status of [403, 503]) {
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByRole("img")).toBeVisible();
     await dialog
-      .getByRole("button", { name: "Leave a note", exact: true })
+    .getByRole("button", {
+  name: "Leave a note for your photographer",
+  exact: true,
+})
       .click();
     await page
       .getByLabel("Note about this photograph")
@@ -198,7 +206,7 @@ test("ignores a refreshed preview after navigating to another photo", async ({
     await done;
     await expect(dialog.getByRole("img")).toHaveAttribute(
       "src",
-      "/images/preview.svg",
+      "/api/images/preview.svg",
     );
     await expect(dialog.getByRole("img")).toHaveAttribute(
       "alt",

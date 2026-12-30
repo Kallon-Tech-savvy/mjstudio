@@ -216,10 +216,16 @@ test("leaving delivery cancels the queue before another file is requested", asyn
   const secondGate = new Promise<void>((resolve) => {
     releaseSecond = resolve;
   });
-  await page.route("**/photos/photo-1/download", async (route) => {
-    await secondGate;
-    return route.fallback();
-  });
+  // await page.route("**/photos/photo-1/download", async (route) => {
+  //   await secondGate;
+  //   return route.fallback();
+  // });
+await page.route("**/photos/photo-1/download", async (route) => {
+  await secondGate;
+
+  if (route.request().failure()) return;
+  return route.fallback();
+});
   await page.getByRole("button", { name: "Download all", exact: true }).click();
   await expect(page.locator(".save-all-bar output")).toContainText(
     /1 (of|\/) 3/,
@@ -240,10 +246,16 @@ test("pausing a queue preserves progress and resumes without starting earlier fi
   const secondGate = new Promise<void>((resolve) => {
     releaseSecond = resolve;
   });
+  // await page.route("**/photos/photo-1/download", async (route) => {
+  //   if (gateActive) await secondGate;
+  //   return route.fallback();
+  // });
   await page.route("**/photos/photo-1/download", async (route) => {
-    if (gateActive) await secondGate;
-    return route.fallback();
-  });
+  if (gateActive) await secondGate;
+
+  if (route.request().failure()) return;
+  return route.fallback();
+});
   await page.getByRole("button", { name: "Download all", exact: true }).click();
   await expect(page.locator(".save-all-bar output")).toContainText(
     /1 (of|\/) 3/,

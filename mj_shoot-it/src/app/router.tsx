@@ -4,7 +4,6 @@ import {
   Navigate,
   Route,
   Routes,
-  useParams,
 } from "react-router-dom";
 import {
   AccountCompletePage,
@@ -40,19 +39,6 @@ type AppRouterProps = {
   clientDelivery: ReactNode;
 };
 
-function ClientGalleryRedirect() {
-  const { galleryId } = useParams();
-  return (
-    <Navigate
-      to={
-        galleryId
-          ? `/client/gallery/${encodeURIComponent(galleryId)}`
-          : "/client/access"
-      }
-      replace
-    />
-  );
-}
 
 export default function AppRouter({
   home,
@@ -63,6 +49,8 @@ export default function AppRouter({
   photographerGalleryDetail,
   clientAccess,
   clientGallery,
+  clientSelection,
+  clientCompletion,
   clientDelivery,
 }: AppRouterProps) {
   return (
@@ -142,11 +130,11 @@ export default function AppRouter({
         <Route path="/client/gallery/:galleryId" element={clientGallery} />
         <Route
           path="/client/gallery/:galleryId/selection"
-          element={<ClientGalleryRedirect />}
+          element={clientSelection}
         />
         <Route
           path="/client/gallery/:galleryId/complete"
-          element={<ClientGalleryRedirect />}
+          element={clientCompletion}
         />
         <Route
           path="/client/gallery/:galleryId/delivery"
