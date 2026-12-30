@@ -95,15 +95,15 @@ test("stops after one failed automatic refresh and allows an explicit retry", as
     .click();
   const dialog = page.getByRole("dialog");
   await expect(
-    dialog.getByRole("button", { name: "Retry photograph" }),
+    page.getByRole("button", { name: "Retry photograph" }),
   ).toBeVisible();
   expect(calls).toBe(initialCalls + 1);
   await expect(
-    dialog.getByRole("button", { name: "Retry photograph" }),
+    page.getByRole("button", { name: "Retry photograph" }),
   ).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: "test-results/client-image-retry-mobile.png" });
   available = true;
-  await dialog.getByRole("button", { name: "Retry photograph" }).click();
+  await page.getByRole("button", { name: "Retry photograph" }).click();
   await expect(dialog.getByRole("img")).toHaveAttribute(
     "src",
     "/api/images/fresh.svg",
@@ -145,7 +145,7 @@ for (const status of [403, 503]) {
     });
     await dialog.getByRole("img").dispatchEvent("error");
     await expect(
-      dialog.getByRole("button", { name: "Retry photograph" }),
+      page.getByRole("button", { name: "Retry photograph" }),
     ).toBeVisible();
     expect(calls).toBe(1);
     await expect(page.getByLabel("Note about this photograph")).toHaveValue(

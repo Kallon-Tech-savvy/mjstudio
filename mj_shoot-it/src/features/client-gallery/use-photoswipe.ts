@@ -147,7 +147,7 @@ export function usePhotoSwipe({
         content.state = "loading";
         images.current.set(photoId, img);
         let refreshed = false;
-        const point = (fresh: boolean) =>
+        const point = (fresh: boolean, automatic = false) =>
           latest.current
             .loadPreview(photoId, fresh)
             .then((preview) => {
@@ -157,6 +157,14 @@ export function usePhotoSwipe({
                 slide.height = preview.height;
                 content.width = preview.width;
                 content.height = preview.height;
+              }
+              // Photographs now come from a stable authenticated URL, so an
+              // automatic refresh that returns the same address cannot fix a
+              // failed load: report it instead of waiting for an event that
+              // will never fire.
+              if (automatic && img.getAttribute("src") === preview.url) {
+                latest.current.onImageFailed(photoId);
+                return;
               }
               slide.src = preview.url;
               img.src = preview.url;
@@ -175,7 +183,7 @@ export function usePhotoSwipe({
           if (disposed || content.element !== img) return;
           if (!refreshed) {
             refreshed = true;
-            void point(true);
+            void point(true, true);
           } else latest.current.onImageFailed(photoId);
         });
         retries.current.set(photoId, () => {
@@ -185,6 +193,9 @@ export function usePhotoSwipe({
         });
         void point(false);
       });
+      // We load and retry the image ourselves; PhotoSwipe's own loader would
+      // replace a failed photograph with its error panel and hide Retry.
+      pswp.on("contentLoadImage", (event) => event.preventDefault());
       pswp.on("contentActivate", ({ content }) => {
         const img = content.element;
         if (img instanceof HTMLImageElement) {
