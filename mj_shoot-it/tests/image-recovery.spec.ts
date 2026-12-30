@@ -127,10 +127,10 @@ for (const status of [403, 503]) {
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByRole("img")).toBeVisible();
     await dialog
-    .getByRole("button", {
-  name: "Leave a note for your photographer",
-  exact: true,
-})
+      .getByRole("button", {
+        name: "Leave a note for your photographer",
+        exact: true,
+      })
       .click();
     await page
       .getByLabel("Note about this photograph")

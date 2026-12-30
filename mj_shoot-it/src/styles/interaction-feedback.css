@@ -241,7 +241,8 @@ body {
 
 .client-photo-grid .photo-card.is-selected {
   border-color: var(--color-earth);
-  box-shadow: 0 0 0 2px var(--color-earth),
+  box-shadow:
+    0 0 0 2px var(--color-earth),
     var(--shadow);
 }
 
@@ -366,7 +367,8 @@ button,
 }
 
 .photo-select-button {
-  transition: background-color 160ms ease,
+  transition:
+    background-color 160ms ease,
     box-shadow 160ms ease;
 }
 
@@ -390,7 +392,8 @@ button,
 .primary-button,
 .secondary-button,
 .button-ghost {
-  transition: transform 180ms ease,
+  transition:
+    transform 180ms ease,
     box-shadow 180ms ease,
     background-color 180ms ease,
     border-color 180ms ease;
@@ -526,7 +529,8 @@ button,
   background: transparent;
   color: inherit;
   cursor: pointer;
-  transition: background-color 160ms ease,
+  transition:
+    background-color 160ms ease,
     border-color 160ms ease;
 }
 
@@ -598,7 +602,8 @@ button,
 /* Button affordances: contact, progress, then confirmed completion. */
 
 button {
-  transition: background-color 160ms ease,
+  transition:
+    background-color 160ms ease,
     border-color 160ms ease,
     box-shadow 160ms ease,
     translate 160ms ease,

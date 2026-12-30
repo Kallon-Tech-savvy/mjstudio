@@ -1,10 +1,5 @@
 import type { ReactNode } from "react";
-import {
-  BrowserRouter,
-  Navigate,
-  Route,
-  Routes,
-} from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import {
   AccountCompletePage,
   AccountRequestPage,
@@ -38,7 +33,6 @@ type AppRouterProps = {
   clientCompletion: ReactNode;
   clientDelivery: ReactNode;
 };
-
 
 export default function AppRouter({
   home,
