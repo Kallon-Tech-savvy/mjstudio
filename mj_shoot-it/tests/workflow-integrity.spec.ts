@@ -142,11 +142,11 @@ test("released delivery uses API thumbnails including photographs on later pages
   await page.goto(`/client/gallery/${galleryId}/delivery`);
   await expect(page.getByRole("img", { name: "photo-a.jpg" })).toHaveAttribute(
     "src",
-    "/fixture-photo-a.svg",
+    "/api/fixture-photo-a.svg",
   );
   await expect(page.getByRole("img", { name: "photo-b.jpg" })).toHaveAttribute(
     "src",
-    "/fixture-photo-b.svg",
+    "/api/fixture-photo-b.svg",
   );
 });
 

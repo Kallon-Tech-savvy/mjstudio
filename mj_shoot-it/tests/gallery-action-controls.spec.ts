@@ -71,8 +71,7 @@ async function client(
         status: "draft",
         items: selectionEnabled ? [] : [{ photoId: "photo", selected: true }],
       });
-    if (path.endsWith("/delivery"))
-      return ok({ isReleased: false, items: [] });
+    if (path.endsWith("/delivery")) return ok({ isReleased: false, items: [] });
     if (path.endsWith("/photos"))
       return ok([
         {
