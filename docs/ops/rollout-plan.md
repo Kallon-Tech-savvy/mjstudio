@@ -58,3 +58,13 @@ New studios are admitted by the platform operator. Before deploying:
 4. `SIGNUP_MODE` defaults to `approval`. Set `open` only to turn approval off.
 
 The operator reviews applications at `/photographer/admin/applications` (also linked from the application alert email). Approving emails a 7-day signup link. Suspending a studio removes it from its members' sessions at their next request; clients holding a gallery link to a suspended studio are **not** blocked by this change.
+
+## Sharper thumbnails (no migration)
+
+New uploads now get 960px / q80 thumbnails (was 480px / q78). Existing photos keep their old thumbnail until regenerated.
+After deploying, on your own machine with production env set:
+
+1. `npm run backfill:thumbnails` (dry run, prints how many photos qualify)
+2. `npm run backfill:thumbnails -- --apply --limit=200` (queues regeneration through the normal worker; repeat until it reports 0)
+
+The old thumbnail stays current until the new one is verified. Storage grows by roughly 3x for thumbnails.
