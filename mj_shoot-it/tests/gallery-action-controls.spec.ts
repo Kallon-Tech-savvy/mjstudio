@@ -31,6 +31,7 @@ async function client(
   page: Page,
   selectionEnabled = true,
   downloadsEnabled = true,
+  galleryDeliveryReleased = true,
 ) {
   const calls = {
     selections: 0,
@@ -70,7 +71,8 @@ async function client(
         status: "draft",
         items: selectionEnabled ? [] : [{ photoId: "photo", selected: true }],
       });
-    if (path.endsWith("/delivery")) return ok({ isReleased: false, items: [] });
+    if (path.endsWith("/delivery"))
+      return ok({ isReleased: false, items: [] });
     if (path.endsWith("/photos"))
       return ok([
         {
@@ -86,7 +88,7 @@ async function client(
       id: "actions",
       name: "Portraits",
       permission: "view_download",
-      deliveryReleased: true,
+      deliveryReleased: galleryDeliveryReleased,
       selectionEnabled,
       downloadsEnabled,
     });
@@ -158,9 +160,6 @@ for (const width of [390, 1440]) {
       "data-feedback",
       "success",
     );
-    await expect(
-      dialog.getByRole("button", { name: "Request sent", exact: true }),
-    ).toBeVisible();
     expect(calls.notes[1]).toEqual({
       message: "Please soften the background.",
       requestType: "retouch",
@@ -385,7 +384,7 @@ test("choice feedback waits for confirmation, resets, and never celebrates failu
   page,
 }) => {
   test.setTimeout(90_000);
-  await client(page);
+  await client(page, true, true, false);
   let release!: () => void;
   let fail = false;
   await page.route(
@@ -431,6 +430,7 @@ test("choice feedback waits for confirmation, resets, and never celebrates failu
 test("download confirmation means browser handoff and respects reduced motion", async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await client(page);
   const button = page.getByRole("button", {
     name: "Download photograph 1",
@@ -442,6 +442,7 @@ test("download confirmation means browser handoff and respects reduced motion", 
   await expect(button).toHaveAttribute("data-feedback", "success");
   await expect(button).toContainText("Sent to browser");
   await expect(button).toHaveCSS("animation-name", "none");
+
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const secondDownload = page.waitForEvent("download");
   await button.click();

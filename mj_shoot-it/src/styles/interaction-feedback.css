@@ -1,0 +1,865 @@
+/* Dialogs, photo feedback, action states, interactions and reduced-motion rules. */
+
+/* Native modal semantics keep focus and Escape behaviour within the review. */
+
+.studio-photo-review-modal {
+  inset: 0;
+  width: min(1100px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: var(--space-6);
+  margin: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--panel-bg);
+  box-shadow: var(--shadow);
+}
+
+.studio-photo-review-modal::backdrop {
+  background: rgba(0, 0, 0, 0.65);
+}
+
+button.studio-selection-card {
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.creation-stage [role="option"] {
+  color: var(--color-forest);
+  cursor: pointer;
+  min-height: 48px;
+}
+
+.creation-stage [role="option"][aria-selected="true"],
+.creation-stage [role="option"]:hover {
+  background: var(--studio-paper);
+}
+
+.photo-library-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.saved-photo-row {
+  flex-wrap: wrap;
+}
+
+.saved-photo-row > div {
+  flex: 1 1 240px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Reset native dialog dimensions while retaining the existing full-screen viewer. */
+
+.viewer-backdrop {
+  inset: 0;
+  margin: 0;
+  border: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+}
+
+.viewer-backdrop:not([open]) {
+  display: none;
+}
+
+.viewer-panel {
+  overflow-y: auto;
+}
+
+.viewer-panel.is-writing-note .viewer-image-wrap {
+  min-height: min(28dvh, 240px);
+}
+
+.viewer-panel.is-writing-note .viewer-image-wrap img {
+  max-height: min(28dvh, 240px);
+}
+
+.viewer-feedback {
+  display: grid;
+  flex: 0 0 auto;
+  gap: 12px;
+  padding: 16px 18px;
+  border-top: 1px solid var(--neutral-650);
+}
+
+.viewer-feedback-input {
+  width: 100%;
+  min-height: 96px;
+  resize: vertical;
+  padding: 12px;
+  border: 1px solid var(--neutral-650);
+  border-radius: var(--radius-control);
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  font: inherit;
+  line-height: 1.5;
+}
+
+.viewer-feedback-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.viewer-feedback-actions button,
+.viewer-feedback-trigger {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--neutral-650);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.viewer-feedback-trigger {
+  grid-column: 1 / -1;
+  justify-self: end;
+}
+
+.viewer-feedback-actions .viewer-feedback-submit {
+  background: var(--color-white);
+  color: var(--ink-dark);
+}
+
+.viewer-feedback :focus-visible,
+.viewer-feedback-trigger:focus-visible {
+  outline-color: var(--color-white);
+}
+
+.viewer-feedback-actions button:disabled,
+.viewer-feedback-trigger:disabled {
+  opacity: 0.6;
+}
+
+.gallery-load-state {
+  max-width: 44rem;
+  margin-inline: auto;
+}
+
+.gallery-load-state h1 {
+  margin-block: 0.75rem 1.25rem;
+}
+
+.gallery-load-state .empty-state,
+.delivery-status-notice {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+}
+
+.gallery-load-state .error-box {
+  width: 100%;
+}
+
+.photo-image-status {
+  display: grid;
+  place-content: center;
+  gap: 0.75rem;
+  min-height: 8rem;
+  padding: 1rem;
+  border-radius: 0.5rem;
+  background: rgba(0, 0, 0, 0.82);
+  color: var(--color-white);
+  text-align: center;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.viewer-image-wrap .photo-image-status {
+  color: var(--color-white);
+}
+
+.viewer-image-wrap .photo-image-status button {
+  color: var(--color-white);
+  border: 1px solid var(--neutral-400);
+}
+
+/* Airbnb-inspired crisp white canvas, Rausch CTA, and soft card elevation. */
+
+body {
+  background: var(--color-paper);
+}
+
+.primary-button {
+  background: var(--brand-gradient);
+  background-color: var(--color-moss);
+  border-radius: var(--radius-control);
+  box-shadow: 0 2px 6px rgba(227, 28, 95, 0.22);
+}
+
+.primary-button:hover {
+  background: var(--brand-dark);
+}
+
+.secondary-button,
+.button-ghost {
+  border-radius: var(--radius-control);
+}
+
+.panel {
+  border-radius: var(--radius-panel);
+}
+
+.dashboard-shell > .two-column-layout > .panel {
+  padding: 26px;
+}
+
+.dashboard-header {
+  border-top: 1px solid var(--border);
+}
+
+.metric-card {
+  border-bottom: 1px solid var(--border);
+  transition: box-shadow var(--motion-standard) var(--ease-standard);
+}
+
+.metric-card:hover {
+  box-shadow: var(--shadow);
+}
+
+.gallery-header {
+  padding-block: 18px 28px;
+  border-bottom: 1px solid var(--line);
+}
+
+.client-photo-grid .photo-card {
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.client-photo-grid .photo-card.is-selected {
+  border-color: var(--color-earth);
+  box-shadow:
+    0 0 0 2px var(--color-earth),
+    var(--shadow);
+}
+
+.client-photo-grid .photo-thumb img {
+  transition: transform 0.35s ease;
+}
+
+.client-photo-grid .photo-thumb:hover img {
+  transform: scale(1.025);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .client-photo-grid .photo-thumb img {
+    transition: none;
+  }
+  .client-photo-grid .photo-thumb:hover img {
+    transform: none;
+  }
+}
+
+/* Interaction context stays readable without relying on colour or hover. */
+
+.gallery-journey {
+  margin-bottom: 24px;
+}
+
+.gallery-journey ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.gallery-journey li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--color-ink);
+}
+
+.gallery-journey li > span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--control-border);
+  border-radius: 50%;
+}
+
+.gallery-journey [aria-current="step"] {
+  color: var(--color-forest);
+  font-weight: 700;
+}
+
+.gallery-journey [aria-current="step"] > span {
+  background: var(--color-moss);
+  color: white;
+  border-color: var(--color-moss);
+}
+
+.journey-guidance {
+  padding: 18px 22px;
+  background: var(--panel-alt);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--color-earth);
+  border-radius: var(--radius-md);
+  margin-bottom: 24px;
+}
+
+.journey-guidance p {
+  margin: 6px 0 0;
+  max-width: 75ch;
+  color: var(--color-ink);
+}
+
+.field-help,
+.field small {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--color-ink);
+}
+
+.field-help {
+  margin: 0;
+}
+
+.gallery-feedback > label {
+  font-weight: 600;
+}
+
+button,
+.tiny-link {
+  touch-action: manipulation;
+}
+
+.tiny-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+@media (max-width: 640px) {
+  .gallery-journey ol {
+    gap: 10px;
+  }
+  .gallery-journey li {
+    font-size: 11px;
+    gap: 5px;
+  }
+  .gallery-journey li > span {
+    width: 23px;
+    height: 23px;
+  }
+}
+
+.gallery-journey [aria-current="step"] > span {
+  box-shadow: 0 2px 6px rgba(227, 28, 95, 0.28);
+}
+
+.photo-select-button {
+  transition:
+    background-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.photo-select-button.is-selected {
+  box-shadow: inset 0 0 0 1px var(--color-moss);
+}
+
+.field input:focus,
+.field textarea:focus,
+.textarea:focus {
+  background: var(--panel-bg);
+  box-shadow: 0 0 0 4px var(--focus-halo);
+}
+
+.primary-button:active:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+  filter: brightness(0.96);
+}
+
+.primary-button,
+.secondary-button,
+.button-ghost {
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .photo-thumb:focus-visible {
+    outline-offset: -4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photo-select-button,
+  .primary-button,
+  .secondary-button,
+  .button-ghost,
+  .field input,
+  .field textarea,
+  .textarea {
+    transition: none;
+  }
+  .primary-button:hover,
+  .primary-button:active:not(:disabled),
+  .secondary-button:hover,
+  .button-ghost:hover {
+    transform: none;
+  }
+}
+
+/* Keep the permission, release boundary and next action together. */
+
+.client-delivery-status {
+  margin-block: 1rem;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+}
+
+.client-delivery-status .primary-button {
+  gap: 0.5rem;
+}
+
+.client-delivery-status .inline-actions {
+  flex-wrap: wrap;
+}
+
+.delivery-boundaries {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-block: 1rem;
+}
+
+.delivery-boundaries dt {
+  color: var(--color-ink);
+  font-size: 0.875rem;
+}
+
+.delivery-boundaries dd {
+  margin: 0.25rem 0 0;
+  font-weight: 600;
+}
+
+.delivery-flow-steps {
+  list-style: decimal;
+  padding-inline-start: 1.5rem;
+  margin-block: 1rem;
+}
+
+.delivery-flow-steps li {
+  padding-inline-start: 0.25rem;
+  margin-block: 0.6rem;
+}
+
+.delivery-flow-steps li::marker {
+  color: var(--color-moss);
+  font-weight: 700;
+}
+
+.client-delivery-status .primary-button:disabled,
+.studio-delivery-actions .primary-button:disabled {
+  background: var(--panel-alt);
+  color: var(--color-ink);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  opacity: 1;
+}
+
+@media (max-width: 600px) {
+  .delivery-boundaries {
+    grid-template-columns: 1fr;
+  }
+}
+
+.download-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.download-choice input {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+}
+
+.photo-action-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  padding: 8px;
+}
+
+.photo-action-row .photo-select-button {
+  flex: 1;
+  margin: 0;
+  width: auto;
+  min-height: 44px;
+  align-self: stretch;
+  border-radius: 12px;
+}
+
+.photo-download-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+
+.photo-download-button:hover:not(:disabled) {
+  background: var(--color-stone);
+  border-color: var(--color-forest);
+}
+
+.photo-download-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.photo-request-button {
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+
+.action-details {
+  margin-top: 12px;
+}
+
+.action-details summary {
+  cursor: pointer;
+  font-size: 0.9rem;
+  padding-block: 10px;
+}
+
+.action-feedback {
+  color: var(--color-forest);
+  display: block;
+  padding: 10px 14px;
+  border-left: 3px solid var(--state-success-accent);
+  border-radius: 8px;
+  background: var(--state-success-bg-calm);
+  animation: feedback-arrive 180ms ease-out;
+}
+
+.gallery-controls {
+  margin-block: 16px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+}
+
+@keyframes feedback-arrive {
+  from {
+    background-color: var(--state-success-bg);
+    transform: translateY(2px);
+  }
+  to {
+    background-color: var(--state-success-bg-calm);
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action-feedback {
+    animation: none;
+  }
+  .photo-download-button {
+    transition: none;
+  }
+}
+
+/* Button affordances: contact, progress, then confirmed completion. */
+
+button {
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    translate 160ms ease,
+    scale 120ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  button:enabled:hover {
+    translate: 0 -1px;
+  }
+}
+
+button:enabled:active {
+  translate: 0 0;
+  scale: 0.985;
+}
+
+.action-button {
+  position: relative;
+}
+
+.action-button-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.action-button-indicator {
+  position: absolute;
+  inset-inline-end: 3px;
+  top: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.action-button[data-feedback="pending"] {
+  cursor: progress;
+}
+
+.action-button[data-feedback="pending"] .action-button-indicator {
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  animation: action-progress 850ms linear infinite;
+}
+
+.action-button[data-feedback="success"] {
+  border-color: var(--success);
+  animation: action-confirm 650ms ease-out 1;
+}
+
+.action-button[data-feedback="success"] .action-button-indicator {
+  background: var(--panel-bg);
+  color: var(--success);
+  font-weight: 800;
+}
+
+@keyframes action-progress {
+  to {
+    rotate: 360deg;
+  }
+}
+
+@keyframes action-confirm {
+  from {
+    box-shadow: 0 0 0 4px rgba(0, 138, 5, 0.18);
+  }
+  to {
+    box-shadow: 0 0 0 1px rgba(0, 138, 5, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button,
+  button:enabled:hover,
+  button:enabled:active,
+  .action-button[data-feedback="success"],
+  .action-button[data-feedback="pending"] .action-button-indicator {
+    animation: none;
+    transition: none;
+    translate: none;
+    scale: none;
+  }
+}
+
+.password-control {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.password-control input {
+  flex: 1;
+  min-width: 0;
+}
+
+.password-toggle {
+  flex: 0 0 auto;
+  padding-inline: 10px;
+  font-size: 0.85rem;
+}
+
+.remember-login {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+}
+
+.remember-login input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-moss);
+}
+
+.collection-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  padding-block: 1rem;
+}
+
+.collection-controls .field {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+
+.collection-controls .collection-search {
+  flex-basis: 220px;
+}
+
+.collection-controls input,
+.collection-controls select {
+  width: 100%;
+  min-height: 44px;
+}
+
+.collection-control-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.collection-controls > .field-help {
+  flex: 1 0 100%;
+  margin: 0;
+}
+
+@media (max-width: 480px) {
+  .collection-controls .field,
+  .collection-controls .collection-search {
+    flex-basis: 100%;
+  }
+  .collection-control-actions {
+    width: 100%;
+  }
+}
+
+.collection-controls-panel {
+  margin-block: 0.75rem;
+}
+
+.collection-controls-panel > summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 10px;
+  font-weight: 600;
+}
+
+.auth-page-heading:focus {
+  outline: none;
+}
+
+.auth-error-summary:focus {
+  outline: 2px solid var(--color-earth);
+  outline-offset: 4px;
+}
+
+.auth-panel {
+  overflow-wrap: anywhere;
+}
+
+.field-error {
+  color: var(--danger);
+  font-size: 0.875rem;
+  margin: 0;
+}
+
+.auth-panel a:focus-visible {
+  outline: 3px solid var(--color-earth);
+  outline-offset: 4px;
+  border-radius: 3px;
+}
+
+.auth-create-account {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 12px;
+}
+
+.auth-create-account p {
+  margin: 0;
+}
+
+.auth-create-account .secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+}
+
+.auth-panel .inline-actions > a,
+.help-details summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 4px;
+}
+
+.auth-panel .inline-actions > a.primary-button {
+  padding: 12px 18px;
+}
+
+.information-links {
+  flex-wrap: wrap;
+}
+
+.help-details {
+  margin-block: 8px;
+}
+
+.help-details summary {
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.help-details p {
+  margin-block: 8px 16px;
+}
+
+.information-copy h2 {
+  font-size: 1.35rem;
+  margin-top: 16px;
+}
+
+.auth-error-summary + p {
+  margin-top: 20px;
+}
