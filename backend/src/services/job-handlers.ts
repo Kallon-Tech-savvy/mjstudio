@@ -144,10 +144,14 @@ export class ProcessPhotoAssetsHandler implements JobHandler<'PROCESS_PHOTO_ASSE
       `SELECT 1 FROM photo_assets WHERE photo_id = $1 AND type = 'download' AND state = 'current'
           AND upload_status = 'uploaded' AND processing_status = 'ready'`, [photoId]);
     if (existing.rows[0]) return;
+    // A finished edit, when there is one, is what the client should receive.
+    const final = await transaction.query<{ storage_key: string }>(
+      `SELECT storage_key FROM photo_assets WHERE photo_id = $1 AND type = 'final' AND state = 'current' AND upload_status = 'uploaded'`, [photoId]);
+    const fromKey = final.rows[0]?.storage_key ?? sourceKey;
     const assetId = randomUUID();
     const destinationKey = `studios/assets/${photoId}/download-${assetId}`;
     try {
-      const generated = await this.processor.createDownloadCopy(sourceKey, destinationKey);
+      const generated = await this.processor.createDownloadCopy(fromKey, destinationKey);
       const verified = await this.storage.verifyObject(destinationKey);
       if (!verified || verified.fileSize <= 0 || verified.mimeType !== generated.mimeType) {
         throw new PermanentJobError('Generated download copy did not pass object verification.');

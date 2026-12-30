@@ -51,5 +51,13 @@ export function photosRouter(services: ApplicationServices) {
     try { const { photoId } = parseInput(photoParamSchema, req.params); const galleryId = await services.photos.resolveGalleryId(req.user!, photoId); res.json(successEnvelope(await services.photos.uploadComplete(req.user!, galleryId, photoId))); }
     catch (error) { next(error); }
   });
+  router.post('/photos/:photoId/final', auth, async (req: AuthenticatedRequest, res, next) => {
+    try { const { photoId } = parseInput(photoParamSchema, req.params); const galleryId = await services.photos.resolveGalleryId(req.user!, photoId); res.status(201).json(successEnvelope(await services.photos.createFinal(req.user!, galleryId, photoId, { mimeType: String(req.body?.mimeType ?? ''), fileSize: Number.isSafeInteger(req.body?.fileSize) && req.body.fileSize > 0 ? req.body.fileSize : undefined }))); }
+    catch (error) { next(error); }
+  });
+  router.post('/photos/:photoId/final/upload-complete', auth, async (req: AuthenticatedRequest, res, next) => {
+    try { const { photoId } = parseInput(photoParamSchema, req.params); const galleryId = await services.photos.resolveGalleryId(req.user!, photoId); res.json(successEnvelope(await services.photos.completeFinal(req.user!, galleryId, photoId))); }
+    catch (error) { next(error); }
+  });
   return router;
 }

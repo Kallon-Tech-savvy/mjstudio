@@ -302,6 +302,35 @@ describe('real image, storage and PostgreSQL pipeline', () => {
     expect(await processingState(f.photoId)).toEqual([{ status: 'pending', attempts: 0 }]);
   });
 
+  it('delivers the finished edit, not the original, once one is uploaded', async () => {
+    const f = await fixture();
+    const grant = await new GalleryAccessService(pool, { deliver: async () => undefined, resend: async () => undefined }).create(f.actor, f.galleryId, { permission: 'view_download' });
+    await f.photos.uploadComplete(f.actor, f.galleryId, f.photoId);
+    const worker = new JobWorker(f.jobs, new ProcessPhotoAssetsHandler(f.storage, f.storage));
+    await worker.runOne();
+    await f.galleries.publish(f.actor, f.galleryId);
+    const sessions = new ClientSessionService(pool, { assertAllowed: async () => undefined });
+    const client = await sessions.resolve((await sessions.create(grant.secretToken, grant.pin, randomUUID())).sessionToken);
+    const selections = new SelectionService(pool);
+    await selections.setSelection(client, f.photoId, true);
+    await selections.submitSelection(client);
+    await expect(f.photos.createFinal(f.actor, f.galleryId, f.photoId, { mimeType: 'image/png' })).rejects.toMatchObject({ code: 'FINAL_NOT_ALLOWED' });
+    await new ProofingService(pool).setReview(f.actor, f.galleryId, f.photoId, 'approved');
+    const edit = await sharp({ create: { width: 600, height: 900, channels: 3, background: '#aa3322' } }).png().toBuffer();
+    const started = await f.photos.createFinal(f.actor, f.galleryId, f.photoId, { mimeType: 'image/png', fileSize: edit.length });
+    const deliveries = new DeliveryService(pool);
+    await expect(deliveries.prepareDelivery(f.actor, f.galleryId)).rejects.toMatchObject({ code: 'FINAL_UPLOAD_INCOMPLETE' });
+    await request(f.app).put(new URL(started.upload.url).pathname).set('Origin', 'http://localhost:3000').set('Content-Type', 'image/png')
+      .set('X-Upload-Capability', started.upload.headers?.['X-Upload-Capability'] ?? '').send(edit).expect(201);
+    await f.photos.completeFinal(f.actor, f.galleryId, f.photoId);
+    await worker.runOne();
+    await deliveries.prepareDelivery(f.actor, f.galleryId);
+    await deliveries.releaseDelivery(f.actor, f.galleryId);
+    const capability = await new DownloadService(pool, f.storage).create(client, f.photoId);
+    const downloaded = await binaryResponse(f.app, capability.url);
+    expect(await sharp(downloaded.body).metadata()).toMatchObject({ width: 600, height: 900 });
+  });
+
   it('processes real files, serves client derivatives, releases the original and cleans up deleted assets', async () => {
     const f = await fixture();
     const access = new GalleryAccessService(pool, { deliver: async () => undefined, resend: async () => undefined });
