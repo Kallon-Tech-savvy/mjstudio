@@ -277,6 +277,13 @@ function DownloadThankYouModal({
   onClose: () => void;
 }) {
   if (!downloaded) return null;
+  const ua = navigator.userAgent;
+  const isIOS =
+    /iPad|iPhone|iPod/.test(ua) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isMac = !isIOS && /Macintosh|Mac OS X/.test(ua);
+  const ios = isIOS;
+  const mac = isMac;
   return (
     <aside
       className="thank-you-popup confirm-sheet thank-you-sheet panel"
@@ -284,13 +291,52 @@ function DownloadThankYouModal({
       aria-live="polite"
     >
       <p className="eyebrow">Download started</p>
-      <h2>Thank you for downloading!</h2>
+      <h2>
+        {ios
+          ? "Download started — save to Photos"
+          : mac
+            ? "Download started — import to Photos"
+            : "Thank you for downloading!"}
+      </h2>
       <p
         className="muted"
         title="Your photograph is saving directly to your device."
       >
         <strong>{downloaded.filename}</strong>
       </p>
+      {ios ? (
+        <div className="download-platform-guide">
+          <p>
+            Safari cannot automatically add a download to the Photos app.
+            Use this quick save step:
+          </p>
+          <ol>
+            <li>Open Downloads in Safari, or open Files → Downloads.</li>
+            <li>Tap the downloaded photo.</li>
+            <li>Tap Share → Save Image.</li>
+          </ol>
+          <a
+            className="secondary-button"
+            href="shareddocuments://"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Open Files
+          </a>
+        </div>
+      ) : mac ? (
+        <div className="download-platform-guide">
+          <p>
+            Browsers cannot automatically add a download to the Photos app.
+            Use this quick import step:
+          </p>
+          <ol>
+            <li>Open Downloads in Finder.</li>
+            <li>Drag the downloaded photo into Photos.</li>
+            <li>Or in Photos choose File → Import.</li>
+          </ol>
+        </div>
+      ) : null}
       <div className="confirm-actions">
         <button type="button" className="primary-button" onClick={onClose}>
           Continue
