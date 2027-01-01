@@ -2467,6 +2467,7 @@ function ClientGalleryWorkspace() {
                       <button
                         type="button"
                         className="photo-thumb"
+                        data-photo-id={photo.photoId}
                         style={{
                           aspectRatio: thumbnailAspect,
                           backgroundColor: photo.averageColor,
@@ -2971,7 +2972,19 @@ function ClientGalleryWorkspace() {
             setError("");
             setViewerPhotoId(id);
           }}
-          onClose={() => setViewerPhotoId(null)}
+          onClose={() => {
+            const closing = viewerPhotoId;
+            setViewerPhotoId(null);
+            // Return focus to the photograph that was last viewed, even if its
+            // tile was re-rendered while the viewer was open.
+            requestAnimationFrame(() => {
+              if (!closing) return;
+              for (const tile of document.querySelectorAll<HTMLElement>(
+                "button.photo-thumb[data-photo-id]",
+              ))
+                if (tile.dataset.photoId === closing) tile.focus();
+            });
+          }}
           totalPhotos={totalPhotos}
           hasMorePhotos={hasMorePhotos}
           onLoadMore={handleLoadMore}
