@@ -104,4 +104,66 @@ describe('revising a sent selection', () => {
     await expect(selections.reopenSelection(client)).rejects.toMatchObject({ code: 'SELECTION_APPROVED', statusCode: 409 });
     expect((await selections.getSelection(client)).status).toBe('submitted');
   });
+
+  it('lets the photographer approve a submitted selection', async () => {
+    const { actor, galleryId, photoIds, client } = await setup(3);
+    await selections.setSelection(client, photoIds[0], true);
+    await selections.submitSelection(client);
+    await expect(selections.approveSelection(actor, galleryId)).resolves.toMatchObject({
+      status: 'approved',
+    });
+    expect((await selections.getSelection(client)).approvedAt).toBeTruthy();
+    await expect(selections.reopenSelection(client)).rejects.toMatchObject({
+      code: 'SELECTION_APPROVED',
+      statusCode: 409,
+    });
+  });
+
+  it('lets the photographer send a selection back and the client revise it', async () => {
+    const { actor, galleryId, photoIds, client } = await setup(3);
+    await selections.setSelection(client, photoIds[0], true);
+    await selections.submitSelection(client);
+    await expect(selections.sendBackSelection(actor, galleryId, 'Please add the group photo.')).resolves.toMatchObject({
+      status: 'sent_back',
+      reason: 'Please add the group photo.',
+    });
+    await expect(selections.getSelection(client)).resolves.toMatchObject({
+      status: 'sent_back',
+      sentBackReason: 'Please add the group photo.',
+    });
+    await expect(selections.reopenSelection(client)).resolves.toMatchObject({
+      status: 'draft',
+    });
+    await selections.setSelection(client, photoIds[1], true);
+    await expect(selections.submitSelection(client)).resolves.toMatchObject({
+      status: 'submitted',
+      selectedCount: 2,
+    });
+    expect((await selections.getSelection(client)).sentBackReason).toBeNull();
+  });
+
+  it('does not allow approval after a selection has been sent back', async () => {
+    const { actor, galleryId, photoIds, client } = await setup(3);
+    await selections.setSelection(client, photoIds[0], true);
+    await selections.submitSelection(client);
+    await selections.sendBackSelection(actor, galleryId, 'Please revise.');
+    await expect(selections.approveSelection(actor, galleryId)).rejects.toMatchObject({
+      code: 'SELECTION_NOT_SUBMITTED',
+      statusCode: 409,
+    });
+  });
+
+  it('hides unpicked photos from the client after selection approval', async () => {
+    const { actor, galleryId, photoIds, client } = await setup(3);
+    await selections.setSelection(client, photoIds[0], true);
+    await selections.submitSelection(client);
+    await selections.approveSelection(actor, galleryId);
+
+    const visible = await catalog.listClientPhotos(client, galleryId, 1, 20);
+    expect(visible.items.map((item: { photoId: string }) => item.photoId)).toEqual([photoIds[0]]);
+    await expect(catalog.getClientPhoto(client, galleryId, photoIds[1])).rejects.toMatchObject({
+      code: 'PHOTO_NOT_FOUND',
+      statusCode: 404,
+    });
+  });
 });

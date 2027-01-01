@@ -8,6 +8,7 @@ import {
 import type {
   PhotoRecord,
   StudioDeliveryDetails,
+  EditingRequestRecord,
   StudioFeedback,
   StudioSelectedPhoto,
 } from "@/lib/api";
@@ -16,11 +17,52 @@ export function StudioSelectionReview({
   submittedAt,
   selection,
   onSelect,
+  onApprove,
+  onSendBack,
+  isBusy = false,
 }: {
   submittedAt?: string | null;
   selection: StudioSelectedPhoto[];
   onSelect: (index: number) => void;
+  onApprove: () => Promise<void>;
+  onSendBack: (reason: string) => Promise<void>;
+  isBusy?: boolean;
 }) {
+  const [showSendBack, setShowSendBack] = useState(false);
+  const [sendBackReason, setSendBackReason] = useState("");
+  const [actionError, setActionError] = useState("");
+
+  const approve = async () => {
+    setActionError("");
+    try {
+      await onApprove();
+    } catch (caughtError) {
+      setActionError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "The selection could not be approved.",
+      );
+    }
+  };
+
+  const sendBack = async () => {
+    const reason = sendBackReason.trim();
+    if (!reason) {
+      setActionError("Add a reason before sending the selection back.");
+      return;
+    }
+    setActionError("");
+    try {
+      await onSendBack(reason);
+    } catch (caughtError) {
+      setActionError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "The selection could not be sent back.",
+      );
+    }
+  };
+
   return (
     <section className="studio-selection-review">
       <div className="panel-header compact-header">
@@ -82,6 +124,54 @@ export function StudioSelectionReview({
           ))}
         </div>
       )}
+      <div className="toolbar-stack">
+        {actionError ? (
+          <div className="error-box" role="alert">
+            {actionError}
+          </div>
+        ) : null}
+        {showSendBack ? (
+          <label className="field">
+            <span>Reason for revision</span>
+            <textarea
+              value={sendBackReason}
+              disabled={isBusy}
+              onChange={(event) => setSendBackReason(event.target.value)}
+              rows={4}
+              maxLength={2000}
+            />
+          </label>
+        ) : null}
+        <div className="inline-actions">
+          <button
+            type="button"
+            className="primary-button"
+            disabled={isBusy || selection.length === 0}
+            onClick={() => void approve()}
+          >
+            {isBusy ? "Saving..." : "Approve selection"}
+          </button>
+          {showSendBack ? (
+            <button
+              type="button"
+              className="secondary-button"
+              disabled={isBusy}
+              onClick={() => void sendBack()}
+            >
+              Send back for revision
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="secondary-button"
+              disabled={isBusy}
+              onClick={() => setShowSendBack(true)}
+            >
+              Send back
+            </button>
+          )}
+        </div>
+      </div>
     </section>
   );
 }
@@ -318,6 +408,103 @@ export function StudioFeedbackReview({
   );
 }
 
+export function StudioEditingRequestReview({
+  requests,
+  onApprove,
+  onReject,
+}: {
+  requests: EditingRequestRecord[];
+  onApprove: (requestId: string) => Promise<void>;
+  onReject: (requestId: string, reason: string) => Promise<void>;
+}) {
+  const [rejectingId, setRejectingId] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState("");
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const approve = async (requestId: string) => {
+    setBusyId(requestId);
+    setError("");
+    try {
+      await onApprove(requestId);
+    } catch (caughtError) {
+      setError(caughtError instanceof Error ? caughtError.message : "Unable to approve request.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const reject = async (requestId: string) => {
+    const normalized = reason.trim();
+    if (!normalized) {
+      setError("Add a reason before rejecting this request.");
+      return;
+    }
+    setBusyId(requestId);
+    setError("");
+    try {
+      await onReject(requestId, normalized);
+      setRejectingId(null);
+      setReason("");
+    } catch (caughtError) {
+      setError(caughtError instanceof Error ? caughtError.message : "Unable to reject request.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <section className="studio-feedback-review" aria-label="Editing requests">
+      <div className="panel-header compact-header">
+        <div>
+          <h2>Editing requests</h2>
+          <p className="muted">Approve or reject a client change request for one photograph.</p>
+        </div>
+        <span className="tag">{requests.length}</span>
+      </div>
+      {error ? <p className="error-box" role="alert">{error}</p> : null}
+      {!requests.length ? <p className="muted">No editing requests yet.</p> : null}
+      <ul className="list-stack">
+        {requests.map((request) => (
+          <li key={request.id} className="list-row">
+            <div>
+              <strong>
+                {request.position != null
+                  ? `Photograph ${request.position + 1}`
+                  : "Photograph"}
+              </strong>
+              <small>{request.filename ?? ""} · {new Date(request.createdAt).toLocaleString()}</small>
+            </div>
+            <div>
+              <span className="tag">{request.status}</span>
+              <p>{request.message}</p>
+              {request.status === "submitted" ? (
+                <div className="inline-actions">
+                  <button type="button" className="primary-button" disabled={busyId === request.id} onClick={() => void approve(request.id)}>
+                    Approve
+                  </button>
+                  <button type="button" className="secondary-button" disabled={busyId === request.id} onClick={() => setRejectingId(request.id)}>
+                    Reject
+                  </button>
+                </div>
+              ) : null}
+              {rejectingId === request.id ? (
+                <label className="field">
+                  <span>Rejection reason</span>
+                  <textarea value={reason} onChange={(event) => setReason(event.target.value)} rows={3} maxLength={2000} />
+                  <button type="button" className="secondary-button" disabled={busyId === request.id} onClick={() => void reject(request.id)}>
+                    Send rejection
+                  </button>
+                </label>
+              ) : null}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function StudioPhotoList({
   photos,
   busy = false,
@@ -347,7 +534,7 @@ export function StudioPhotoList({
   return (
     <div
       ref={setWallElement}
-      className="photo-grid client-photo-grid photo-wall"
+      className="photo-grid client-photo-grid photo-wall studio-photo-list"
     >
       {distributeIntoColumns(photos, wallColumns, (photo) =>
         photo.thumbnail &&
@@ -371,7 +558,12 @@ export function StudioPhotoList({
                 : "4 / 3";
             const isReady = photo.status === "active" || !photo.status;
             return (
-              <article key={photo.photoId} className="photo-card panel">
+              <article
+                key={photo.photoId}
+                className={`photo-card panel ${
+                  photo.hiddenFromClient ? "is-hidden-from-client" : ""
+                }`}
+              >
                 {photo.thumbnail && isReady ? (
                   <button
                     type="button"
@@ -408,7 +600,9 @@ export function StudioPhotoList({
                 <div className="photo-meta">
                   <strong>{photo.filename}</strong>
                   <small>
-                    {photo.status === "failed"
+                    {photo.hiddenFromClient
+                      ? "Hidden from client"
+                      : photo.status === "failed"
                       ? "Failed"
                       : photo.status === "processing"
                         ? "Processing"

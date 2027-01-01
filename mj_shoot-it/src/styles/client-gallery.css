@@ -592,23 +592,6 @@ dialog.viewer-backdrop {
   background: transparent;
   border: 0;
 }
-<<<<<<< HEAD
-
-.studio-library .gallery-card-grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
-  align-items: stretch;
-  gap: clamp(var(--space-6), 2.5vw, var(--space-8));
-  margin-top: var(--space-6);
-}
-
-.studio-library .gallery-library-card {
-  display: grid;
-  min-height: 240px;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto 1fr auto;
-  gap: var(--space-4);
-  padding: clamp(var(--space-5), 2.4vw, 30px);
-=======
 .client-pswp-messages {
   position: absolute;
   left: 50%;
@@ -620,7 +603,6 @@ dialog.viewer-backdrop {
   max-height: 55dvh;
   overflow-y: auto;
   pointer-events: none;
->>>>>>> 78dd8c6 (feat(ui): PhotoSwipe viewer for the client gallery (replaces darkroom dialog))
 }
 .client-pswp-messages > * {
   pointer-events: auto;

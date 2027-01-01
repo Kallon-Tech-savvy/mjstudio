@@ -298,6 +298,18 @@ export class DeliveryService {
             AND EXISTS (SELECT 1 FROM photo_assets pa WHERE pa.photo_id = p.id
               AND pa.type = 'thumbnail' AND pa.state = 'current' AND pa.upload_status = 'uploaded'
               AND pa.processing_status = 'ready')
+          AND (
+            NOT EXISTS (
+              SELECT 1 FROM gallery_current_selections cs
+              WHERE cs.gallery_id = p.gallery_id AND cs.approved_at IS NOT NULL
+            )
+            OR EXISTS (
+              SELECT 1 FROM gallery_current_selections cs
+              JOIN gallery_selection_items si ON si.gallery_selection_id = cs.selection_id
+              WHERE cs.gallery_id = p.gallery_id AND cs.approved_at IS NOT NULL
+                AND si.photo_id = p.id AND si.selected = TRUE
+            )
+          )
           ORDER BY p.position, p.id`,
         [galleryId],
       );

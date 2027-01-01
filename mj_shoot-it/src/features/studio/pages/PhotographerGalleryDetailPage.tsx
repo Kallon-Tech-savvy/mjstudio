@@ -24,11 +24,14 @@ import { useViewerGestures } from "@/features/client-gallery/viewer-gestures";
 import {
   StudioDeliverySection,
   StudioFeedbackReview,
+  StudioEditingRequestReview,
   StudioPhotoList,
   StudioSelectionReview,
 } from "@/features/studio/components/GalleryWorkspaceSections";
 import {
   ApiError,
+  approveStudioEditingRequest,
+  approveStudioSelection,
   type ClientRecord,
   completePhotoUpload,
   createGalleryAccess,
@@ -36,12 +39,14 @@ import {
   type EmailedClientInvitation,
   emailClientInvitation,
   type GalleryAccessCredentials,
+  type EditingRequestRecord,
   getClient,
   getGallery,
   getGalleryAccess,
   getPhotographerMe,
   getStudioDelivery,
   getStudioPhotoStatus,
+  listStudioEditingRequests,
   listGalleryPhotos,
   listSelectedPhotos,
   listStudioFeedback,
@@ -51,6 +56,8 @@ import {
   recordClientLinkShare,
   releaseStudioDelivery,
   resetGalleryAccess,
+  rejectStudioEditingRequest,
+  sendBackStudioSelection,
   type ShareChannel,
   type StudioDeliveryDetails,
   type StudioFeedback,
@@ -334,6 +341,7 @@ function PhotographerGalleryWorkspace() {
   const photoLibraryLock = useRef(false);
   const [selection, setSelection] = useState<StudioSelectedPhoto[]>([]);
   const [feedback, setFeedback] = useState<StudioFeedback[]>([]);
+  const [editingRequests, setEditingRequests] = useState<EditingRequestRecord[]>([]);
   const [feedbackRefreshing, setFeedbackRefreshing] = useState(false);
   const [feedbackRefreshError, setFeedbackRefreshError] = useState("");
   const [feedbackRefreshStatus, setFeedbackRefreshStatus] = useState("");
@@ -412,10 +420,80 @@ function PhotographerGalleryWorkspace() {
   });
   const [delivery, setDelivery] = useState<StudioDeliveryDetails | null>(null);
   const [isProcessingDelivery, setIsProcessingDelivery] = useState(false);
+  const [selectionActionBusy, setSelectionActionBusy] = useState(false);
   const [deliveryAction, setDeliveryAction] = useState<
     "prepare" | "release" | null
   >(null);
   const [isRefreshingDelivery, setIsRefreshingDelivery] = useState(false);
+
+  const handleApproveSelection = async () => {
+    if (!galleryId || selectionActionBusy) return;
+    setSelectionActionBusy(true);
+    setError("");
+    try {
+      await approveStudioSelection(galleryId);
+      setGallery((current) =>
+        current ? { ...current, selectionStatus: "approved" } : current,
+      );
+    } catch (caughtError) {
+      setError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "The selection could not be approved.",
+      );
+      throw caughtError;
+    } finally {
+      setSelectionActionBusy(false);
+    }
+  };
+
+  const handleSendBackSelection = async (reason: string) => {
+    if (!galleryId || selectionActionBusy) return;
+    setSelectionActionBusy(true);
+    setError("");
+    try {
+      await sendBackStudioSelection(galleryId, reason);
+      setGallery((current) =>
+        current ? { ...current, selectionStatus: "sent_back" } : current,
+      );
+    } catch (caughtError) {
+      setError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "The selection could not be sent back.",
+      );
+      throw caughtError;
+    } finally {
+      setSelectionActionBusy(false);
+    }
+  };
+
+  const handleApproveEditingRequest = async (requestId: string) => {
+    if (!galleryId) return;
+    const updated = await approveStudioEditingRequest(galleryId, requestId);
+    setEditingRequests((current) =>
+      current.map((request) =>
+        request.id === requestId ? { ...request, ...updated } : request,
+      ),
+    );
+  };
+
+  const handleRejectEditingRequest = async (
+    requestId: string,
+    reason: string,
+  ) => {
+    if (!galleryId) return;
+    const updated = await rejectStudioEditingRequest(
+      galleryId,
+      requestId,
+      reason,
+    );
+    setEditingRequests((current) =>
+      current.map((request) =>
+        request.id === requestId ? { ...request, ...updated } : request,
+      ),
+    );
+  };
   const [deliveryRefreshError, setDeliveryRefreshError] = useState("");
   const refreshDeliveryStatus = async () => {
     if (!galleryId) return false;
@@ -1079,6 +1157,7 @@ function PhotographerGalleryWorkspace() {
             photoResponse,
             selectionResponse,
             feedbackResponse,
+            editingRequestsResponse,
             deliveryResponse,
             accessResult,
           ] = await Promise.all([
@@ -1086,6 +1165,7 @@ function PhotographerGalleryWorkspace() {
             listGalleryPhotos(galleryId, 1, STUDIO_PHOTO_PAGE_SIZE),
             listSelectedPhotos(galleryId),
             listStudioFeedback(galleryId),
+            listStudioEditingRequests(galleryId),
             getStudioDelivery(galleryId).catch((err: unknown) => {
               if (err instanceof ApiError && err.status === 404) return null;
               throw err;
@@ -1130,6 +1210,7 @@ function PhotographerGalleryWorkspace() {
           setGalleryPhotoCount(photoResponse.total);
           setSelection(selectionResponse);
           setFeedback(feedbackResponse);
+          setEditingRequests(editingRequestsResponse);
           setDelivery(deliveryResponse);
           if ("items" in accessResult) {
             const now = Date.now();
@@ -2055,6 +2136,9 @@ function PhotographerGalleryWorkspace() {
               submittedAt={gallery.selectionSubmittedAt}
               selection={selection}
               onSelect={setSelectedPhotoIndex}
+              onApprove={handleApproveSelection}
+              onSendBack={handleSendBackSelection}
+              isBusy={selectionActionBusy}
             />
           </div>
         ) : null}
@@ -2092,6 +2176,12 @@ function PhotographerGalleryWorkspace() {
             status={feedbackRefreshStatus}
           />
         </div>
+
+        <StudioEditingRequestReview
+          requests={editingRequests}
+          onApprove={handleApproveEditingRequest}
+          onReject={handleRejectEditingRequest}
+        />
 
         <section
           id="gallery-admin"

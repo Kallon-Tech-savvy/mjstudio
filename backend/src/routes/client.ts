@@ -10,6 +10,10 @@ import { NotFoundError } from '../errors.js';
 const accessSchema = z.object({ secret: z.string().min(32).max(256), pin: z.string().regex(/^\d{6}$/) }).strict();
 const selectionSchema = z.object({ selected: z.boolean() }).strict();
 const feedbackSchema = z.object({ message: z.string().trim().min(1).max(5000) }).strict();
+const editingRequestSchema = z.object({
+  message: z.string().trim().min(1).max(5000),
+  requestType: z.enum(['note', 'review', 'retouch']).optional(),
+}).strict();
 
 export function clientRouter(services: ApplicationServices) {
   const router = Router();
@@ -122,6 +126,27 @@ export function clientRouter(services: ApplicationServices) {
   router.post('/galleries/:galleryId/photos/:photoId/feedback', auth, async (req: AuthenticatedRequest, res, next) => {
     try { const { galleryId } = parseInput(galleryParamSchema, req.params); const { photoId } = parseInput(photoParamSchema, req.params); requireJsonBody(req.body); const { message, requestType } = parseInput(feedbackSchema.extend({ requestType: z.enum(['note', 'review', 'retouch']).optional() }), req.body, 'INVALID_FEEDBACK'); await services.rateLimits.assertAllowed(`feedback:${req.client!.clientSessionId}:${req.ip}`, 'feedback'); await services.clientSessions.assertGallery(req.client!, galleryId); res.status(201).json(successEnvelope(await services.feedback.createPhotoFeedback(req.client!, photoId, message, requestType))); }
     catch (error) { next(error); }
+  });
+
+  router.post('/galleries/:galleryId/photos/:photoId/editing-requests', auth, async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const { galleryId } = parseInput(galleryParamSchema, req.params);
+      const { photoId } = parseInput(photoParamSchema, req.params);
+      requireJsonBody(req.body);
+      const input = parseInput(editingRequestSchema, req.body, 'INVALID_EDITING_REQUEST');
+      await services.clientSessions.assertGallery(req.client!, galleryId);
+      res.status(201).json(successEnvelope(await services.editingRequests.submit(
+        req.client!, photoId, input.message, input.requestType ?? 'retouch',
+      )));
+    } catch (error) { next(error); }
+  });
+
+  router.get('/galleries/:galleryId/editing-requests', auth, async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const { galleryId } = parseInput(galleryParamSchema, req.params);
+      await services.clientSessions.assertGallery(req.client!, galleryId);
+      res.json(collectionEnvelope(await services.editingRequests.listForClient(req.client!, galleryId)));
+    } catch (error) { next(error); }
   });
 
   router.get('/galleries/:galleryId/portfolio-consent', auth, async (req: AuthenticatedRequest, res, next) => {

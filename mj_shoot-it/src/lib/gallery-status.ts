@@ -20,6 +20,10 @@ export function galleryStatus(
 ): GalleryStatus {
   if (gallery.deliveredAt)
     return { label: "Released", turn: "client", tone: "success" };
+  if (gallery.selectionStatus === "approved")
+    return { label: "Editing", turn: "photographer", tone: "warning" };
+  if (gallery.selectionStatus === "sent_back")
+    return { label: "Needs your revision", turn: "client", tone: "neutral" };
   if (gallery.selectionStatus === "submitted")
     return { label: "Picks received", turn: "photographer", tone: "warning" };
   if (gallery.status === "published")

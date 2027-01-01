@@ -132,7 +132,9 @@ export class CatalogService {
                 g.published_at AS "publishedAt", g.created_at AS "createdAt",
                 dl.released_at AS "deliveredAt",
                 c.name AS "clientName",
-                ga.selection_status AS "selectionStatus",
+                CASE WHEN ga.approved_at IS NOT NULL THEN 'approved'
+                     WHEN ga.sent_back_at IS NOT NULL THEN 'sent_back'
+                     ELSE ga.selection_status END AS "selectionStatus",
                 ga.selection_submitted_at AS "selectionSubmittedAt",
                 COALESCE(ga.selected_count, 0)::int AS "selectedCount"
            FROM galleries g
@@ -142,6 +144,8 @@ export class CatalogService {
            LEFT JOIN LATERAL (
   SELECT cs.status AS selection_status,
          cs.submitted_at AS selection_submitted_at,
+         cs.approved_at,
+         cs.sent_back_at,
          (SELECT COUNT(*)::int FROM gallery_selection_items si
            WHERE si.gallery_selection_id = cs.selection_id AND si.selected = TRUE) AS selected_count
     FROM gallery_current_selections cs
@@ -179,11 +183,24 @@ export class CatalogService {
                 thumb.height AS "thumbnailHeight", thumb.mime_type AS "thumbnailMimeType",
                 prev.storage_key AS "previewStorageKey", prev.width AS "previewWidth",
                 prev.height AS "previewHeight", prev.mime_type AS "previewMimeType"
+                ,
+                CASE WHEN sel.approved_at IS NOT NULL
+                  AND NOT EXISTS (
+                    SELECT 1 FROM gallery_selection_items si
+                    WHERE si.gallery_selection_id = sel.selection_id
+                      AND si.photo_id = p.id AND si.selected = TRUE
+                  )
+                  THEN TRUE ELSE FALSE END AS "hiddenFromClient"
            FROM photos p
            LEFT JOIN photo_assets thumb ON thumb.photo_id = p.id AND thumb.type = 'thumbnail' AND thumb.state = 'current'
              AND thumb.upload_status = 'uploaded' AND thumb.processing_status = 'ready'
            LEFT JOIN photo_assets prev ON prev.photo_id = p.id AND prev.type = 'preview' AND prev.state = 'current'
              AND prev.upload_status = 'uploaded' AND prev.processing_status = 'ready'
+           LEFT JOIN LATERAL (
+             SELECT cs.approved_at, cs.selection_id
+               FROM gallery_current_selections cs
+              WHERE cs.gallery_id = p.gallery_id
+           ) sel ON TRUE
           WHERE p.gallery_id = $1 AND p.deleted_at IS NULL
             AND strpos(lower(p.filename), lower($4)) > 0 AND ($5 = 'all' OR p.status = $5)
             AND ($6 = 'all' OR (
@@ -211,6 +228,7 @@ export class CatalogService {
         status: item.status,
         position: item.position,
         createdAt: item.createdAt,
+        hiddenFromClient: item.hiddenFromClient,
       };
       if (!this.photoRepresentations) return base;
       const [thumbnail, preview] = await Promise.all([
@@ -324,6 +342,18 @@ export class CatalogService {
               WHERE released.gallery_id = p.gallery_id AND released.released_at IS NOT NULL
                 AND delivered.photo_id = p.id AND delivered.status = 'ready')
           )
+          AND (
+            NOT EXISTS (
+              SELECT 1 FROM gallery_current_selections cs
+              WHERE cs.gallery_id = p.gallery_id AND cs.approved_at IS NOT NULL
+            )
+            OR EXISTS (
+              SELECT 1 FROM gallery_current_selections cs
+              JOIN gallery_selection_items si ON si.gallery_selection_id = cs.selection_id
+              WHERE cs.gallery_id = p.gallery_id AND cs.approved_at IS NOT NULL
+                AND si.photo_id = p.id AND si.selected = TRUE
+            )
+          )
           AND EXISTS (
             SELECT 1 FROM client_sessions cs
             JOIN gallery_access ga ON ga.id = cs.gallery_access_id
@@ -379,6 +409,18 @@ export class CatalogService {
               WHERE released.gallery_id = p.gallery_id AND released.released_at IS NOT NULL
                 AND delivered.photo_id = p.id AND delivered.status = 'ready')
           )
+          AND (
+            NOT EXISTS (
+              SELECT 1 FROM gallery_current_selections cs
+              WHERE cs.gallery_id = p.gallery_id AND cs.approved_at IS NOT NULL
+            )
+            OR EXISTS (
+              SELECT 1 FROM gallery_current_selections cs
+              JOIN gallery_selection_items si ON si.gallery_selection_id = cs.selection_id
+              WHERE cs.gallery_id = p.gallery_id AND cs.approved_at IS NOT NULL
+                AND si.photo_id = p.id AND si.selected = TRUE
+            )
+          )
             AND EXISTS (SELECT 1 FROM client_sessions cs JOIN gallery_access ga ON ga.id = cs.gallery_access_id
               JOIN galleries g ON g.id = ga.gallery_id
               WHERE cs.id = $4 AND ga.id = $5 AND ga.gallery_id = p.gallery_id AND cs.revoked_at IS NULL AND ga.revoked_at IS NULL
@@ -395,6 +437,18 @@ export class CatalogService {
               JOIN gallery_delivery_items delivered ON delivered.delivery_id = released.id
               WHERE released.gallery_id = p.gallery_id AND released.released_at IS NOT NULL
                 AND delivered.photo_id = p.id AND delivered.status = 'ready')
+          )
+          AND (
+            NOT EXISTS (
+              SELECT 1 FROM gallery_current_selections cs
+              WHERE cs.gallery_id = p.gallery_id AND cs.approved_at IS NOT NULL
+            )
+            OR EXISTS (
+              SELECT 1 FROM gallery_current_selections cs
+              JOIN gallery_selection_items si ON si.gallery_selection_id = cs.selection_id
+              WHERE cs.gallery_id = p.gallery_id AND cs.approved_at IS NOT NULL
+                AND si.photo_id = p.id AND si.selected = TRUE
+            )
           )
           AND EXISTS (SELECT 1 FROM client_sessions cs JOIN gallery_access ga ON ga.id = cs.gallery_access_id
             JOIN galleries g ON g.id = ga.gallery_id

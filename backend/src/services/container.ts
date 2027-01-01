@@ -22,6 +22,7 @@ import { ReferralService } from './referral-service.js';
 import { accountEmail } from './account-identity.js';
 import { ProjectService } from './project-service.js';
 import { SignupApprovalService } from './signup-approval-service.js';
+import { EditingRequestService } from './editing-request-service.js';
 
 export type ApplicationServices = {
   auth: PhotographerAuthService;
@@ -32,6 +33,7 @@ export type ApplicationServices = {
   galleryAccess: GalleryAccessService;
   clientSessions: ClientSessionService;
   selections: SelectionService;
+  editingRequests: EditingRequestService;
   recommendations: RecommendationService;
   downloads: DownloadService;
   feedback: FeedbackService;
@@ -75,6 +77,7 @@ export function createApplicationServices(providers: ServiceProviders): Applicat
     galleryAccess: new GalleryAccessService(providers.database, providers.accessDelivery, undefined, providers.accountEmail),
     clientSessions: new ClientSessionService(providers.database, providers.pinAttemptLimiter),
     selections: new SelectionService(providers.database),
+    editingRequests: new EditingRequestService(providers.database),
     recommendations: new RecommendationService(providers.database),
     downloads: new DownloadService(providers.database, providers.photoStorage, undefined, new JobService(providers.database)),
     feedback: new FeedbackService(providers.database),
@@ -105,7 +108,8 @@ export function unavailableServices(): ApplicationServices {
     photos: { create: unavailable, get: unavailable, update: unavailable, delete: unavailable, reorder: unavailable, uploadComplete: unavailable, list: unavailable, resolveGalleryId: unavailable } as unknown as PhotoService,
     galleryAccess: { create: unavailable, get: unavailable, reset: unavailable, revoke: unavailable, revokeAllForStudio: unavailable, resend: unavailable, history: unavailable, downloadSummary: unavailable, downloadHistory: unavailable, recordShare: unavailable } as unknown as GalleryAccessService,
     clientSessions: { create: unavailable, resolve: unavailable, revoke: unavailable } as unknown as ClientSessionService,
-    selections: { setSelection: unavailable, getSelections: unavailable, getSelection: unavailable, submitSelection: unavailable } as unknown as SelectionService,
+    selections: { setSelection: unavailable, getSelections: unavailable, getSelection: unavailable, submitSelection: unavailable, reopenSelection: unavailable, approveSelection: unavailable, sendBackSelection: unavailable } as unknown as SelectionService,
+    editingRequests: { submit: unavailable, listForStudio: unavailable, listForClient: unavailable, approve: unavailable, reject: unavailable, complete: unavailable } as unknown as EditingRequestService,
     recommendations: { recommend: unavailable, unrecommend: unavailable, list: unavailable } as unknown as RecommendationService,
     downloads: { create: unavailable } as unknown as DownloadService,
     feedback: { createGalleryFeedback: unavailable, createPhotoFeedback: unavailable, listForStudio: unavailable } as unknown as FeedbackService,

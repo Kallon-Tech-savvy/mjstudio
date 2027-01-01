@@ -62,7 +62,7 @@ export type GalleryRecord = {
   name: string;
   status?: string;
   publishState?: string;
-  selectionStatus?: "draft" | "submitted" | null;
+  selectionStatus?: "draft" | "submitted" | "approved" | "sent_back" | null;
   selectionSubmittedAt?: string | null;
   selectedCount?: number;
   deliveredAt?: string | null;
@@ -188,6 +188,23 @@ export type StudioFeedback = {
   createdAt: string;
 };
 
+export type EditingRequestRecord = {
+  id: string;
+  galleryId?: string;
+  photoId: string;
+  position?: number | null;
+  filename?: string | null;
+  requestType: "note" | "review" | "retouch";
+  message: string;
+  status: "submitted" | "approved" | "rejected" | "completed";
+  decisionNote?: string | null;
+  decidedAt?: string | null;
+  completedAt?: string | null;
+  resultVersionId?: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type StudioSelectedPhoto = {
   photoId: string;
   position: number;
@@ -207,6 +224,7 @@ export type PhotoRecord = {
   position?: number;
   thumbnail?: PhotoRepresentation;
   preview?: PhotoRepresentation;
+  hiddenFromClient?: boolean;
   [key: string]: unknown;
 };
 
@@ -225,17 +243,19 @@ export type StudioSelectionPhoto = {
 
 export type StudioSelection = {
   id: string | null;
-  status: "draft" | "submitted" | null;
+  status: "draft" | "submitted" | "approved" | "sent_back" | null;
   submittedAt: string | null;
   items: StudioSelectionPhoto[];
 };
 
 export type ClientSelection = {
   id: string;
-  status: "draft" | "submitted";
+  status: "draft" | "submitted" | "sent_back";
   submittedAt?: string | null;
   voterCount?: number;
   approvedAt?: string | null;
+  sentBackAt?: string | null;
+  sentBackReason?: string | null;
   selectionLimit?: number | null;
   createdAt: string;
   updatedAt: string;
@@ -1282,6 +1302,35 @@ export async function reopenSelection(galleryId: string): Promise<{
   );
 }
 
+export async function approveStudioSelection(
+  galleryId: string,
+): Promise<{ id: string; status: "approved"; approvedAt: string }> {
+  return apiRequest<{ id: string; status: "approved"; approvedAt: string }>(
+    `/galleries/${galleryId}/selection/approve`,
+    { method: "POST" },
+  );
+}
+
+export async function sendBackStudioSelection(
+  galleryId: string,
+  reason: string,
+): Promise<{
+  id: string;
+  status: "sent_back";
+  sentBackAt: string;
+  reason: string;
+}> {
+  return apiRequest<{
+    id: string;
+    status: "sent_back";
+    sentBackAt: string;
+    reason: string;
+  }>(`/galleries/${galleryId}/selection/send-back`, {
+    method: "POST",
+    body: JSON.stringify({ reason }),
+  });
+}
+
 export async function createDownload(
   galleryId: string,
   photoId: string,
@@ -1318,6 +1367,61 @@ export async function createPhotoFeedback(
     {
       method: "POST",
       body: JSON.stringify({ message, requestType }),
+    },
+  );
+}
+
+export async function createEditingRequest(
+  galleryId: string,
+  photoId: string,
+  message: string,
+  requestType: "note" | "review" | "retouch" = "retouch",
+): Promise<EditingRequestRecord> {
+  return apiRequest<EditingRequestRecord>(
+    `/client/galleries/${galleryId}/photos/${photoId}/editing-requests`,
+    {
+      method: "POST",
+      body: JSON.stringify({ message, requestType }),
+    },
+  );
+}
+
+export async function listClientEditingRequests(
+  galleryId: string,
+): Promise<EditingRequestRecord[]> {
+  return apiRequest<EditingRequestRecord[]>(
+    `/client/galleries/${galleryId}/editing-requests`,
+  );
+}
+
+export async function listStudioEditingRequests(
+  galleryId: string,
+): Promise<EditingRequestRecord[]> {
+  return apiRequest<EditingRequestRecord[]>(
+    `/galleries/${galleryId}/editing-requests`,
+  );
+}
+
+export async function approveStudioEditingRequest(
+  galleryId: string,
+  requestId: string,
+): Promise<EditingRequestRecord> {
+  return apiRequest<EditingRequestRecord>(
+    `/galleries/${galleryId}/editing-requests/${requestId}/approve`,
+    { method: "POST" },
+  );
+}
+
+export async function rejectStudioEditingRequest(
+  galleryId: string,
+  requestId: string,
+  reason: string,
+): Promise<EditingRequestRecord> {
+  return apiRequest<EditingRequestRecord>(
+    `/galleries/${galleryId}/editing-requests/${requestId}/reject`,
+    {
+      method: "POST",
+      body: JSON.stringify({ reason }),
     },
   );
 }

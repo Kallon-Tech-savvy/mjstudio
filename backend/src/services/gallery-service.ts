@@ -114,7 +114,9 @@ export class GalleryService {
               g.watermark_enabled AS "watermarkEnabled", g.selection_limit AS "selectionLimit",
               g.expires_at AS "expiresAt", g.published_at AS "publishedAt", g.archived_at AS "archivedAt",
               c.name AS "clientName",
-              ga.selection_status AS "selectionStatus",
+              CASE WHEN ga.approved_at IS NOT NULL THEN 'approved'
+                   WHEN ga.sent_back_at IS NOT NULL THEN 'sent_back'
+                   ELSE ga.selection_status END AS "selectionStatus",
               ga.selection_submitted_at AS "selectionSubmittedAt",
               COALESCE(ga.selected_count, 0)::int AS "selectedCount"
          FROM galleries g
@@ -123,6 +125,8 @@ export class GalleryService {
 LEFT JOIN LATERAL (
   SELECT cs.status AS selection_status,
          cs.submitted_at AS selection_submitted_at,
+         cs.approved_at,
+         cs.sent_back_at,
          (SELECT COUNT(*)::int FROM gallery_selection_items si
            WHERE si.gallery_selection_id = cs.selection_id AND si.selected = TRUE) AS selected_count
     FROM gallery_current_selections cs

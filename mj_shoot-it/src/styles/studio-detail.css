@@ -108,3 +108,6 @@
   inline-size: 1.25rem;
   block-size: 1.25rem;
 }
+.studio-photo-list .is-hidden-from-client {
+  opacity: 0.65;
+}

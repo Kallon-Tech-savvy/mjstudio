@@ -46,6 +46,7 @@ import {
   type ClientSelection,
   createGalleryFeedback,
   createPhotoFeedback,
+  createEditingRequest,
   getClientDelivery,
   getClientGallery,
   getClientPhoto,
@@ -498,12 +499,16 @@ function ClientPhotoViewer({
     setFeedbackError("");
 
     try {
-      await createPhotoFeedback(
-        galleryId,
-        photoId,
-        feedback.trim(),
-        requestType,
-      );
+      if (requestType === "retouch") {
+        await createEditingRequest(galleryId, photoId, feedback.trim(), "retouch");
+      } else {
+        await createPhotoFeedback(
+          galleryId,
+          photoId,
+          feedback.trim(),
+          requestType,
+        );
+      }
       onFeedbackChange("");
       setIsFeedbackOpen(false);
       noteFeedback.confirm(
@@ -813,6 +818,8 @@ function ClientSelectionReviewPage() {
     useState<ClientSelection["status"]>("draft");
   const [selectionLimit, setSelectionLimit] = useState<number | null>(null);
   const [selectionApproved, setSelectionApproved] = useState(false);
+  const [selectionSentBackReason, setSelectionSentBackReason] =
+    useState<string | null>(null);
   const [deliveryIsReleased, setDeliveryIsReleased] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -854,6 +861,9 @@ function ClientSelectionReviewPage() {
           setSelectionStatus(selectionResponse.status);
           setSelectionLimit(selectionResponse.selectionLimit ?? null);
           setSelectionApproved(Boolean(selectionResponse.approvedAt));
+          setSelectionSentBackReason(
+            selectionResponse.sentBackReason ?? null,
+          );
           setDeliveryIsReleased(Boolean(deliveryResponse?.isReleased));
         } catch (caughtError) {
           if (isCurrent())
@@ -1038,7 +1048,11 @@ function ClientSelectionReviewPage() {
             <p className="eyebrow">Your shortlist</p>
             <h1>{galleryName}</h1>
             <p className="gallery-intro">
-              {selectionStatus === "submitted"
+              {selectionStatus === "sent_back"
+                ? selectionSentBackReason
+                  ? `Your photographer sent your picks back: ${selectionSentBackReason}`
+                  : "Your photographer sent your picks back. Revise your choices and send them again."
+                : selectionStatus === "submitted"
                 ? selectionApproved
                   ? "Your photographer approved your choices. Talk to your photographer if you need to change them."
                   : "Your choices have been sent. You can change them until your photographer approves."
@@ -1195,12 +1209,17 @@ function ClientSelectionReviewPage() {
                 </p>
               ) : (
                 <p className="muted">
-                  {selectionStatus === "submitted"
+                  {selectionStatus === "sent_back"
+                    ? selectionSentBackReason
+                      ? `Your photographer sent your picks back: ${selectionSentBackReason}`
+                      : "Your photographer sent your picks back."
+                    : selectionStatus === "submitted"
                     ? "Sent. You can still change your choices until your photographer approves them."
                     : "Check your favourites before you send. You can change them until your photographer approves."}
                 </p>
               )}
-              {selectionStatus === "submitted" && !selectionApproved ? (
+              {(selectionStatus === "submitted" && !selectionApproved) ||
+              selectionStatus === "sent_back" ? (
                 <button
                   type="button"
                   className="secondary-button"
@@ -1213,7 +1232,7 @@ function ClientSelectionReviewPage() {
                   <span className="visually-hidden">Change my choices</span>
                 </button>
               ) : null}
-              {selectionStatus === "submitted" ? null : (
+              {selectionStatus === "draft" ? (
                 <button
                   type="button"
                   className="primary-button"
@@ -1231,7 +1250,7 @@ function ClientSelectionReviewPage() {
                     {isSubmitting ? "Sending…" : "Send to photographer"}
                   </span>
                 </button>
-              )}
+              ) : null}
             </>
           )}
         </div>
@@ -1833,6 +1852,8 @@ function ClientGalleryWorkspace() {
     useState<ClientSelection["status"]>("draft");
   const [selectionLimit, setSelectionLimit] = useState<number | null>(null);
   const [selectionApproved, setSelectionApproved] = useState(false);
+  const [selectionSentBackReason, setSelectionSentBackReason] =
+    useState<string | null>(null);
   const [reopening, setReopening] = useState(false);
 
   const [loading, setLoading] = useState(true);
@@ -1878,6 +1899,9 @@ function ClientGalleryWorkspace() {
           setSelectionStatus(selectionResponse.status);
           setSelectionLimit(selectionResponse.selectionLimit ?? null);
           setSelectionApproved(Boolean(selectionResponse.approvedAt));
+          setSelectionSentBackReason(
+            selectionResponse.sentBackReason ?? null,
+          );
         } catch (caughtError) {
           if (isCurrent())
             setLoadError(
@@ -2838,7 +2862,11 @@ function ClientGalleryWorkspace() {
                 ? "Saving your choice…"
                 : error
                   ? "A change could not be saved. Check the message above."
-                  : selectionStatus === "submitted"
+                  : selectionStatus === "sent_back"
+                    ? selectionSentBackReason
+                      ? `Your photographer sent your picks back: ${selectionSentBackReason}`
+                      : "Your photographer sent your picks back."
+                    : selectionStatus === "submitted"
                     ? selectionApproved
                       ? "Your photographer approved your selection."
                       : "Sent to your photographer."
@@ -2870,7 +2898,8 @@ function ClientGalleryWorkspace() {
                 </span>
                 <span className="visually-hidden">Review selection</span>
               </Link>
-              {selectionStatus === "submitted" && !selectionApproved ? (
+              {(selectionStatus === "submitted" && !selectionApproved) ||
+              selectionStatus === "sent_back" ? (
                 <button
                   type="button"
                   className="secondary-button"
@@ -2885,7 +2914,7 @@ function ClientGalleryWorkspace() {
               ) : null}
               {selectionEnabled &&
               !selectionFinalLocked &&
-              selectionStatus !== "submitted" ? (
+              selectionStatus === "draft" ? (
                 <button
                   type="button"
                   className="primary-button"
