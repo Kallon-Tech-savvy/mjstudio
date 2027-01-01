@@ -23,6 +23,7 @@ import {
   photographerLogout,
   selectPhotographerStudio,
 } from "@/lib/api";
+import { galleryStatus } from "@/lib/gallery-status";
 import { hasStudioManagerAccess } from "@/lib/studio-roles";
 
 const howItWorks = [
@@ -566,22 +567,8 @@ function PhotographerDashboardPage() {
               <li key={gallery.galleryId} className="list-row">
                 <div>
                   <strong>{gallery.name}</strong>
-                  <StatusBadge
-                    tone={
-                      gallery.selectionStatus === "submitted"
-                        ? "warning"
-                        : gallery.status === "published"
-                          ? "success"
-                          : "neutral"
-                    }
-                  >
-                    {gallery.deliveredAt
-                      ? "Delivered"
-                      : gallery.selectionStatus === "submitted"
-                        ? "Selection received"
-                        : gallery.status === "published"
-                          ? "Published"
-                          : "Draft"}
+                  <StatusBadge tone={galleryStatus(gallery).tone}>
+                    {galleryStatus(gallery).label}
                   </StatusBadge>
                 </div>
                 <Link

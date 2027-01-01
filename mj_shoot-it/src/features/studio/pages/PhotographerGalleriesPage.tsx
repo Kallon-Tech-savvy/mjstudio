@@ -14,6 +14,7 @@ import {
   type PhotographerUser,
 } from "@/lib/api";
 import type { GalleryFilters } from "@/lib/collection-filters";
+import { galleryStatus } from "@/lib/gallery-status";
 import { loadStudioClients } from "@/lib/load-studio-clients";
 import { hasStudioManagerAccess } from "@/lib/studio-roles";
 import { NewGalleryForm } from "../components/NewGalleryForm";
@@ -235,6 +236,7 @@ export default function PhotographerGalleriesPage() {
                   const received =
                     !delivered && gallery.selectionStatus === "submitted";
                   const published = gallery.status === "published";
+                  const status = galleryStatus(gallery);
                   return (
                     <li key={gallery.galleryId}>
                       <Link
@@ -250,24 +252,8 @@ export default function PhotographerGalleriesPage() {
                               : ""}
                           </p>
                         </div>
-                        <StatusBadge
-                          tone={
-                            delivered
-                              ? "success"
-                              : received
-                                ? "warning"
-                                : published
-                                  ? "success"
-                                  : "neutral"
-                          }
-                        >
-                          {delivered
-                            ? "Delivered"
-                            : received
-                              ? "Selection received"
-                              : published
-                                ? "Published"
-                                : "Draft"}
+                        <StatusBadge tone={status.tone}>
+                          {status.label}
                         </StatusBadge>
                         <span className="gallery-card-action">
                           {delivered
