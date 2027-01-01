@@ -23,7 +23,11 @@ export function BrandLogo({
       className={className ? `home-logo ${className}` : "home-logo"}
       aria-label={label}
     >
-      MJ <span>Shoot_it</span>
+      <img
+        src="/mj-shoot-it-logo.svg"
+        alt={BRAND_NAME}
+        className="brand-logo-img"
+      />
     </Link>
   );
 }

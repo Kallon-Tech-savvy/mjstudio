@@ -165,7 +165,7 @@ function ClientAccessPage() {
     <main className="auth-layout-shell client-access-shell">
       <aside className="auth-layout-visual" aria-hidden="true">
         <div className="brand-logo">
-          <img src="/mjstudio.jpg" alt="MJ Shoot_it" />
+          <img src="/mj-shoot-it-logo.svg" alt="MJ Shoot_it" />
         </div>
       </aside>
       <section
@@ -2376,7 +2376,7 @@ function ClientGalleryWorkspace() {
       <div className="client-gallery">
         <header className="gallery-header wall-header">
           <div className="brand-logo">
-            <img src="/mjstudio.jpg" alt="MJ Shoot_it" />
+            <img src="/mj-shoot-it-logo.svg" alt="MJ Shoot_it" />
             <h1>{galleryName}</h1>
           </div>
           <div className="wall-tools">

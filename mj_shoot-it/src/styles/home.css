@@ -14,12 +14,13 @@
 }
 .home-logo {
   display: inline-flex;
-  align-items: baseline;
-  gap: var(--space-1);
-  font: 700 1.625rem / 1 var(--font-display);
-  letter-spacing: -0.04em;
-  color: var(--color-earth);
+  align-items: center;
   text-decoration: none;
+}
+.brand-logo-img {
+  display: block;
+  height: 30px;
+  width: auto;
 }
 .home-logo span {
   font: 700 0.75rem / 1 var(--font-ui);
