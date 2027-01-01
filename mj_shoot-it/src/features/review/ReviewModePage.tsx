@@ -1,5 +1,6 @@
-import { ArrowUpRight, CheckCircle2, Clock3, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, CircleCheck, Clock3, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
+import { BrandLogo } from "@/components/BrandLogo";
 
 const liveCapabilities = [
   {
@@ -66,9 +67,7 @@ export default function ReviewModePage() {
   return (
     <main className="review-page">
       <header className="review-header">
-        <Link to="/" className="home-logo" aria-label="mjSTUDIO home">
-          mj<span>STUDIO</span>
-        </Link>
+        <BrandLogo label="MJ Shoot_it home" />
         <nav aria-label="Review navigation">
           <Link to="/photographer/login" className="home-nav-link">
             Studio sign in
@@ -83,7 +82,7 @@ export default function ReviewModePage() {
         <p className="eyebrow">Product walkthrough · Review mode</p>
         <h1>See what works today. Know what comes next.</h1>
         <p className="review-lead">
-          A concise guide to MJ Studio’s current gallery workflow, access
+          A concise guide to MJ Shoot_it’s current gallery workflow, access
           boundaries and planned studio operations. This page uses no client
           records or private photographs.
         </p>
@@ -104,7 +103,7 @@ export default function ReviewModePage() {
             <h2 id="live-title">Working product capabilities</h2>
           </div>
           <span className="review-status">
-            <CheckCircle2 size={15} /> Live in the product
+            <CircleCheck size={15} /> Live in the product
           </span>
         </div>
         <div className="review-capability-grid">
@@ -167,7 +166,7 @@ export default function ReviewModePage() {
           areas.
         </p>
         <Link to="/" className="tiny-link">
-          Back to MJ Studio
+          Back to MJ Shoot_it
         </Link>
       </footer>
     </main>

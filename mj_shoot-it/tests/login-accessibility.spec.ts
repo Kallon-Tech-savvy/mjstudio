@@ -19,7 +19,7 @@ for (const width of [320, 1440]) {
       });
     });
     await page.goto("/photographer/login");
-    await expect(page).toHaveTitle("Sign in · MJ Studio");
+    await expect(page).toHaveTitle("Sign in · MJ Shoot_it");
     await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
     await page.getByLabel("Email", { exact: true }).fill("owner@example.test");
     await page

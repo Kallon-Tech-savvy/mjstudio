@@ -116,7 +116,7 @@ export default function AdminApplicationsPage() {
       <StudioShell>
         <section className="panel">
           <h1>Platform operators only</h1>
-          <p>This page is for the people who run MJ Studio.</p>
+          <p>This page is for the people who run MJ Shoot_it.</p>
           {error ? <p role="alert">{error}</p> : null}
           <Link to="/photographer/dashboard">Back to dashboard</Link>
         </section>

@@ -74,7 +74,7 @@ export default function ConfirmEmailPage() {
         ) : (
           <>
             <p>
-              Confirm that this address should be your MJ Studio sign-in. You
+              Confirm that this address should be your MJ Shoot_it sign-in. You
               need to be signed in to the account you are changing.
             </p>
             {error ? (
