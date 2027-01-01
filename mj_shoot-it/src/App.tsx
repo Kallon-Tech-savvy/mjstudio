@@ -25,6 +25,7 @@ import {
   selectPhotographerStudio,
 } from "@/lib/api";
 import { BRAND_NAME } from "@/lib/brand";
+import { galleryStatus } from "@/lib/gallery-status";
 import { hasStudioManagerAccess } from "@/lib/studio-roles";
 
 const howItWorks = [
