@@ -132,9 +132,18 @@ export class DeliveryService {
         );
       }
 
+      const unfinished = await client.query(
+        `SELECT 1 FROM photo_assets fa JOIN photos p ON p.id = fa.photo_id
+          WHERE p.gallery_id = $1 AND p.deleted_at IS NULL AND fa.type = 'final' AND fa.state = 'current' AND fa.upload_status <> 'uploaded'`,
+        [galleryId],
+      );
+      if (unfinished.rows.length > 0) {
+        throw new ValidationError('FINAL_UPLOAD_INCOMPLETE', 'A finished edit has not finished uploading. Upload it again, then prepare delivery.');
+      }
+
       // Fetch approved photos
       const approvedPhotosRes = await client.query(
-        `SELECT p.id AS photo_id, g.client_id, pa.id AS asset_id
+        `SELECT p.id AS photo_id, g.client_id, COALESCE(fa.id, pa.id) AS asset_id
            FROM gallery_current_selections cs
            JOIN gallery_selection_items si ON si.gallery_selection_id = cs.selection_id AND si.selected = TRUE
            JOIN photos p ON p.id = si.photo_id AND p.deleted_at IS NULL AND p.status = 'active'
@@ -142,6 +151,7 @@ export class DeliveryService {
            JOIN photo_assets pa ON pa.photo_id = p.id AND pa.type = 'original' AND pa.state = 'current'
              AND pa.upload_status = 'uploaded' AND pa.processing_status = 'not_required'
            JOIN gallery_proofing_reviews pr ON pr.gallery_id = p.gallery_id AND pr.photo_id = p.id AND pr.status = 'approved'
+           LEFT JOIN photo_assets fa ON fa.photo_id = p.id AND fa.type = 'final' AND fa.state = 'current' AND fa.upload_status = 'uploaded'
           WHERE cs.gallery_id = $1 AND cs.status = 'submitted'`,
         [galleryId],
       );
@@ -219,7 +229,7 @@ export class DeliveryService {
         `SELECT
            COUNT(*)::int AS item_count,
            COUNT(*) FILTER (WHERE di.status = 'ready' AND p.deleted_at IS NULL AND p.status = 'active'
-             AND pa.photo_id = p.id AND pa.type = 'original' AND pa.state = 'current'
+             AND pa.photo_id = p.id AND pa.type IN ('original', 'final') AND pa.state = 'current'
              AND pa.upload_status = 'uploaded' AND pa.processing_status = 'not_required')::int AS ready_item_count,
            COUNT(*) FILTER (WHERE pr.status = 'approved')::int AS approved_item_count
          FROM gallery_delivery_items di

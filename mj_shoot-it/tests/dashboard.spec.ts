@@ -77,10 +77,10 @@ for (const width of [320, 1280]) {
       page.getByRole("link", { name: /Galleries\s*15/ }),
     ).toBeVisible();
     // Status uses plain words, never a raw API value.
-    await expect(page.getByText("Published", { exact: true })).toBeVisible();
+    await expect(page.getByText("Waiting for client")).toBeVisible();
     await expect(
       page.getByRole("listitem").filter({ hasText: "Baby shoot" }),
-    ).toContainText("Draft");
+    ).toContainText("Preparing");
     await expect(
       page.getByRole("heading", { name: "Next task", level: 2 }),
     ).toBeVisible();

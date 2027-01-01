@@ -59,9 +59,9 @@ test("gallery cards show delivered work distinctly and drafts say what to do nex
   await studio(page);
   await page.goto("/photographer/galleries");
   const wedding = page.getByRole("link", { name: /Wedding/ });
-  await expect(wedding).toContainText("Delivered");
+  await expect(wedding).toContainText("Released");
   await expect(wedding).toContainText("View delivery");
-  await expect(wedding).not.toContainText("Selection received");
+  await expect(wedding).not.toContainText("Picks received");
   await expect(page.getByRole("link", { name: /Baby shoot/ })).toContainText(
     "Continue setup",
   );

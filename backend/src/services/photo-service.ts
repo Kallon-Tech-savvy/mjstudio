@@ -212,4 +212,62 @@ export class PhotoService {
     if (!result.verified) throw new ConflictError('UPLOAD_NOT_VERIFIED', 'Uploaded object could not be verified.');
     return { photoId, assetId: asset.id, status: result.status, asset: { id: asset.id, uploadStatus: 'uploaded', processingStatus: result.processingStatus }, jobId: result.jobId };
   }
+
+  /** Starts (or replaces) the finished edit of an approved, selected photo. */
+  async createFinal(actor: PhotographerContext, galleryId: string, photoId: string, input: { mimeType: string; fileSize?: number }) {
+    const membership = await resolveGalleryMembership(this.database, actor, galleryId);
+    ensureGalleryPermission(actor, membership, membership.galleryRole, 'photo.upload');
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/tiff'].includes(input.mimeType)) throw new ValidationError('INVALID_PHOTO_DATA', 'Upload the finished edit as JPEG, PNG, WebP or TIFF.');
+    const assetId = this.createId();
+    const storageKey = `studios/${actor.studioId}/galleries/${galleryId}/photos/${photoId}/final-${assetId}`;
+    const capability = await this.storage.createUploadCapability(storageKey, 600, input.mimeType);
+    await inTransaction(this.database, async (transaction) => {
+      await transaction.query('SELECT id FROM galleries WHERE id = $1 FOR UPDATE', [galleryId]);
+      const allowed = await transaction.query(
+        `SELECT 1 FROM photos p
+           JOIN gallery_proofing_reviews pr ON pr.gallery_id = p.gallery_id AND pr.photo_id = p.id AND pr.status = 'approved'
+           JOIN gallery_current_selections cs ON cs.gallery_id = p.gallery_id AND cs.status = 'submitted'
+           JOIN gallery_selection_items si ON si.gallery_selection_id = cs.selection_id AND si.photo_id = p.id AND si.selected = TRUE
+          WHERE p.id = $1 AND p.gallery_id = $2 AND p.deleted_at IS NULL
+            AND NOT EXISTS (SELECT 1 FROM gallery_deliveries d WHERE d.gallery_id = p.gallery_id AND d.released_at IS NOT NULL)`,
+        [photoId, galleryId]);
+      if (!allowed.rows[0]) throw new ConflictError('FINAL_NOT_ALLOWED', 'Approve this selected photo first. Delivered galleries cannot be changed.');
+      await transaction.query("UPDATE photo_assets SET state = 'superseded', updated_at = NOW() WHERE photo_id = $1 AND type = 'final' AND state = 'current'", [photoId]);
+      await transaction.query(
+        `INSERT INTO photo_assets (id, photo_id, type, state, storage_key, mime_type, file_size, upload_status, processing_status, upload_capability_expires_at)
+         VALUES ($1, $2, 'final', 'current', $3, $4, $5, 'pending', 'not_required', $6)`,
+        [assetId, photoId, storageKey, input.mimeType, input.fileSize ?? null, capability.expiresAt]);
+    });
+    return { assetId, upload: { method: capability.method ?? 'PUT', url: capability.url, headers: capability.headers, expiresAt: capability.expiresAt } };
+  }
+
+  async completeFinal(actor: PhotographerContext, galleryId: string, photoId: string) {
+    const membership = await resolveGalleryMembership(this.database, actor, galleryId);
+    ensureGalleryPermission(actor, membership, membership.galleryRole, 'photo.upload');
+    const found = await this.database.query<{ id: string; storage_key: string; source_id: string }>(
+      `SELECT pa.id, pa.storage_key, o.id AS source_id FROM photos p
+         JOIN photo_assets pa ON pa.photo_id = p.id AND pa.type = 'final' AND pa.state = 'current'
+         JOIN photo_assets o ON o.photo_id = p.id AND o.type = 'original' AND o.state = 'current'
+        WHERE p.id = $1 AND p.gallery_id = $2 AND p.deleted_at IS NULL`, [photoId, galleryId]);
+    const asset = found.rows[0];
+    if (!asset) throw new NotFoundError('PHOTO_NOT_FOUND', 'No finished edit is waiting for this photo.');
+    const verified = await this.storage.verifyObject(asset.storage_key);
+    if (!verified || !(verified.fileSize > 0)) throw new ConflictError('UPLOAD_NOT_VERIFIED', 'Uploaded object could not be verified.');
+    await inTransaction(this.database, async (transaction) => {
+      await transaction.query('SELECT id FROM galleries WHERE id = $1 FOR UPDATE', [galleryId]);
+      const updated = await transaction.query(
+        "UPDATE photo_assets SET upload_status = 'uploaded', mime_type = $2, file_size = $3, updated_at = NOW() WHERE id = $1 AND state = 'current' RETURNING id",
+        [asset.id, verified.mimeType, verified.fileSize]);
+      if (!updated.rows[0]) throw new ConflictError('UPLOAD_NOT_VERIFIED', 'A newer edit replaced this upload.');
+      // An already prepared delivery must pick up the edit, and clients need a fresh download copy.
+      await transaction.query(
+        `UPDATE gallery_delivery_items SET asset_id = $2, updated_at = NOW()
+          WHERE photo_id = $1 AND delivery_id IN (SELECT id FROM gallery_deliveries WHERE released_at IS NULL)`, [photoId, asset.id]);
+      await transaction.query("UPDATE photo_assets SET state = 'superseded', updated_at = NOW() WHERE photo_id = $1 AND type = 'download' AND state = 'current'", [photoId]);
+      await this.jobs.enqueueInTransaction(transaction, {
+        type: 'PROCESS_PHOTO_ASSETS', payload: { photoId, sourceAssetId: asset.source_id, only: 'download' }, dedupeKey: `final-download:${asset.id}`,
+      });
+    });
+    return { photoId, assetId: asset.id, uploadStatus: 'uploaded' };
+  }
 }
