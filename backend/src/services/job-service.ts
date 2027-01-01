@@ -5,7 +5,17 @@ import { inTransaction } from './service-common.js';
 import { NotFoundError } from '../errors.js';
 
 export const jobPayloadSchemas = {
-  PROCESS_PHOTO_ASSETS: z.object({ photoId: z.string().uuid(), sourceAssetId: z.string().uuid(), regenerate: z.boolean().optional(), only: z.literal('download').optional() }).strict(),
+  PROCESS_PHOTO_ASSETS: z.object({
+    photoId: z.string().uuid(),
+    sourceAssetId: z.string().uuid(),
+    regenerate: z.boolean().optional(),
+    only: z.enum(['download', 'revision']).optional(),
+    revisionVersionId: z.string().uuid().optional(),
+    editingRequestId: z.string().uuid().optional(),
+  }).strict().refine(
+    (value) => value.only !== 'revision' || Boolean(value.revisionVersionId && value.editingRequestId),
+    { message: 'Revision processing requires version and request IDs.' },
+  ),
   CLEANUP_PHOTO_ASSETS: z.object({ photoId: z.string().uuid() }).strict(),
   RECONCILE_PHOTO_ASSET: z.object({ assetId: z.string().uuid() }).strict(),
 } as const;
@@ -88,7 +98,10 @@ export class JobService implements JobQueue {
   private dedupeKey(type: JobType, payload: unknown) {
     const value = payload as Record<string, string>;
     switch (type) {
-      case 'PROCESS_PHOTO_ASSETS': return value.only ? `${value.sourceAssetId}:${value.only}` : value.sourceAssetId;
+      case 'PROCESS_PHOTO_ASSETS':
+        return value.only === 'revision'
+          ? `${value.revisionVersionId}:${value.editingRequestId}`
+          : value.only ? `${value.sourceAssetId}:${value.only}` : value.sourceAssetId;
       case 'CLEANUP_PHOTO_ASSETS': return value.photoId;
       case 'RECONCILE_PHOTO_ASSET': return value.assetId;
     }
@@ -188,6 +201,14 @@ export class JobService implements JobQueue {
   }
 
   private async markProcessingFailed(transaction: Transaction, payload: ProcessPhotoAssetsPayload) {
+    if (payload.only === 'revision') {
+      await transaction.query(
+        `UPDATE photograph_versions SET status = 'failed', updated_at = NOW()
+          WHERE id = $1 AND status = 'processing'`,
+        [payload.revisionVersionId],
+      );
+      return;
+    }
     await transaction.query(
       `UPDATE photos p SET status = 'failed', updated_at = NOW()
          FROM photo_assets original

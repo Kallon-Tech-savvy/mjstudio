@@ -196,9 +196,13 @@ test("gallery search covers later pages, sorts and clears without opening creati
   await page
     .getByRole("button", { name: "Apply filters", exact: true })
     .click();
-  await expect(page.locator(".gallery-library-card").first()).toContainText(
-    "Zebra portraits",
-  );
+  await expect(
+    page
+      .locator(".gallery-workflow-group")
+      .filter({ hasText: "Waiting on client" })
+      .locator(".gallery-library-card")
+      .first(),
+  ).toContainText("Zebra portraits");
 });
 
 async function photoPage(page: Page, client: boolean) {
@@ -208,7 +212,7 @@ async function photoPage(page: Page, client: boolean) {
     const ok = (data: unknown) => route.fulfill({ json: { data } });
     if (url.pathname === "/api/auth/me")
       return ok({ user: { userId: "owner", studioId: "studio" } });
-    if (url.pathname.endsWith("/photos")) {
+    if (url.pathname.endsWith("/photos/photos")) {
       calls.push(url);
       return route.fulfill({ json: filtered(url) });
     }
@@ -223,17 +227,22 @@ async function photoPage(page: Page, client: boolean) {
         items: [{ photoId: "p0", selected: true }],
       });
     if (
-      ["/selected-photos", "/feedback", "/access"].some((suffix) =>
+      ["/selected-photos", "/feedback", "/access", "/editing-requests"].some((suffix) =>
         url.pathname.endsWith(suffix),
       )
     )
       return ok([]);
-    return ok({
+    if (
+      url.pathname === "/api/galleries/photos" ||
+      url.pathname === "/api/client/galleries/photos"
+    )
+      return ok({
       id: "photos",
       name: "Portraits",
       permission: "view_download",
       publicationStatus: "published",
     });
+    return ok({});
   });
   await page.goto(
     client ? "/client/gallery/photos" : "/photographer/galleries/photos",

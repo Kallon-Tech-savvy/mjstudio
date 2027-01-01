@@ -3,6 +3,9 @@ export type UserRole = 'owner' | 'manager' | 'editor' | 'viewer';
 export type AssetKind = 'original' | 'preview' | 'thumbnail' | 'download';
 export type AssetState = 'pending' | 'ready' | 'superseded' | 'failed';
 export type GalleryAccessState = 'active' | 'revoked' | 'expired';
+export type EditingRequestStatus = 'submitted' | 'approved' | 'rejected' | 'completed';
+export type EditingRequestType = 'note' | 'review' | 'retouch';
+export type PhotographVersionStatus = 'processing' | 'ready' | 'failed';
 
 export interface Studio {
   id: string;
@@ -72,6 +75,40 @@ export interface PhotoAsset {
   objectKey: string;
   createdAt: string;
   updatedAt?: string;
+}
+
+export interface EditingRequest {
+  id: string;
+  galleryId: string;
+  photoId: string;
+  galleryAccessId: string;
+  requestType: EditingRequestType;
+  message: string;
+  status: EditingRequestStatus;
+  decisionNote?: string | null;
+  decidedByUserId?: string | null;
+  decidedAt?: string | null;
+  completedByUserId?: string | null;
+  completedAt?: string | null;
+  resultVersionId?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PhotographVersion {
+  id: string;
+  photoId: string;
+  editingRequestId?: string | null;
+  versionNumber: number;
+  status: PhotographVersionStatus;
+  originalAssetId?: string | null;
+  previewAssetId?: string | null;
+  thumbnailAssetId?: string | null;
+  downloadAssetId?: string | null;
+  createdByUserId?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  isCurrent: boolean;
 }
 
 export interface Recommendation {

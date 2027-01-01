@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
 import sharp, { type Metadata } from 'sharp';
 import { ForbiddenError, NotFoundError, ValidationError } from '../errors.js';
@@ -136,10 +136,16 @@ export class LocalDevelopmentPhotoStorage implements PhotoStorage, AssetStorage 
   }
 
   async deleteObject(storageKey: string): Promise<void> {
-    try {
-      await rm(this.resolveObjectPath(storageKey), { force: true });
-    } catch (error) {
-      if (!isMissingFile(error)) throw error;
+    const filePath = this.resolveObjectPath(storageKey);
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      try {
+        await rm(filePath, { force: true, maxRetries: 20, retryDelay: 100 });
+        return;
+      } catch (error) {
+        if (isMissingFile(error)) return;
+        if (!['EBUSY', 'EPERM'].includes((error as NodeJS.ErrnoException).code ?? '') || attempt === 7) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 50 * (attempt + 1)));
+      }
     }
   }
 
@@ -169,6 +175,8 @@ export class LocalDevelopmentPhotoStorage implements PhotoStorage, AssetStorage 
       .webp({ quality })
       .toBuffer({ resolveWithObject: true });
     await writeFile(destinationPath, data, { mode: 0o600 });
+    await this.releaseSharpFileHandles(sourcePath, destinationPath);
+    await new Promise((resolve) => setTimeout(resolve, 25));
     return { mimeType: 'image/webp', fileSize: info.size, width: info.width, height: info.height, averageColor: await averageColor(data) };
   }
 
@@ -177,7 +185,20 @@ export class LocalDevelopmentPhotoStorage implements PhotoStorage, AssetStorage 
     await mkdir(dirname(destinationPath), { recursive: true });
     const copy = await buildDownloadCopy(await readFile(this.resolveObjectPath(sourceKey)));
     await writeFile(destinationPath, copy.data, { mode: 0o600 });
+    await this.releaseSharpFileHandles(this.resolveObjectPath(sourceKey), destinationPath);
+    await new Promise((resolve) => setTimeout(resolve, 25));
     return { mimeType: copy.mimeType, fileSize: copy.data.length, width: copy.width, height: copy.height };
+  }
+
+  private async releaseSharpFileHandles(...paths: string[]): Promise<void> {
+    for (const filePath of paths) {
+      try {
+        const handle = await open(filePath, 'r');
+        await handle.close();
+      } catch (error) {
+        if (!isMissingFile(error)) throw error;
+      }
+    }
   }
 
   private createToken(capability: Capability) {

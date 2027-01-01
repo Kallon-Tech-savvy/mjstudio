@@ -14,7 +14,22 @@ const photos = [0, 1, 2].map((i) => ({
 
 async function open(
   page: import("@playwright/test").Page,
-  state: { status: "draft" | "submitted"; approved?: boolean; limit: number },
+  state: {
+    status: "draft" | "submitted" | "sent_back";
+    approved?: boolean;
+    limit: number;
+    sentBackReason?: string;
+    editingRequests?: Array<{
+      id: string;
+      photoId: string;
+      requestType: "retouch";
+      message: string;
+      status: "submitted" | "approved" | "rejected" | "completed";
+      decisionNote?: string | null;
+      createdAt: string;
+      updatedAt: string;
+    }>;
+  },
 ) {
   const calls: string[] = [];
   const selected = ["p0", "p1", "p2"];
@@ -26,11 +41,14 @@ async function open(
       state.status = "draft";
       return ok({ id: "s", status: "draft" });
     }
+    if (path.endsWith("/editing-requests"))
+      return ok(state.editingRequests ?? []);
     if (path.endsWith("/selection"))
       return ok({
         id: "s",
         status: state.status,
         approvedAt: state.approved ? "2026-12-24T10:00:00Z" : null,
+        sentBackReason: state.sentBackReason ?? null,
         selectionLimit: state.limit,
         items: selected.map((photoId) => ({ photoId, selected: true })),
       });
@@ -96,5 +114,50 @@ test("an approved selection cannot be reopened", async ({ page }) => {
   await open(page, { status: "submitted", approved: true, limit: 5 });
   await expect(
     page.getByRole("button", { name: "Change my choices" }),
+  ).toHaveCount(0);
+});
+
+test("a sent-back selection shows the reason and can be revised", async ({
+  page,
+}) => {
+  const calls = await open(page, {
+    status: "sent_back",
+    limit: 5,
+    sentBackReason: "Please add the group photo.",
+  });
+  await expect(
+    page.getByText(
+      "Your photographer sent your picks back: Please add the group photo.",
+    ),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Change my choices" }).click();
+  await expect(
+    page.getByRole("button", { name: "Send my picks" }),
+  ).toBeEnabled();
+  expect(calls).toEqual(["reopen"]);
+});
+
+test("a submitted retouch request shows its server-backed status", async ({
+  page,
+}) => {
+  await open(page, {
+    status: "draft",
+    limit: 5,
+    editingRequests: [
+      {
+        id: "request-1",
+        photoId: "p0",
+        requestType: "retouch",
+        message: "Please soften the background.",
+        status: "submitted",
+        createdAt: "2026-12-24T10:00:00Z",
+        updatedAt: "2026-12-24T10:00:00Z",
+      },
+    ],
+  });
+  await page.getByRole("button", { name: "Request retouch for photograph 1" }).click();
+  await expect(page.getByText("Waiting for photographer")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Send request" }),
   ).toHaveCount(0);
 });

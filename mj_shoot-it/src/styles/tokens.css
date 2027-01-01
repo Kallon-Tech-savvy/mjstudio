@@ -76,6 +76,27 @@
   --state-warning-bg: #fff4e5;
   --state-warning-ink: #8a4300;
   --control-min-size: 44px;
+  /* MA design-system additions. Existing runtime aliases remain unchanged. */
+  --ma-paper: #f6f3ed;
+  --ma-stone: #eae6dc;
+  --ma-forest: #243c32;
+  --ma-moss: #2f5343;
+  --ma-earth: #a15437;
+  --ma-ink: #62665d;
+  --ma-white: #ffffff;
+  --ma-border: #ddd8ce;
+  --ma-border-strong: #c9c2b5;
+  --ma-success: #286747;
+  --ma-warning: #94601d;
+  --ma-danger: #a33f35;
+  --ma-info: #315c75;
+  --ma-darkroom: #171a18;
+  --ma-darkroom-muted: #d9ddd9;
+  --ma-overlay: rgba(23, 26, 24, 0.92);
+  --ma-font-ui:
+    "Inter Variable", "Avenir Next", -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
+  --ma-font-display: Baskerville, Georgia, "Times New Roman", serif;
   /* Legacy and semantic aliases. */
   --page-bg: var(--color-paper);
   --ink: var(--color-forest);

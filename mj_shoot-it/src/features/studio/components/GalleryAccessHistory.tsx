@@ -18,17 +18,17 @@ const permissionLabel = (value: unknown) =>
 const shareChannelLabel = (channel: unknown) => {
   switch (channel) {
     case "whatsapp":
-      return "opened a WhatsApp message with the client link";
+      return "whatsapp the client with the link";
     case "text_message":
-      return "opened a text message with the client link";
+      return "Send text message with the client link";
     case "email_draft":
-      return "opened an email draft with the client link";
+      return "Send email draft with the client link";
     case "native_share":
-      return "opened the device share sheet with the client link";
+      return "share with device";
     case "qr_code":
-      return "showed the client link as a QR code";
+      return "show link as a QR code";
     default:
-      return "copied the client link";
+      return "Copied the client link to the clipboard";
   }
 };
 
@@ -139,46 +139,90 @@ export function GalleryAccessSummary({
         !item.revokedAt &&
         (!item.expiresAt || new Date(item.expiresAt).getTime() > now),
     ) ?? [];
-  const permissions =
-    activeLinks.length === 0
-      ? "No active client links"
-      : `${activeLinks.filter((item) => item.permission === "view_download").length} view + download · ${activeLinks.filter((item) => item.permission === "view").length} view only`;
+  const viewDownloadLinks = activeLinks.filter(
+    (item) => item.permission === "view_download",
+  ).length;
+  const viewOnlyLinks = activeLinks.filter(
+    (item) => item.permission === "view",
+  ).length;
 
   return (
     <section
-      className="panel gallery-access-summary"
+      className="panel gallery-access-summary post-share-card"
       aria-labelledby="gallery-access-summary-heading"
     >
       <div className="panel-header compact-header">
         <div>
           <h2 id="gallery-access-summary-heading">Access overview</h2>
           <p className="muted">
-            {access === null
-              ? "Access details unavailable"
-              : `${activeLinks.length} active client ${activeLinks.length === 1 ? "link" : "links"} · ${permissions}`}
+            Client links and downloads are summarized here. For a complete audit trail, view the full access history.
           </p>
         </div>
         <Link
           className="tiny-link"
           to={`/photographer/galleries/${encodeURIComponent(galleryId)}/access-history`}
         >
-          View access history
+          Access history
         </Link>
       </div>
-      {latestActivity ? (
-        <p className="muted" data-testid="latest-access-activity">
-          Last activity: {describeAccessEvent(latestActivity)}{" "}
-          {when(latestActivity.occurredAt)}
-        </p>
-      ) : null}
-      {downloads ? (
-        <p className="muted" data-testid="download-summary">
-          {describeDownloads(downloads)}
-          {downloads.lastDownloadedAt
-            ? ` Last download ${when(downloads.lastDownloadedAt)}.`
-            : ""}
-        </p>
-      ) : null}
+      {access === null ? (
+        <p className="muted">Access details unavailable.</p>
+      ) : (
+        <div className="access-overview-grid">
+          <div className="access-overview-metric">
+            <span>Active links</span>
+            <strong>{activeLinks.length}</strong>
+          </div>
+          <div className="access-overview-metric">
+            <span>View + download</span>
+            <strong>{viewDownloadLinks}</strong>
+          </div>
+          <div className="access-overview-metric">
+            <span>View only</span>
+            <strong>{viewOnlyLinks}</strong>
+          </div>
+          <div className="access-overview-metric">
+            <span>Photos downloaded</span>
+            <strong>
+              {downloads
+                ? `${downloads.distinctPhotos}/${downloads.photoCount}`
+                : "—"}
+            </strong>
+          </div>
+          <div className="access-overview-metric">
+            <span>Total downloads</span>
+            <strong>{downloads?.totalDownloads ?? "—"}</strong>
+          </div>
+          <div className="access-overview-metric">
+            <span>Last 24 hours</span>
+            <strong>{downloads?.downloadsLast24Hours ?? "—"}</strong>
+          </div>
+        </div>
+      )}
+      <div className="access-overview-activity">
+        {latestActivity ? (
+          <p data-testid="latest-access-activity">
+            <span>Last activity</span>
+            <strong>{describeAccessEvent(latestActivity)}</strong>
+            <small>{when(latestActivity.occurredAt)}</small>
+          </p>
+        ) : null}
+        {downloads?.lastDownloadedAt ? (
+          <p data-testid="download-summary">
+            <span>Last download</span>
+            <strong>{when(downloads.lastDownloadedAt)}</strong>
+            <small>
+              {downloads.distinctPhotos} of {downloads.photoCount} photos
+              downloaded
+            </small>
+          </p>
+        ) : downloads ? (
+          <p data-testid="download-summary">
+            <span>Last download</span>
+            <strong>Nothing downloaded yet</strong>
+          </p>
+        ) : null}
+      </div>
     </section>
   );
 }

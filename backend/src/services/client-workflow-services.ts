@@ -24,9 +24,11 @@ export class SelectionService {
       );
       return {
         id: selection.id,
-        status: selection.status,
+        status: selection.sent_back_at ? 'sent_back' : selection.status,
         submittedAt: selection.submitted_at,
         approvedAt: selection.approved_at,
+        sentBackAt: selection.sent_back_at,
+        sentBackReason: selection.sent_back_reason,
         selectionLimit: (await transaction.query<{ selection_limit: number | null }>('SELECT selection_limit FROM galleries WHERE id = $1', [client.galleryId])).rows[0]?.selection_limit ?? null,
         createdAt: selection.created_at,
         updatedAt: selection.updated_at,
@@ -107,8 +109,10 @@ export class SelectionService {
 
       const result = await transaction.query(
         `UPDATE gallery_selections
-            SET status = 'submitted', submitted_at = NOW(), updated_at = NOW()
-          WHERE id = $1
+            SET status = 'submitted', submitted_at = NOW(),
+                sent_back_at = NULL, sent_back_reason = NULL, sent_back_by = NULL,
+                updated_at = NOW()
+          WHERE id = $1 AND status = 'draft'
           RETURNING id, status, submitted_at AS "submittedAt"`,
         [selection.id],
       );
@@ -150,6 +154,80 @@ export class SelectionService {
     });
   }
 
+  async approveSelection(actor: PhotographerContext, galleryId: string) {
+    const membership = await resolveGalleryMembership(this.database, actor, galleryId);
+    ensureGalleryPermission(actor, membership, membership.galleryRole, 'gallery.update');
+    return inTransaction(this.database, async (transaction) => {
+      await transaction.query('SELECT id FROM galleries WHERE id = $1 FOR UPDATE', [galleryId]);
+      const current = await transaction.query<{ selection_id: string }>(
+        `SELECT selection_id FROM gallery_current_selections
+          WHERE gallery_id = $1 AND status = 'submitted'`,
+        [galleryId],
+      );
+      if (!current.rows[0]) {
+        throw new ConflictError('SELECTION_NOT_SUBMITTED', 'A submitted selection is required before approval.');
+      }
+      const result = await transaction.query(
+        `UPDATE gallery_selections
+            SET approved_at = NOW(), updated_at = NOW()
+          WHERE id = $1 AND status = 'submitted' AND approved_at IS NULL
+            AND sent_back_at IS NULL
+          RETURNING id, approved_at AS "approvedAt"`,
+        [current.rows[0].selection_id],
+      );
+      if (!result.rows[0]) {
+        throw new ConflictError('SELECTION_ALREADY_APPROVED', 'This selection has already been approved or sent back.');
+      }
+      return {
+        id: result.rows[0].id,
+        status: 'approved',
+        approvedAt: result.rows[0].approvedAt,
+      };
+    });
+  }
+
+  async sendBackSelection(actor: PhotographerContext, galleryId: string, reason: string) {
+    const membership = await resolveGalleryMembership(this.database, actor, galleryId);
+    ensureGalleryPermission(actor, membership, membership.galleryRole, 'gallery.update');
+    const normalizedReason = reason.trim();
+    if (!normalizedReason) {
+      throw new ValidationError('SELECTION_SEND_BACK_REASON_REQUIRED', 'Add a reason before sending the selection back.');
+    }
+    if (normalizedReason.length > 2000) {
+      throw new ValidationError('INVALID_SELECTION_SEND_BACK_REASON', 'The reason must be 2000 characters or fewer.');
+    }
+    return inTransaction(this.database, async (transaction) => {
+      await transaction.query('SELECT id FROM galleries WHERE id = $1 FOR UPDATE', [galleryId]);
+      const current = await transaction.query<{ selection_id: string }>(
+        `SELECT selection_id FROM gallery_current_selections
+          WHERE gallery_id = $1 AND status = 'submitted'`,
+        [galleryId],
+      );
+      if (!current.rows[0]) {
+        throw new ConflictError('SELECTION_NOT_SUBMITTED', 'A submitted selection is required before it can be sent back.');
+      }
+      const result = await transaction.query(
+        `UPDATE gallery_selections
+            SET status = 'draft', submitted_at = NULL,
+                sent_back_at = NOW(), sent_back_reason = $2, sent_back_by = $3,
+                updated_at = NOW()
+          WHERE id = $1 AND status = 'submitted' AND approved_at IS NULL
+            AND sent_back_at IS NULL
+          RETURNING id, status, sent_back_at AS "sentBackAt", sent_back_reason AS "sentBackReason"`,
+        [current.rows[0].selection_id, normalizedReason, actor.userId],
+      );
+      if (!result.rows[0]) {
+        throw new ConflictError('SELECTION_ALREADY_APPROVED', 'This selection has already been approved or sent back.');
+      }
+      return {
+        id: result.rows[0].id,
+        status: 'sent_back',
+        sentBackAt: result.rows[0].sentBackAt,
+        reason: result.rows[0].sentBackReason,
+      };
+    });
+  }
+
   private async assertWithinPackage(queryable: { query: Database['query'] }, galleryId: string, selectionId: string, addingPhotoId?: string) {
     const gallery = await queryable.query<{ selection_limit: number | null }>('SELECT selection_limit FROM galleries WHERE id = $1', [galleryId]);
     const limit = gallery.rows[0]?.selection_limit;
@@ -177,7 +255,7 @@ export class SelectionService {
     // All readers/writers hold this row until commit. An edit must re-read a
     // concurrent submission's status before it can change either item table.
     const existing = await queryable.query(
-      `SELECT id, status, submitted_at, approved_at, created_at, updated_at
+      `SELECT id, status, submitted_at, approved_at, sent_back_at, sent_back_reason, created_at, updated_at
          FROM gallery_selections
         WHERE gallery_access_id = $1 FOR UPDATE`,
       [client.galleryAccessId],

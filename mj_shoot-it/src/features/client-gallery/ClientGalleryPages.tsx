@@ -1,14 +1,16 @@
 import {
   ArrowLeft,
   Check,
+  AlertCircle,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
+  Clock,
   Download,
   Heart,
   Images,
   ListChecks,
+  Maximize,
   MessageSquare,
+  Minimize,
   Pause,
   Pencil,
   Play,
@@ -26,6 +28,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { ActionButton } from "@/components/ActionButton";
 import { ClientDeliveryStatus } from "@/components/ClientDeliveryStatus";
@@ -41,14 +44,18 @@ import {
   ApiError,
   type ClientDeliveryResponse,
   type ClientPhoto,
+  type ClientPhotoDetail,
   type ClientSelection,
   createGalleryFeedback,
   createPhotoFeedback,
+  type EditingRequestRecord,
+  createEditingRequest,
   getClientDelivery,
   getClientGallery,
   getClientPhoto,
   getClientSelection,
   listClientPhotos,
+  listClientEditingRequests,
   reopenSelection,
   setSelection,
   submitSelection,
@@ -65,7 +72,7 @@ import { useRetryableLoad } from "@/lib/use-retryable-load";
 import { useSuccessFeedback } from "@/lib/use-success-feedback";
 import { PortfolioConsentControl } from "./PortfolioConsentControl";
 import { distributeIntoColumns, useColumnCount } from "./photo-wall";
-import { useViewerGestures } from "./viewer-gestures";
+import { usePhotoSwipe } from "./use-photoswipe";
 
 type FeedbackIntent = "gallery" | "enquiry";
 type FeedbackSentiment = "positive" | "neutral" | "needs_attention" | null;
@@ -270,6 +277,13 @@ function DownloadThankYouModal({
   onClose: () => void;
 }) {
   if (!downloaded) return null;
+  const ua = navigator.userAgent;
+  const isIOS =
+    /iPad|iPhone|iPod/.test(ua) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isMac = !isIOS && /Macintosh|Mac OS X/.test(ua);
+  const ios = isIOS;
+  const mac = isMac;
   return (
     <aside
       className="thank-you-popup confirm-sheet thank-you-sheet panel"
@@ -277,13 +291,52 @@ function DownloadThankYouModal({
       aria-live="polite"
     >
       <p className="eyebrow">Download started</p>
-      <h2>Thank you for downloading!</h2>
+      <h2>
+        {ios
+          ? "Download started — save to Photos"
+          : mac
+            ? "Download started — import to Photos"
+            : "Thank you for downloading!"}
+      </h2>
       <p
         className="muted"
         title="Your photograph is saving directly to your device."
       >
         <strong>{downloaded.filename}</strong>
       </p>
+      {ios ? (
+        <div className="download-platform-guide">
+          <p>
+            Safari cannot automatically add a download to the Photos app.
+            Use this quick save step:
+          </p>
+          <ol>
+            <li>Open Downloads in Safari, or open Files → Downloads.</li>
+            <li>Tap the downloaded photo.</li>
+            <li>Tap Share → Save Image.</li>
+          </ol>
+          <a
+            className="secondary-button"
+            href="shareddocuments://"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Open Files
+          </a>
+        </div>
+      ) : mac ? (
+        <div className="download-platform-guide">
+          <p>
+            Browsers cannot automatically add a download to the Photos app.
+            Use this quick import step:
+          </p>
+          <ol>
+            <li>Open Downloads in Finder.</li>
+            <li>Drag the downloaded photo into Photos.</li>
+            <li>Or in Photos choose File → Import.</li>
+          </ol>
+        </div>
+      ) : null}
       <div className="confirm-actions">
         <button type="button" className="primary-button" onClick={onClose}>
           Continue
@@ -350,6 +403,8 @@ function ClientPhotoViewer({
   saveBusy = false,
   saveDisabled = false,
   onSave,
+  editingRequests,
+  onRequestCreated,
 }: {
   galleryId: string;
   photos: ClientPhoto[];
@@ -374,6 +429,8 @@ function ClientPhotoViewer({
   saveBusy?: boolean;
   saveDisabled?: boolean;
   onSave?: (photoId: string) => void;
+  editingRequests: EditingRequestRecord[];
+  onRequestCreated: (request: EditingRequestRecord) => void;
 }) {
   const [photo, setPhoto] = useState<Awaited<
     ReturnType<typeof getClientPhoto>
@@ -395,46 +452,112 @@ function ClientPhotoViewer({
     };
   }, []);
   const [feedbackStatus, setFeedbackStatus] = useState("");
-
-  const [idle, setIdle] = useState(false);
-  useEffect(() => {
-    let timer = 0;
-    const wake = () => {
-      setIdle(false);
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => setIdle(true), 3000);
-    };
-    const events = ["pointermove", "pointerdown", "keydown", "focusin"];
-    for (const name of events) window.addEventListener(name, wake);
-    wake();
-    return () => {
-      window.clearTimeout(timer);
-      for (const name of events) window.removeEventListener(name, wake);
-    };
-  }, []);
-
-  const currentIndex = photos.findIndex((item) => item.photoId === photoId);
-  const previousPhoto = currentIndex > 0 ? photos[currentIndex - 1] : null;
-  const nextPhoto =
-    currentIndex >= 0 && currentIndex < photos.length - 1
-      ? photos[currentIndex + 1]
+  const currentEditingRequest = [...editingRequests]
+    .filter((request) => request.photoId === photoId)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const activeEditingRequest =
+    currentEditingRequest &&
+    (currentEditingRequest.status === "submitted" ||
+      currentEditingRequest.status === "approved")
+      ? currentEditingRequest
       : null;
-  const isSelected = selectedPhotoIds.has(photoId);
-  const canAdvance = Boolean(nextPhoto) || hasMorePhotos;
-  const previousPhotoId = previousPhoto?.photoId;
+  const editingRequestStatus =
+    currentEditingRequest?.status === "submitted"
+      ? {
+          label: "Waiting for photographer",
+          tone: "info",
+          icon: Clock,
+        }
+      : currentEditingRequest?.status === "approved"
+        ? {
+            label: "Request approved · revision in progress",
+            tone: "warning",
+            icon: Clock,
+          }
+        : currentEditingRequest?.status === "rejected"
+          ? {
+              label: currentEditingRequest.decisionNote
+                ? `Request declined · ${currentEditingRequest.decisionNote}`
+                : "Request declined",
+              tone: "danger",
+              icon: AlertCircle,
+            }
+          : currentEditingRequest?.status === "completed"
+            ? {
+                label: "Change completed · revised photograph ready",
+                tone: "success",
+                icon: Check,
+              }
+            : null;
 
-  const handleNext = useCallback(async () => {
-    if (sendLock.current || selectionSaving) return;
-    if (nextPhoto) {
-      onNavigate(nextPhoto.photoId);
-      return;
+  const isSelected = selectedPhotoIds.has(photoId);
+  const detailRequests = useRef(new Map<string, Promise<ClientPhotoDetail>>());
+  const loadDetail = useCallback(
+    (id: string, fresh = false) => {
+      if (fresh) detailRequests.current.delete(id);
+      let request = detailRequests.current.get(id);
+      if (!request) {
+        request = getClientPhoto(galleryId, id);
+        detailRequests.current.set(id, request);
+        request.catch(() => detailRequests.current.delete(id));
+      }
+      return request;
+    },
+    [galleryId],
+  );
+  const busyRef = useRef(false);
+  busyRef.current = isFeedbackSubmitting || selectionSaving;
+  const [failedPhotoId, setFailedPhotoId] = useState<string | null>(null);
+  const {
+    host,
+    pswp,
+    index: currentIndex,
+    retry,
+  } = usePhotoSwipe({
+    photos,
+    startPhotoId: photoId,
+    hasMorePhotos,
+    loadPreview: async (id, fresh) => (await loadDetail(id, fresh)).preview,
+    onImageFailed: setFailedPhotoId,
+    onImageRecovered: (id) =>
+      setFailedPhotoId((current) => (current === id ? null : current)),
+    onLoadMore: () => void onLoadMore(),
+    onChange: onNavigate,
+    onClose,
+    isBusy: () => busyRef.current,
+  });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: arrows are rebuilt when the slide changes, so the busy state is applied again
+  useEffect(() => {
+    const busy = isFeedbackSubmitting || selectionSaving;
+    for (const button of pswp?.template?.querySelectorAll<HTMLButtonElement>(
+      ".pswp__button--arrow, .pswp__button--close, .pswp__button--zoom",
+    ) ?? [])
+      if (busy) button.setAttribute("aria-disabled", "true");
+      else button.removeAttribute("aria-disabled");
+    // PhotoSwipe cannot veto a close, so every way of closing is switched off
+    // while a choice or note is being sent.
+    if (pswp) {
+      pswp.options.escKey = !busy;
+      pswp.options.closeOnVerticalDrag = !busy;
+      pswp.options.pinchToClose = !busy;
+      pswp.options.bgClickAction = busy ? false : "close";
     }
-    if (hasMorePhotos) {
-      const firstNewPhotoId = await onLoadMore();
-      if (firstNewPhotoId && mounted.current && !sendLock.current)
-        onNavigate(firstNewPhotoId);
-    }
-  }, [hasMorePhotos, nextPhoto, onLoadMore, onNavigate, selectionSaving]);
+  }, [pswp, isFeedbackSubmitting, selectionSaving, currentIndex]);
+  const fullscreenSupported =
+    typeof document !== "undefined" && document.fullscreenEnabled;
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  useEffect(() => {
+    const sync = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+  const thumbStrip = useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll the active thumbnail into view when the slide changes
+  useEffect(() => {
+    thumbStrip.current
+      ?.querySelector<HTMLElement>("[aria-current='true']")
+      ?.scrollIntoView?.({ block: "nearest", inline: "center" });
+  }, [currentIndex, host]);
 
   useEffect(() => {
     let active = true;
@@ -442,8 +565,7 @@ function ClientPhotoViewer({
     setError("");
     setFeedbackError("");
     setFeedbackStatus("");
-
-    void getClientPhoto(galleryId, photoId)
+    loadDetail(photoId)
       .then((result) => {
         if (active) setPhoto(result);
       })
@@ -455,44 +577,10 @@ function ClientPhotoViewer({
               : "Unable to open photograph.",
           );
       });
-
     return () => {
       active = false;
     };
-  }, [galleryId, photoId]);
-
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (sendLock.current || selectionSaving) return;
-      if (
-        event.target instanceof HTMLElement &&
-        event.target.closest("input, textarea, select, [contenteditable]")
-      )
-        return;
-      if (event.key === "ArrowLeft" && previousPhotoId) {
-        event.preventDefault();
-        onNavigate(previousPhotoId);
-      } else if (event.key === "ArrowRight" && canAdvance) {
-        event.preventDefault();
-        void handleNext();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [canAdvance, handleNext, onNavigate, previousPhotoId, selectionSaving]);
-
-  const gestures = useViewerGestures({
-    disabled: isFeedbackSubmitting || selectionSaving || sendLock.current,
-    resetKey: photoId,
-    onNext: () => {
-      if (canAdvance) void handleNext();
-    },
-    onPrevious: () => {
-      if (previousPhoto) onNavigate(previousPhoto.photoId);
-    },
-    onClose,
-  });
+  }, [photoId, loadDetail]);
 
   const handlePhotoFeedback = async () => {
     if (!feedback.trim() || sendLock.current || selectionSaving) return;
@@ -502,12 +590,22 @@ function ClientPhotoViewer({
     setFeedbackError("");
 
     try {
-      await createPhotoFeedback(
-        galleryId,
-        photoId,
-        feedback.trim(),
-        requestType,
-      );
+      if (requestType === "retouch") {
+        const created = await createEditingRequest(
+          galleryId,
+          photoId,
+          feedback.trim(),
+          "retouch",
+        );
+        onRequestCreated(created);
+      } else {
+        await createPhotoFeedback(
+          galleryId,
+          photoId,
+          feedback.trim(),
+          requestType,
+        );
+      }
       onFeedbackChange("");
       setIsFeedbackOpen(false);
       noteFeedback.confirm(
@@ -530,115 +628,81 @@ function ClientPhotoViewer({
     }
   };
 
-  if (error) {
-    return (
-      <ModalDialog
-        className="viewer-backdrop"
-        label="Photograph viewer"
-        onRequestClose={onClose}
-        closeDisabled={isFeedbackSubmitting || selectionSaving}
-      >
-        <div
-          className={`viewer-panel${isFeedbackOpen ? " is-writing-note" : ""}`}
+  if (!host) return null;
+
+  return createPortal(
+    <>
+      <div className="client-pswp-top">
+        <span className="viewer-count">
+          {currentIndex + 1} of {totalPhotos}
+        </span>
+        {photo?.recommended ? (
+          <span className="viewer-recommended">
+            <Icon icon={Star} size="sm" label="Recommended" />
+          </span>
+        ) : null}
+        {fullscreenSupported ? (
+          <button
+            type="button"
+            className="client-pswp-button"
+            aria-label={isFullscreen ? "Exit full screen" : "Full screen"}
+            title={isFullscreen ? "Exit full screen" : "Full screen"}
+            onClick={() => {
+              if (document.fullscreenElement) void document.exitFullscreen();
+              else void pswp?.template?.requestFullscreen?.();
+            }}
+          >
+            <Icon icon={isFullscreen ? Minimize : Maximize} />
+          </button>
+        ) : null}
+      </div>
+
+      {error ? (
+        <div className="error-box client-pswp-error" role="alert">
+          {error}
+        </div>
+      ) : null}
+      {failedPhotoId === photoId && !error ? (
+        <div className="client-pswp-failed">
+          <span role="alert">This photograph couldn’t be loaded.</span>
+          <button
+            type="button"
+            className="button-ghost"
+            onClick={() => retry(photoId)}
+          >
+            Retry photograph
+          </button>
+        </div>
+      ) : null}
+
+      <div className="client-pswp-bottom">
+        <nav
+          className="client-pswp-thumbs"
+          ref={thumbStrip}
+          aria-label="Photograph thumbnails"
         >
-          <div className="viewer-toolbar">
-            <span>Unable to open photograph</span>
+          {photos.map((item, itemIndex) => (
             <button
               type="button"
-              className="viewer-close"
+              key={item.photoId}
+              className="client-pswp-thumb"
+              aria-label={`Go to photograph ${itemIndex + 1}`}
+              aria-current={itemIndex === currentIndex ? "true" : undefined}
               disabled={isFeedbackSubmitting || selectionSaving}
-              onClick={onClose}
+              onClick={() => pswp?.goTo(itemIndex)}
             >
-              <span title="Close">
-                <Icon icon={X} />
-              </span>
-              <span className="visually-hidden">Close</span>
-            </button>
-          </div>
-          <div className="viewer-error">
-            <div className="error-box" role="alert">
-              {error}
-            </div>
-          </div>
-        </div>
-      </ModalDialog>
-    );
-  }
-
-  return (
-    <ModalDialog
-      className="viewer-backdrop"
-      label="Photograph viewer"
-      onRequestClose={onClose}
-      closeDisabled={isFeedbackSubmitting || selectionSaving}
-    >
-      <button
-        type="button"
-        className="viewer-dismiss"
-        tabIndex={-1}
-        disabled={isFeedbackSubmitting || selectionSaving}
-        aria-label="Close photograph viewer"
-        onClick={onClose}
-      />
-      <div
-        className={`viewer-panel is-darkroom${isFeedbackOpen ? " is-writing-note" : ""}${idle && !isFeedbackOpen ? " is-idle" : ""}`}
-      >
-        <div className="viewer-toolbar">
-          <div>
-            <span className="viewer-count">
-              {currentIndex >= 0 ? currentIndex + 1 : "…"} of {totalPhotos}
-            </span>
-            {photo?.recommended ? (
-              <span className="viewer-recommended">Recommended</span>
-            ) : null}
-          </div>
-          <button
-            type="button"
-            className="viewer-close"
-            disabled={isFeedbackSubmitting || selectionSaving}
-            onClick={onClose}
-          >
-            <span title="Close">
-              <Icon icon={X} />
-            </span>
-            <span className="visually-hidden">Close</span>
-          </button>
-        </div>
-
-        <div
-          className={`viewer-image-wrap${gestures.zoomed ? " is-zoomed" : ""}`}
-          {...gestures.handlers}
-        >
-          {photo ? (
-            <div className="viewer-zoom" style={gestures.imageStyle}>
-              <ClientPhotoImage
-                key={`${galleryId}:${photoId}:${photo.preview.url}`}
-                galleryId={galleryId}
-                photoId={photoId}
-                representation={photo.preview}
-                variant="preview"
-                alt={`Photograph ${photo.position + 1} from this gallery`}
+              <img
+                src={item.thumbnail.url}
+                alt=""
+                loading="lazy"
+                draggable={false}
+                className="protected-image"
               />
-            </div>
-          ) : (
-            <div className="viewer-loading">Loading photograph…</div>
-          )}
-        </div>
+            </button>
+          ))}
+        </nav>
 
         <nav className="viewer-controls" aria-label="Photograph controls">
-          <button
-            type="button"
-            className="viewer-nav viewer-nav-previous"
-            onClick={() => previousPhoto && onNavigate(previousPhoto.photoId)}
-            disabled={!previousPhoto || isFeedbackSubmitting || selectionSaving}
-            aria-label="Previous photograph"
-          >
-            <span title="Previous">
-              <Icon icon={ChevronLeft} />
-            </span>
-            <span className="visually-hidden">Previous</span>
-          </button>
-
           {selectionVisible ? (
             <ActionButton
               busy={selectionSaving}
@@ -694,19 +758,6 @@ function ClientPhotoViewer({
             </ActionButton>
           ) : null}
 
-          <button
-            type="button"
-            className="viewer-nav viewer-nav-next"
-            onClick={() => void handleNext()}
-            disabled={!canAdvance || isFeedbackSubmitting || selectionSaving}
-            aria-label="Next photograph"
-          >
-            <span title="Next">
-              <Icon icon={ChevronRight} />
-            </span>
-            <span className="visually-hidden">Next</span>
-          </button>
-
           <ActionButton
             busy={isFeedbackSubmitting}
             confirmed={Boolean(noteFeedback.confirmed)}
@@ -724,7 +775,20 @@ function ClientPhotoViewer({
                 : "Leave a note for your photographer"
             }
           >
-            {isFeedbackOpen ? (
+            {editingRequestStatus ? (
+              <div
+                className="editing-request-state"
+                data-tone={editingRequestStatus.tone}
+                aria-live="polite"
+              >
+                <Icon icon={editingRequestStatus.icon} size="sm" />
+                <span>{editingRequestStatus.label}</span>
+              </div>
+            ) : null}
+            {isFeedbackOpen &&
+            (!currentEditingRequest ||
+              currentEditingRequest.status === "rejected" ||
+              currentEditingRequest.status === "completed") ? (
               <span title="Close note">
                 <Icon icon={X} />
               </span>
@@ -735,7 +799,9 @@ function ClientPhotoViewer({
             )}
           </ActionButton>
         </nav>
+      </div>
 
+      <div className="client-pswp-messages">
         {actionError ? (
           <p className="error-box" role="alert">
             {actionError}
@@ -748,7 +814,10 @@ function ClientPhotoViewer({
           </output>
         ) : null}
         <PortfolioConsentControl galleryId={galleryId} photoId={photoId} />
-        {isFeedbackOpen ? (
+        {isFeedbackOpen &&
+        (!currentEditingRequest ||
+          currentEditingRequest.status === "rejected" ||
+          currentEditingRequest.status === "completed") ? (
           <form
             className="viewer-feedback"
             onSubmit={(event) => {
@@ -839,7 +908,8 @@ function ClientPhotoViewer({
           </output>
         ) : null}
       </div>
-    </ModalDialog>
+    </>,
+    host,
   );
 }
 
@@ -861,6 +931,8 @@ function ClientSelectionReviewPage() {
     useState<ClientSelection["status"]>("draft");
   const [selectionLimit, setSelectionLimit] = useState<number | null>(null);
   const [selectionApproved, setSelectionApproved] = useState(false);
+  const [selectionSentBackReason, setSelectionSentBackReason] =
+    useState<string | null>(null);
   const [deliveryIsReleased, setDeliveryIsReleased] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -902,6 +974,9 @@ function ClientSelectionReviewPage() {
           setSelectionStatus(selectionResponse.status);
           setSelectionLimit(selectionResponse.selectionLimit ?? null);
           setSelectionApproved(Boolean(selectionResponse.approvedAt));
+          setSelectionSentBackReason(
+            selectionResponse.sentBackReason ?? null,
+          );
           setDeliveryIsReleased(Boolean(deliveryResponse?.isReleased));
         } catch (caughtError) {
           if (isCurrent())
@@ -1086,7 +1161,11 @@ function ClientSelectionReviewPage() {
             <p className="eyebrow">Your shortlist</p>
             <h1>{galleryName}</h1>
             <p className="gallery-intro">
-              {selectionStatus === "submitted"
+              {selectionStatus === "sent_back"
+                ? selectionSentBackReason
+                  ? `Your photographer sent your picks back: ${selectionSentBackReason}`
+                  : "Your photographer sent your picks back. Revise your choices and send them again."
+                : selectionStatus === "submitted"
                 ? selectionApproved
                   ? "Your photographer approved your choices. Talk to your photographer if you need to change them."
                   : "Your choices have been sent. You can change them until your photographer approves."
@@ -1243,12 +1322,17 @@ function ClientSelectionReviewPage() {
                 </p>
               ) : (
                 <p className="muted">
-                  {selectionStatus === "submitted"
+                  {selectionStatus === "sent_back"
+                    ? selectionSentBackReason
+                      ? `Your photographer sent your picks back: ${selectionSentBackReason}`
+                      : "Your photographer sent your picks back."
+                    : selectionStatus === "submitted"
                     ? "Sent. You can still change your choices until your photographer approves them."
                     : "Check your favourites before you send. You can change them until your photographer approves."}
                 </p>
               )}
-              {selectionStatus === "submitted" && !selectionApproved ? (
+              {(selectionStatus === "submitted" && !selectionApproved) ||
+              selectionStatus === "sent_back" ? (
                 <button
                   type="button"
                   className="secondary-button"
@@ -1261,7 +1345,7 @@ function ClientSelectionReviewPage() {
                   <span className="visually-hidden">Change my choices</span>
                 </button>
               ) : null}
-              {selectionStatus === "submitted" ? null : (
+              {selectionStatus === "draft" ? (
                 <button
                   type="button"
                   className="primary-button"
@@ -1279,7 +1363,7 @@ function ClientSelectionReviewPage() {
                     {isSubmitting ? "Sending…" : "Send to photographer"}
                   </span>
                 </button>
-              )}
+              ) : null}
             </>
           )}
         </div>
@@ -1849,6 +1933,9 @@ function ClientGalleryWorkspace() {
   const [selectionEnabled, setSelectionEnabled] = useState(true);
   const [downloadPaused, setDownloadPaused] = useState(false);
   const [requestChanges, setRequestChanges] = useState(false);
+  const [editingRequests, setEditingRequests] = useState<
+    EditingRequestRecord[]
+  >([]);
   const [totalPhotos, setTotalPhotos] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
@@ -1881,6 +1968,8 @@ function ClientGalleryWorkspace() {
     useState<ClientSelection["status"]>("draft");
   const [selectionLimit, setSelectionLimit] = useState<number | null>(null);
   const [selectionApproved, setSelectionApproved] = useState(false);
+  const [selectionSentBackReason, setSelectionSentBackReason] =
+    useState<string | null>(null);
   const [reopening, setReopening] = useState(false);
 
   const [loading, setLoading] = useState(true);
@@ -1895,11 +1984,17 @@ function ClientGalleryWorkspace() {
         setLoading(true);
         setLoadError("");
         try {
-          const [gallery, photoResponse, selectionResponse] = await Promise.all(
+          const [
+            gallery,
+            photoResponse,
+            selectionResponse,
+            editingRequestResponse,
+          ] = await Promise.all(
             [
               getClientGallery(galleryId),
               listClientPhotos(galleryId, 1, 20),
               getClientSelection(galleryId),
+              listClientEditingRequests(galleryId),
             ],
           );
           if (!isCurrent()) return;
@@ -1926,6 +2021,10 @@ function ClientGalleryWorkspace() {
           setSelectionStatus(selectionResponse.status);
           setSelectionLimit(selectionResponse.selectionLimit ?? null);
           setSelectionApproved(Boolean(selectionResponse.approvedAt));
+          setSelectionSentBackReason(
+            selectionResponse.sentBackReason ?? null,
+          );
+          setEditingRequests(editingRequestResponse);
         } catch (caughtError) {
           if (isCurrent())
             setLoadError(
@@ -2515,6 +2614,7 @@ function ClientGalleryWorkspace() {
                       <button
                         type="button"
                         className="photo-thumb"
+                        data-photo-id={photo.photoId}
                         style={{
                           aspectRatio: thumbnailAspect,
                           backgroundColor: photo.averageColor,
@@ -2885,7 +2985,11 @@ function ClientGalleryWorkspace() {
                 ? "Saving your choice…"
                 : error
                   ? "A change could not be saved. Check the message above."
-                  : selectionStatus === "submitted"
+                  : selectionStatus === "sent_back"
+                    ? selectionSentBackReason
+                      ? `Your photographer sent your picks back: ${selectionSentBackReason}`
+                      : "Your photographer sent your picks back."
+                    : selectionStatus === "submitted"
                     ? selectionApproved
                       ? "Your photographer approved your selection."
                       : "Sent to your photographer."
@@ -2917,7 +3021,8 @@ function ClientGalleryWorkspace() {
                 </span>
                 <span className="visually-hidden">Review selection</span>
               </Link>
-              {selectionStatus === "submitted" && !selectionApproved ? (
+              {(selectionStatus === "submitted" && !selectionApproved) ||
+              selectionStatus === "sent_back" ? (
                 <button
                   type="button"
                   className="secondary-button"
@@ -2932,7 +3037,7 @@ function ClientGalleryWorkspace() {
               ) : null}
               {selectionEnabled &&
               !selectionFinalLocked &&
-              selectionStatus !== "submitted" ? (
+              selectionStatus === "draft" ? (
                 <button
                   type="button"
                   className="primary-button"
@@ -3014,12 +3119,28 @@ function ClientGalleryWorkspace() {
           selectionEnabled={selectionEnabled}
           selectionVisible={!deliveryIsReleased}
           requestChanges={requestChanges}
+          editingRequests={editingRequests}
+          onRequestCreated={(request) =>
+            setEditingRequests((current) => [request, ...current])
+          }
           onSelectToggle={(id) => void handleSelectionToggle(id)}
           onNavigate={(id) => {
             setError("");
             setViewerPhotoId(id);
           }}
-          onClose={() => setViewerPhotoId(null)}
+          onClose={() => {
+            const closing = viewerPhotoId;
+            setViewerPhotoId(null);
+            // Return focus to the photograph that was last viewed, even if its
+            // tile was re-rendered while the viewer was open.
+            requestAnimationFrame(() => {
+              if (!closing) return;
+              for (const tile of document.querySelectorAll<HTMLElement>(
+                "button.photo-thumb[data-photo-id]",
+              ))
+                if (tile.dataset.photoId === closing) tile.focus();
+            });
+          }}
           totalPhotos={totalPhotos}
           hasMorePhotos={hasMorePhotos}
           onLoadMore={handleLoadMore}

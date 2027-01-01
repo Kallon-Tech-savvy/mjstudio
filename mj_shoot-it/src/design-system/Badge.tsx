@@ -18,7 +18,7 @@ export function Badge({
 }) {
   return (
     <span
-      className={`state-label inline-flex items-center gap-[6px] rounded-full px-[10px] py-[6px] text-xs font-semibold ${toneClasses[tone]}`}
+      className={`ui-status state-label ${toneClasses[tone]}`}
       data-tone={tone}
     >
       {tone === "success" ? (

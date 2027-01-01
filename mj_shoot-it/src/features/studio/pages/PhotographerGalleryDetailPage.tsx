@@ -24,24 +24,31 @@ import { useViewerGestures } from "@/features/client-gallery/viewer-gestures";
 import {
   StudioDeliverySection,
   StudioFeedbackReview,
+  StudioEditingRequestReview,
   StudioPhotoList,
   StudioSelectionReview,
 } from "@/features/studio/components/GalleryWorkspaceSections";
 import {
   ApiError,
+  approveStudioEditingRequest,
+  approveStudioSelection,
   type ClientRecord,
   completePhotoUpload,
+  completeRevision,
   createGalleryAccess,
+  createRevision,
   deletePhoto,
   type EmailedClientInvitation,
   emailClientInvitation,
   type GalleryAccessCredentials,
+  type EditingRequestRecord,
   getClient,
   getGallery,
   getGalleryAccess,
   getPhotographerMe,
   getStudioDelivery,
   getStudioPhotoStatus,
+  listStudioEditingRequests,
   listGalleryPhotos,
   listSelectedPhotos,
   listStudioFeedback,
@@ -51,6 +58,8 @@ import {
   recordClientLinkShare,
   releaseStudioDelivery,
   resetGalleryAccess,
+  rejectStudioEditingRequest,
+  sendBackStudioSelection,
   type ShareChannel,
   type StudioDeliveryDetails,
   type StudioFeedback,
@@ -334,6 +343,13 @@ function PhotographerGalleryWorkspace() {
   const photoLibraryLock = useRef(false);
   const [selection, setSelection] = useState<StudioSelectedPhoto[]>([]);
   const [feedback, setFeedback] = useState<StudioFeedback[]>([]);
+  const [editingRequests, setEditingRequests] = useState<EditingRequestRecord[]>([]);
+  const [editingRequestsRefreshing, setEditingRequestsRefreshing] =
+    useState(false);
+  const [editingRequestsRefreshError, setEditingRequestsRefreshError] =
+    useState("");
+  const [editingRequestsRefreshStatus, setEditingRequestsRefreshStatus] =
+    useState("");
   const [feedbackRefreshing, setFeedbackRefreshing] = useState(false);
   const [feedbackRefreshError, setFeedbackRefreshError] = useState("");
   const [feedbackRefreshStatus, setFeedbackRefreshStatus] = useState("");
@@ -412,10 +428,125 @@ function PhotographerGalleryWorkspace() {
   });
   const [delivery, setDelivery] = useState<StudioDeliveryDetails | null>(null);
   const [isProcessingDelivery, setIsProcessingDelivery] = useState(false);
+  const [selectionActionBusy, setSelectionActionBusy] = useState(false);
   const [deliveryAction, setDeliveryAction] = useState<
     "prepare" | "release" | null
   >(null);
   const [isRefreshingDelivery, setIsRefreshingDelivery] = useState(false);
+
+  const handleApproveSelection = async () => {
+    if (!galleryId || selectionActionBusy) return;
+    setSelectionActionBusy(true);
+    setError("");
+    try {
+      await approveStudioSelection(galleryId);
+      setGallery((current) =>
+        current ? { ...current, selectionStatus: "approved" } : current,
+      );
+    } catch (caughtError) {
+      setError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "The selection could not be approved.",
+      );
+      throw caughtError;
+    } finally {
+      setSelectionActionBusy(false);
+    }
+  };
+
+  const handleSendBackSelection = async (reason: string) => {
+    if (!galleryId || selectionActionBusy) return;
+    setSelectionActionBusy(true);
+    setError("");
+    try {
+      await sendBackStudioSelection(galleryId, reason);
+      setGallery((current) =>
+        current ? { ...current, selectionStatus: "sent_back" } : current,
+      );
+    } catch (caughtError) {
+      setError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "The selection could not be sent back.",
+      );
+      throw caughtError;
+    } finally {
+      setSelectionActionBusy(false);
+    }
+  };
+
+  const handleApproveEditingRequest = async (requestId: string) => {
+    if (!galleryId) return;
+    const updated = await approveStudioEditingRequest(galleryId, requestId);
+    setEditingRequests((current) =>
+      current.map((request) =>
+        request.id === requestId ? { ...request, ...updated } : request,
+      ),
+    );
+  };
+
+  const handleRejectEditingRequest = async (
+    requestId: string,
+    reason: string,
+  ) => {
+    if (!galleryId) return;
+    const updated = await rejectStudioEditingRequest(
+      galleryId,
+      requestId,
+      reason,
+    );
+    setEditingRequests((current) =>
+      current.map((request) =>
+        request.id === requestId ? { ...request, ...updated } : request,
+      ),
+    );
+  };
+  const handleUploadRevision = async (
+    requestId: string,
+    photoId: string,
+    file: File,
+  ) => {
+    if (!galleryId) return;
+    const started = await createRevision(photoId, {
+      editingRequestId: requestId,
+      mimeType: file.type,
+      fileSize: file.size,
+    });
+    const headers = new Headers(started.upload.headers ?? {});
+    headers.set("Content-Type", file.type);
+    const uploaded = await fetch(started.upload.url, {
+      method: started.upload.method ?? "PUT",
+      headers,
+      body: file,
+    });
+    if (!uploaded.ok) {
+      throw new Error(
+        "The revised photograph could not be uploaded. Please try again.",
+      );
+    }
+    await completeRevision(photoId, started.versionId, requestId);
+    setEditingRequestsRefreshStatus(
+      "Revision processing. Refresh to check completion.",
+    );
+  };
+  const refreshEditingRequests = async () => {
+    if (!galleryId || editingRequestsRefreshing) return;
+    setEditingRequestsRefreshing(true);
+    setEditingRequestsRefreshError("");
+    setEditingRequestsRefreshStatus("");
+    try {
+      const latest = await listStudioEditingRequests(galleryId);
+      setEditingRequests(latest);
+      setEditingRequestsRefreshStatus("Editing requests refreshed.");
+    } catch {
+      setEditingRequestsRefreshError(
+        "Could not check new editing requests. Existing requests are unchanged.",
+      );
+    } finally {
+      setEditingRequestsRefreshing(false);
+    }
+  };
   const [deliveryRefreshError, setDeliveryRefreshError] = useState("");
   const refreshDeliveryStatus = async () => {
     if (!galleryId) return false;
@@ -1079,6 +1210,7 @@ function PhotographerGalleryWorkspace() {
             photoResponse,
             selectionResponse,
             feedbackResponse,
+            editingRequestsResponse,
             deliveryResponse,
             accessResult,
           ] = await Promise.all([
@@ -1086,6 +1218,7 @@ function PhotographerGalleryWorkspace() {
             listGalleryPhotos(galleryId, 1, STUDIO_PHOTO_PAGE_SIZE),
             listSelectedPhotos(galleryId),
             listStudioFeedback(galleryId),
+            listStudioEditingRequests(galleryId),
             getStudioDelivery(galleryId).catch((err: unknown) => {
               if (err instanceof ApiError && err.status === 404) return null;
               throw err;
@@ -1130,6 +1263,7 @@ function PhotographerGalleryWorkspace() {
           setGalleryPhotoCount(photoResponse.total);
           setSelection(selectionResponse);
           setFeedback(feedbackResponse);
+          setEditingRequests(editingRequestsResponse);
           setDelivery(deliveryResponse);
           if ("items" in accessResult) {
             const now = Date.now();
@@ -1756,10 +1890,18 @@ function PhotographerGalleryWorkspace() {
           ) : null}
         </section>
 
-        <section id="client-access" aria-label="Client access">
-          <div className="panel-header compact-header">
+        <section
+          id="client-access"
+          className="share-session"
+          aria-label="Client access"
+        >
+          <div className="panel-header compact-header share-session-header">
             <div>
               <h2>Share this gallery</h2>
+              <p className="muted">
+                Set access, issue credentials, then send the link and PIN
+                separately.
+              </p>
             </div>
           </div>
           {accessStatus === "loading" ? (
@@ -1777,71 +1919,79 @@ function PhotographerGalleryWorkspace() {
             </div>
           ) : null}
           {accessStatus === "available" ? (
-            <div className="toolbar-stack">
-              <label className="field compact-field">
-                <span>What the client can do</span>
-                <select
-                  value={permission}
-                  disabled={isIssuingAccess}
-                  onChange={(event) =>
-                    setPermission(
-                      event.target.value as "view" | "view_download",
-                    )
-                  }
-                >
-                  <option value="view">View</option>
-                  <option value="view_download">View + download</option>
-                </select>
-              </label>
-              <details className="help-details" open={Boolean(linkExpiry)}>
-                <summary>Link expiry (optional)</summary>
+            <div className="share-access-card ui-panel">
+              <p className="share-step-label">1 · Set access</p>
+              <div className="share-access-grid">
                 <label className="field compact-field">
-                  <span>Share link expires (optional)</span>
-                  <input
-                    type="datetime-local"
-                    value={linkExpiry}
+                  <span>What the client can do</span>
+                  <select
+                    value={permission}
                     disabled={isIssuingAccess}
-                    onChange={(event) => setLinkExpiry(event.target.value)}
-                  />
-                  <small className="muted">
-                    Leave blank for a link with no separate expiry. Gallery-wide
-                    expiry still applies.
-                  </small>
+                    onChange={(event) =>
+                      setPermission(
+                        event.target.value as "view" | "view_download",
+                      )
+                    }
+                  >
+                    <option value="view">View</option>
+                    <option value="view_download">View + download</option>
+                  </select>
                 </label>
-              </details>
-              <button
-                type="button"
-                className={
-                  hasActiveAccess ? "secondary-button" : "primary-button"
-                }
-                disabled={isIssuingAccess || isPublishing || isUploadingPhotos}
-                onClick={handleAccessGrant}
-              >
-                {isIssuingAccess
-                  ? hasActiveAccess
-                    ? "Creating new link…"
-                    : "Issuing…"
-                  : hasActiveAccess
-                    ? "Replace share link"
-                    : "Issue access link"}
-              </button>
-              {hasActiveAccess ? (
+                <details className="help-details" open={Boolean(linkExpiry)}>
+                  <summary>Link expiry (optional)</summary>
+                  <label className="field compact-field">
+                    <span>Share link expires (optional)</span>
+                    <input
+                      type="datetime-local"
+                      value={linkExpiry}
+                      disabled={isIssuingAccess}
+                      onChange={(event) => setLinkExpiry(event.target.value)}
+                    />
+                    <small className="muted">
+                      Leave blank for a link with no separate expiry.
+                      Gallery-wide expiry still applies.
+                    </small>
+                  </label>
+                </details>
+              </div>
+              <div className="share-access-actions">
+                <p className="share-step-label">2 · Issue credentials</p>
                 <button
                   type="button"
-                  className="secondary-button"
-                  disabled={
-                    isEmailingInvitation ||
-                    isIssuingAccess ||
-                    isPublishing ||
-                    isUploadingPhotos
+                  className={
+                    hasActiveAccess ? "secondary-button" : "primary-button"
                   }
-                  onClick={() => void handleEmailInvitation()}
+                  disabled={
+                    isIssuingAccess || isPublishing || isUploadingPhotos
+                  }
+                  onClick={handleAccessGrant}
                 >
-                  {isEmailingInvitation
-                    ? "Emailing…"
-                    : "Email invitation to client"}
+                  {isIssuingAccess
+                    ? hasActiveAccess
+                      ? "Creating new link…"
+                      : "Issuing…"
+                    : hasActiveAccess
+                      ? "Replace share link"
+                      : "Issue access link"}
                 </button>
-              ) : null}
+                {hasActiveAccess ? (
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    disabled={
+                      isEmailingInvitation ||
+                      isIssuingAccess ||
+                      isPublishing ||
+                      isUploadingPhotos
+                    }
+                    onClick={() => void handleEmailInvitation()}
+                  >
+                    {isEmailingInvitation
+                      ? "Emailing…"
+                      : "Email invitation to client"}
+                  </button>
+                ) : null}
+              </div>
             </div>
           ) : null}
           {hasActiveAccess ? (
@@ -1906,82 +2056,94 @@ function PhotographerGalleryWorkspace() {
                   </h2>
                 </div>
               </div>
-              <label className="field access-credential-field">
-                <span>Client access link</span>
-                <span className="access-credential-control">
-                  <input
-                    readOnly
-                    value={clientAccessUrl}
-                    onFocus={(event) => event.currentTarget.select()}
-                    aria-label="Client access link"
-                  />
-                  <button
-                    type="button"
-                    className="secondary-button"
-                    onClick={() => {
-                      void copyAccessValue(clientAccessUrl, "Link");
-                      noteShare("copy_link");
-                    }}
-                  >
-                    Copy link
-                  </button>
-                  <a
-                    className="secondary-button"
-                    href={whatsappLinkHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title="Share gallery link via WhatsApp (without PIN)"
-                    onClick={() => noteShare("whatsapp")}
-                  >
-                    WhatsApp link
-                  </a>
-                  {canNativeShare ? (
+              <div className="share-credentials-grid">
+                <div className="share-credential-card ui-panel">
+                  <label className="field access-credential-field">
+                    <span>Client access link</span>
+                    <input
+                      readOnly
+                      value={clientAccessUrl}
+                      onFocus={(event) => event.currentTarget.select()}
+                      aria-label="Client access link"
+                    />
+                  </label>
+                  <div className="share-credential-actions">
                     <button
                       type="button"
                       className="secondary-button"
-                      onClick={() => void shareNatively()}
+                      onClick={() => {
+                        void copyAccessValue(clientAccessUrl, "Link");
+                        noteShare("copy_link");
+                      }}
                     >
-                      Share…
+                      Copy link
                     </button>
-                  ) : null}
-                </span>
-              </label>
-              <label className="field access-credential-field">
-                <span title="Send separately from the link for security">
-                  Six-digit PIN
-                </span>
-                <span className="access-credential-control">
-                  <input
-                    readOnly
-                    value={accessCredentials.pin}
-                    onFocus={(event) => event.currentTarget.select()}
-                    aria-label="Six-digit gallery PIN"
-                  />
-                  <button
-                    type="button"
-                    className="secondary-button"
-                    onClick={() =>
-                      void copyAccessValue(accessCredentials.pin, "PIN")
-                    }
-                  >
-                    Copy PIN
-                  </button>
-                  <a
-                    className="secondary-button"
-                    href={whatsappPinHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title="Send PIN separately via WhatsApp"
-                    onClick={() => noteShare("whatsapp")}
-                  >
-                    WhatsApp PIN
-                  </a>
-                </span>
-              </label>
-              <ClientLinkQr
-                url={clientAccessUrl}
-                onShown={() => noteShare("qr_code")}
-              />
+                    <a
+                      className="secondary-button"
+                      href={whatsappLinkHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="Share gallery link via WhatsApp (without PIN)"
+                      onClick={() => noteShare("whatsapp")}
+                    >
+                      WhatsApp link
+                    </a>
+                    {canNativeShare ? (
+                      <button
+                        type="button"
+                        className="secondary-button"
+                        onClick={() => void shareNatively()}
+                      >
+                        Share…
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+                <div className="share-credential-card ui-panel">
+                  <label className="field access-credential-field">
+                    <span title="Send separately from the link for security">
+                      Six-digit PIN
+                    </span>
+                    <input
+                      readOnly
+                      value={accessCredentials.pin}
+                      onFocus={(event) => event.currentTarget.select()}
+                      aria-label="Six-digit gallery PIN"
+                    />
+                  </label>
+                  <div className="share-credential-actions">
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      onClick={() =>
+                        void copyAccessValue(accessCredentials.pin, "PIN")
+                      }
+                    >
+                      Copy PIN
+                    </button>
+                    <a
+                      className="secondary-button"
+                      href={whatsappPinHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="Send PIN separately via WhatsApp"
+                      onClick={() => noteShare("whatsapp")}
+                    >
+                      WhatsApp PIN
+                    </a>
+                  </div>
+                </div>
+              </div>
+              <p className="share-security-note">
+                3 · Send separately — the link opens the gallery sign-in; the
+                PIN is required to enter.
+              </p>
+              <div className="share-qr">
+                <ClientLinkQr
+                  url={clientAccessUrl}
+                  onShown={() => noteShare("qr_code")}
+                />
+              </div>
               {accessCopyStatus ? (
                 <output className="muted" aria-live="polite">
                   {accessCopyStatus}
@@ -2024,12 +2186,30 @@ function PhotographerGalleryWorkspace() {
           ) : null}
         </section>
 
-        <PortfolioPermissions galleryId={galleryId} />
-
-        <GalleryAccessSummary
-          galleryId={galleryId}
-          refreshKey={`${accessCredentials?.id ?? ""}|${emailedInvitation?.accessId ?? ""}|${hasActiveAccess}|${shareNotes}`}
-        />
+        <section
+          className="post-share-overview"
+          aria-labelledby="post-share-overview-heading"
+        >
+          <div className="post-share-overview-header">
+            <div>
+              <p className="eyebrow">After sharing</p>
+              <h2 id="post-share-overview-heading">
+                Permissions and access activity
+              </h2>
+              <p className="muted">
+                Review client portfolio permission and see what happened with
+                the active gallery link.
+              </p>
+            </div>
+          </div>
+          <div className="post-share-overview-grid">
+            <PortfolioPermissions galleryId={galleryId} />
+            <GalleryAccessSummary
+              galleryId={galleryId}
+              refreshKey={`${accessCredentials?.id ?? ""}|${emailedInvitation?.accessId ?? ""}|${hasActiveAccess}|${shareNotes}`}
+            />
+          </div>
+        </section>
 
         <div id="gallery-publication" tabIndex={-1}>
           <GalleryPublicationPanel
@@ -2055,6 +2235,9 @@ function PhotographerGalleryWorkspace() {
               submittedAt={gallery.selectionSubmittedAt}
               selection={selection}
               onSelect={setSelectedPhotoIndex}
+              onApprove={handleApproveSelection}
+              onSendBack={handleSendBackSelection}
+              isBusy={selectionActionBusy}
             />
           </div>
         ) : null}
@@ -2092,6 +2275,17 @@ function PhotographerGalleryWorkspace() {
             status={feedbackRefreshStatus}
           />
         </div>
+
+        <StudioEditingRequestReview
+          requests={editingRequests}
+          onApprove={handleApproveEditingRequest}
+          onReject={handleRejectEditingRequest}
+          onUploadRevision={handleUploadRevision}
+          onRefresh={() => void refreshEditingRequests()}
+          refreshing={editingRequestsRefreshing}
+          refreshError={editingRequestsRefreshError}
+          refreshStatus={editingRequestsRefreshStatus}
+        />
 
         <section
           id="gallery-admin"

@@ -1,0 +1,66 @@
+/* Shared reusable primitives. Use these before screen-specific CSS. */
+
+.ui-button {
+  display: inline-flex;
+  min-height: var(--control-min-size, 44px);
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: normal;
+  text-align: center;
+}
+
+.ui-field {
+  min-height: var(--control-min-size, 44px);
+  min-width: 0;
+}
+
+.ui-panel {
+  border: 1px solid var(--ma-border, var(--border));
+  border-radius: 10px;
+  background: var(--ma-white, var(--panel-bg));
+}
+
+.ui-row {
+  min-height: var(--control-min-size, 44px);
+  min-width: 0;
+}
+
+.ui-grid {
+  display: grid;
+  min-width: 0;
+}
+
+.ui-section {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ui-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--state-neutral-bg);
+  color: var(--state-neutral-ink);
+  font-size: 0.75rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.ui-status[data-tone="success"] {
+  background: var(--state-success-bg);
+  color: var(--state-success-ink);
+}
+
+.ui-status[data-tone="warning"] {
+  background: var(--state-warning-bg);
+  color: var(--state-warning-ink);
+}
+
+.ui-status[data-tone="danger"] {
+  background: var(--state-warning-bg);
+  color: var(--ma-danger, var(--danger));
+}

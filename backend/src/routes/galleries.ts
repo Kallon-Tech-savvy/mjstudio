@@ -17,6 +17,9 @@ const newClientSchema = z.object({ name: z.string().trim().min(1).max(200), emai
 const createSchema = z.object({ requestId: z.string().uuid().optional(), clientId: z.string().uuid().optional(), newClient: newClientSchema.optional(), name: z.string().trim().min(1).max(200), expiresAt: z.string().datetime().nullable().optional() }).strict()
   .refine((value) => (value.clientId !== undefined) !== (value.newClient !== undefined), { message: 'Provide either clientId or newClient.' });
 const updateSchema = z.object({ selectionEnabled: z.boolean().optional(), downloadsEnabled: z.boolean().optional(), watermarkEnabled: z.boolean().optional(), selectionLimit: z.number().int().min(1).max(10000).nullable().optional(), name: z.string().trim().min(1).max(200).optional(), expiresAt: z.string().datetime().nullable().optional() }).strict().refine((value) => Object.keys(value).length > 0);
+const sendBackSelectionSchema = z.object({ reason: z.string().trim().min(1).max(2000) }).strict();
+const rejectEditingRequestSchema = z.object({ reason: z.string().trim().min(1).max(2000) }).strict();
+const completeEditingRequestSchema = z.object({ versionId: z.string().uuid() }).strict();
 
 function invitationResponse(credentials: Awaited<ReturnType<ApplicationServices['galleryAccess']['create']>>) {
   if (!env.APP_BASE_URL) return credentials;
@@ -59,6 +62,51 @@ export function galleriesRouter(services: ApplicationServices) {
           preview: item.preview,
         })),
       }));
+    } catch (error) { next(error); }
+  });
+  router.post('/:galleryId/selection/approve', auth, async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const { galleryId } = parseInput(galleryParamSchema, req.params);
+      res.json(successEnvelope(await services.selections.approveSelection(req.user!, galleryId)));
+    } catch (error) { next(error); }
+  });
+  router.post('/:galleryId/selection/send-back', auth, async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const { galleryId } = parseInput(galleryParamSchema, req.params);
+      requireJsonBody(req.body);
+      const input = parseInput(sendBackSelectionSchema, req.body, 'INVALID_SELECTION_SEND_BACK');
+      res.json(successEnvelope(await services.selections.sendBackSelection(req.user!, galleryId, input.reason)));
+    } catch (error) { next(error); }
+  });
+  router.get('/:galleryId/editing-requests', auth, async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const { galleryId } = parseInput(galleryParamSchema, req.params);
+      res.json(collectionEnvelope(await services.editingRequests.listForStudio(req.user!, galleryId)));
+    } catch (error) { next(error); }
+  });
+  router.post('/:galleryId/editing-requests/:requestId/approve', auth, async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const { galleryId } = parseInput(galleryParamSchema, req.params);
+      const { requestId } = parseInput(z.object({ requestId: z.string().uuid() }), req.params);
+      res.json(successEnvelope(await services.editingRequests.approve(req.user!, galleryId, requestId)));
+    } catch (error) { next(error); }
+  });
+  router.post('/:galleryId/editing-requests/:requestId/reject', auth, async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const { galleryId } = parseInput(galleryParamSchema, req.params);
+      const { requestId } = parseInput(z.object({ requestId: z.string().uuid() }), req.params);
+      requireJsonBody(req.body);
+      const input = parseInput(rejectEditingRequestSchema, req.body, 'INVALID_EDITING_REQUEST_REJECTION');
+      res.json(successEnvelope(await services.editingRequests.reject(req.user!, galleryId, requestId, input.reason)));
+    } catch (error) { next(error); }
+  });
+  router.post('/:galleryId/editing-requests/:requestId/complete', auth, async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const { galleryId } = parseInput(galleryParamSchema, req.params);
+      const { requestId } = parseInput(z.object({ requestId: z.string().uuid() }), req.params);
+      requireJsonBody(req.body);
+      const input = parseInput(completeEditingRequestSchema, req.body, 'INVALID_EDITING_REQUEST_COMPLETION');
+      res.json(successEnvelope(await services.editingRequests.complete(req.user!, galleryId, requestId, input.versionId)));
     } catch (error) { next(error); }
   });
   router.get('/:galleryId/proofing', auth, async (req: AuthenticatedRequest, res, next) => {

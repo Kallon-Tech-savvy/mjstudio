@@ -274,6 +274,73 @@ export const migrationSql = [
     CREATE INDEX IF NOT EXISTS idx_photo_downloads_gallery_access_id ON photo_downloads (gallery_access_id);
     CREATE UNIQUE INDEX IF NOT EXISTS uq_gallery_access_current ON gallery_access (gallery_id) WHERE revoked_at IS NULL;
   `,
+  `
+    CREATE TABLE IF NOT EXISTS editing_requests (
+      id UUID PRIMARY KEY,
+      gallery_id UUID NOT NULL REFERENCES galleries(id) ON DELETE CASCADE,
+      photo_id UUID NOT NULL REFERENCES photos(id) ON DELETE CASCADE,
+      gallery_access_id UUID NOT NULL REFERENCES gallery_access(id) ON DELETE CASCADE,
+      request_type TEXT NOT NULL CHECK (request_type IN ('note', 'review', 'retouch')),
+      message TEXT NOT NULL CHECK (message <> ''),
+      status TEXT NOT NULL DEFAULT 'submitted'
+        CHECK (status IN ('submitted', 'approved', 'rejected', 'completed')),
+      decision_note TEXT,
+      decided_by_user_id UUID REFERENCES users(id),
+      decided_at TIMESTAMPTZ,
+      completed_by_user_id UUID REFERENCES users(id),
+      completed_at TIMESTAMPTZ,
+      result_version_id UUID,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS photograph_versions (
+      id UUID PRIMARY KEY,
+      photo_id UUID NOT NULL REFERENCES photos(id) ON DELETE CASCADE,
+      editing_request_id UUID REFERENCES editing_requests(id),
+      version_number INTEGER NOT NULL CHECK (version_number > 0),
+      status TEXT NOT NULL CHECK (status IN ('processing', 'ready', 'failed')),
+      original_asset_id UUID REFERENCES photo_assets(id),
+      preview_asset_id UUID REFERENCES photo_assets(id),
+      thumbnail_asset_id UUID REFERENCES photo_assets(id),
+      download_asset_id UUID REFERENCES photo_assets(id),
+      created_by_user_id UUID REFERENCES users(id),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      is_current BOOLEAN NOT NULL DEFAULT FALSE,
+      UNIQUE (photo_id, version_number),
+      UNIQUE (editing_request_id),
+      CHECK (NOT is_current OR status = 'ready')
+    );
+  `,
+  `
+    ALTER TABLE photo_assets
+      ADD COLUMN IF NOT EXISTS version_id UUID REFERENCES photograph_versions(id);
+  `,
+  `
+    ALTER TABLE photograph_versions
+      ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_photo_assets_version_id
+      ON photo_assets(version_id);
+  `,
+  `
+    DO $$ BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'editing_requests_result_version_fk'
+      ) THEN
+        ALTER TABLE editing_requests
+          ADD CONSTRAINT editing_requests_result_version_fk
+          FOREIGN KEY (result_version_id) REFERENCES photograph_versions(id);
+      END IF;
+    END $$;
+  `,
+  `
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_photograph_versions_current_photo
+      ON photograph_versions (photo_id) WHERE is_current;
+  `,
 ];
 
 export const requiredSchemaMarkers = [
@@ -303,4 +370,10 @@ export const requiredSchemaMarkers = [
   'uq_gallery_access_current',
   'uq_photos_gallery_position_active',
   'gallery_client_same_studio'
+  ,'CREATE TABLE IF NOT EXISTS editing_requests'
+  ,'CREATE TABLE IF NOT EXISTS photograph_versions'
+  ,'uq_photograph_versions_current_photo'
+  ,'ADD COLUMN IF NOT EXISTS version_id UUID REFERENCES photograph_versions'
+  ,'idx_photo_assets_version_id'
+  ,'ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ'
 ];

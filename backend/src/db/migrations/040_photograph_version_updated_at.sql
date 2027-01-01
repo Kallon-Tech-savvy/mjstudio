@@ -1,0 +1,2 @@
+ALTER TABLE photograph_versions
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
