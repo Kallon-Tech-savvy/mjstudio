@@ -59,5 +59,34 @@ export function photosRouter(services: ApplicationServices) {
     try { const { photoId } = parseInput(photoParamSchema, req.params); const galleryId = await services.photos.resolveGalleryId(req.user!, photoId); res.json(successEnvelope(await services.photos.completeFinal(req.user!, galleryId, photoId))); }
     catch (error) { next(error); }
   });
+  router.post('/photos/:photoId/revisions', auth, async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const { photoId } = parseInput(photoParamSchema, req.params);
+      const galleryId = await services.photos.resolveGalleryId(req.user!, photoId);
+      requireJsonBody(req.body);
+      const input = parseInput(z.object({
+        editingRequestId: z.string().uuid(),
+        mimeType: z.string().trim().min(1),
+        fileSize: z.number().int().positive().optional(),
+      }).strict(), req.body, 'INVALID_REVISION_DATA');
+      res.status(201).json(successEnvelope(await services.photos.createRevision(
+        req.user!, galleryId, photoId, input,
+      )));
+    } catch (error) { next(error); }
+  });
+  router.post('/photos/:photoId/revisions/:versionId/upload-complete', auth, async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const { photoId, versionId } = parseInput(z.object({
+        photoId: z.string().uuid(),
+        versionId: z.string().uuid(),
+      }), req.params);
+      const galleryId = await services.photos.resolveGalleryId(req.user!, photoId);
+      requireJsonBody(req.body);
+      const input = parseInput(z.object({ editingRequestId: z.string().uuid() }).strict(), req.body, 'INVALID_REVISION_COMPLETION');
+      res.json(successEnvelope(await services.photos.completeRevision(
+        req.user!, galleryId, photoId, { editingRequestId: input.editingRequestId, versionId },
+      )));
+    } catch (error) { next(error); }
+  });
   return router;
 }

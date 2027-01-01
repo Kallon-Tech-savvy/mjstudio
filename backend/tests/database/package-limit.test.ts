@@ -16,7 +16,10 @@ const access = new GalleryAccessService(pool, { deliver: async () => undefined, 
 const sessions = new ClientSessionService(pool, { assertAllowed: async () => undefined });
 const galleries = new GalleryService(pool);
 const selections = new SelectionService(pool);
-const catalog = new CatalogService(pool, { createView: async () => ({ url: 'https://example.test/p.jpg' }) } as never);
+const catalog = new CatalogService(pool, {
+  createView: async () => ({ url: 'https://example.test/p.jpg' }),
+  createClientView: () => ({ url: 'https://example.test/p.jpg' }),
+} as never);
 const studios: string[] = [];
 const users: string[] = [];
 

@@ -1,4 +1,3 @@
-import "./GalleryWorkflowOverview.css";
 import { ArrowIcon } from "@/components/ArrowIcon";
 
 type Props = {

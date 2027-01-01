@@ -26,11 +26,21 @@ import { clientCookieName } from '../../src/middleware/authentication.js';
 import { SelectionService, DownloadService } from '../../src/services/client-workflow-services.js';
 import { ProofingService } from '../../src/services/proofing-service.js';
 import { DeliveryService } from '../../src/services/delivery-service.js';
+import { EditingRequestService } from '../../src/services/editing-request-service.js';
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url || !new URL(url).pathname.endsWith('_test')) throw new Error('Photo pipeline tests require an isolated TEST_DATABASE_URL ending in _test.');
 const pool = new Pool({ connectionString: url, max: 4 });
 const cleanup: Array<{ studioId: string; userId: string; galleryId: string; directory: string }> = [];
+
+async function removeDirectoryWithRetry(directory: string) {
+  try {
+    await rm(directory, { recursive: true, force: true });
+  } catch (error) {
+    if (!['EBUSY', 'EPERM'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error;
+    console.warn(`Leaving locked test directory after cleanup retries: ${directory}`);
+  }
+}
 
 async function fixture() {
   const userId = randomUUID();
@@ -70,9 +80,9 @@ afterEach(async () => {
         OR payload->>'assetId' IN (SELECT id::text FROM photo_assets WHERE photo_id = ANY($1::uuid[]))`, [ids]);
       await pool.query('DELETE FROM studios WHERE id = $1', [row.studioId]);
       await pool.query('DELETE FROM users WHERE id = $1', [row.userId]);
-    } finally { await rm(row.directory, { recursive: true, force: true }); }
+    } finally { await removeDirectoryWithRetry(row.directory); }
   }
-});
+}, 60_000);
 afterAll(async () => { await pool.end(); });
 
 async function binaryResponse(app: ReturnType<typeof createApp>, capabilityUrl: string, cookie?: string) {
@@ -330,6 +340,63 @@ describe('real image, storage and PostgreSQL pipeline', () => {
     const downloaded = await binaryResponse(f.app, capability.url);
     expect(await sharp(downloaded.body).metadata()).toMatchObject({ width: 600, height: 900 });
   });
+
+  it('creates a staged revision version only for an approved editing request', async () => {
+    const f = await fixture();
+    await f.photos.uploadComplete(f.actor, f.galleryId, f.photoId);
+    const worker = new JobWorker(f.jobs, new ProcessPhotoAssetsHandler(f.storage, f.storage));
+    await worker.runOne();
+    const grant = await new GalleryAccessService(pool, { deliver: async () => undefined, resend: async () => undefined })
+      .create(f.actor, f.galleryId, { permission: 'view_download' });
+    await f.galleries.publish(f.actor, f.galleryId);
+    const sessions = new ClientSessionService(pool, { assertAllowed: async () => undefined });
+    const client = await sessions.resolve((await sessions.create(grant.secretToken, grant.pin, randomUUID())).sessionToken);
+    const editing = new EditingRequestService(pool);
+    const submitted = await editing.submit(client, f.photoId, 'Please soften the background.', 'retouch');
+    await expect(f.photos.createRevision(f.actor, f.galleryId, f.photoId, {
+      editingRequestId: submitted.id,
+      mimeType: 'image/png',
+    })).rejects.toMatchObject({ code: 'EDITING_REQUEST_NOT_APPROVED' });
+    await editing.approve(f.actor, f.galleryId, submitted.id);
+    const edit = await sharp({ create: { width: 600, height: 900, channels: 3, background: '#aa3322' } }).png().toBuffer();
+    const started = await f.photos.createRevision(f.actor, f.galleryId, f.photoId, {
+      editingRequestId: submitted.id,
+      mimeType: 'image/png',
+      fileSize: edit.length,
+    });
+    expect(started.versionNumber).toBe(2);
+    await request(f.app).put(new URL(started.upload.url).pathname)
+      .set('Origin', 'http://localhost:3000').set('Content-Type', 'image/png')
+      .set('X-Upload-Capability', started.upload.headers?.['X-Upload-Capability'] ?? '').send(edit).expect(201);
+    await f.photos.completeRevision(f.actor, f.galleryId, f.photoId, {
+      editingRequestId: submitted.id,
+      versionId: started.versionId,
+    });
+    await worker.runOne();
+    const version = await pool.query(
+      `SELECT version_number, status, is_current, editing_request_id,
+              preview_asset_id, thumbnail_asset_id, download_asset_id
+         FROM photograph_versions WHERE id = $1`,
+      [started.versionId],
+    );
+    expect(version.rows[0]).toMatchObject({
+      version_number: 2,
+      status: 'ready',
+      is_current: true,
+      editing_request_id: submitted.id,
+    });
+    expect(version.rows[0].preview_asset_id).toBeTruthy();
+    expect(version.rows[0].thumbnail_asset_id).toBeTruthy();
+    expect(version.rows[0].download_asset_id).toBeTruthy();
+    const requestState = await pool.query(
+      'SELECT status, result_version_id FROM editing_requests WHERE id = $1',
+      [submitted.id],
+    );
+    expect(requestState.rows[0]).toMatchObject({
+      status: 'completed',
+      result_version_id: started.versionId,
+    });
+  }, 30_000);
 
   it('processes real files, serves client derivatives, releases the original and cleans up deleted assets', async () => {
     const f = await fixture();

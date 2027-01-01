@@ -26,8 +26,19 @@ export class ProcessPhotoAssetsHandler implements JobHandler<'PROCESS_PHOTO_ASSE
          FROM photos p JOIN photo_assets pa ON pa.photo_id = p.id
         WHERE p.id = $1 AND pa.id = $2 FOR UPDATE OF p, pa`, [photoId, sourceAssetId]);
     const sourceRow = source.rows[0];
-    if (!sourceRow || sourceRow.deleted_at || sourceRow.upload_status !== 'uploaded' || sourceRow.state !== 'current') {
-      throw new PermanentJobError('Source asset is not a current verified original.');
+    if (!sourceRow || sourceRow.deleted_at || sourceRow.upload_status !== 'uploaded' ||
+      (sourceRow.state !== 'current' && !(only === 'revision' && sourceRow.state === 'superseded'))) {
+      throw new PermanentJobError('Source asset is not a verified original or staged revision.');
+    }
+    if (only === 'revision') {
+      await this.prepareRevision(
+        transaction,
+        photoId,
+        sourceRow.storage_key,
+        job.payload.revisionVersionId!,
+        job.payload.editingRequestId!,
+      );
+      return;
     }
     if (only === 'download') {
       // Prepared on request for photos that have no download copy yet.
@@ -167,7 +178,127 @@ export class ProcessPhotoAssetsHandler implements JobHandler<'PROCESS_PHOTO_ASSE
       throw error;
     }
   }
-}
+
+    private async prepareRevision(
+      transaction: Transaction,
+      photoId: string,
+      sourceKey: string,
+      versionId: string,
+      editingRequestId: string,
+    ) {
+      const gallerySettings = await transaction.query<{ watermark_enabled?: boolean }>(
+        'SELECT watermark_enabled FROM galleries WHERE id = (SELECT gallery_id FROM photos WHERE id = $1)',
+        [photoId],
+      );
+      const watermarkEnabled = gallerySettings.rows[0]?.watermark_enabled !== false;
+      const generatedKeys: string[] = [];
+      try {
+        const previewId = randomUUID();
+        const previewKey = `studios/assets/${photoId}/revision-preview-${previewId}`;
+        generatedKeys.push(previewKey);
+        const preview = await this.processor.createPreview(sourceKey, previewKey, { watermark: watermarkEnabled });
+        const previewVerified = await this.storage.verifyObject(previewKey);
+        if (!previewVerified || previewVerified.fileSize <= 0 || previewVerified.width <= 0 ||
+          previewVerified.height <= 0 || previewVerified.mimeType !== preview.mimeType) {
+          throw new PermanentJobError('Generated revision preview did not pass verification.');
+        }
+        await transaction.query(
+          `INSERT INTO photo_assets (
+             id, photo_id, version_id, type, state, storage_key, mime_type,
+             file_size, width, height, upload_status, processing_status
+           ) VALUES ($1,$2,$3,'preview','superseded',$4,$5,$6,$7,$8,'uploaded','ready')`,
+          [previewId, photoId, versionId, previewKey, previewVerified.mimeType,
+            previewVerified.fileSize, previewVerified.width, previewVerified.height],
+        );
+
+        const thumbnailId = randomUUID();
+        const thumbnailKey = `studios/assets/${photoId}/revision-thumbnail-${thumbnailId}`;
+        generatedKeys.push(thumbnailKey);
+        const thumbnail = await this.processor.createThumbnail(sourceKey, thumbnailKey, { watermark: watermarkEnabled });
+        const thumbnailVerified = await this.storage.verifyObject(thumbnailKey);
+        if (!thumbnailVerified || thumbnailVerified.fileSize <= 0 || thumbnailVerified.width <= 0 ||
+          thumbnailVerified.height <= 0 || thumbnailVerified.mimeType !== thumbnail.mimeType) {
+          throw new PermanentJobError('Generated revision thumbnail did not pass verification.');
+        }
+        await transaction.query(
+          `INSERT INTO photo_assets (
+             id, photo_id, version_id, type, state, storage_key, mime_type,
+             file_size, width, height, upload_status, processing_status
+           ) VALUES ($1,$2,$3,'thumbnail','superseded',$4,$5,$6,$7,$8,'uploaded','ready')`,
+          [thumbnailId, photoId, versionId, thumbnailKey, thumbnailVerified.mimeType,
+            thumbnailVerified.fileSize, thumbnailVerified.width, thumbnailVerified.height],
+        );
+
+        const downloadId = randomUUID();
+        const downloadKey = `studios/assets/${photoId}/revision-download-${downloadId}`;
+        generatedKeys.push(downloadKey);
+        const download = await this.processor.createDownloadCopy(sourceKey, downloadKey);
+        const downloadVerified = await this.storage.verifyObject(downloadKey);
+        if (!downloadVerified || downloadVerified.fileSize <= 0 || downloadVerified.mimeType !== download.mimeType) {
+          throw new PermanentJobError('Generated revision download did not pass verification.');
+        }
+        await transaction.query(
+          `INSERT INTO photo_assets (
+             id, photo_id, version_id, type, state, storage_key, mime_type,
+             file_size, width, height, upload_status, processing_status
+           ) VALUES ($1,$2,$3,'download','superseded',$4,$5,$6,$7,$8,'uploaded','ready')`,
+          [downloadId, photoId, versionId, downloadKey, downloadVerified.mimeType,
+            downloadVerified.fileSize, downloadVerified.width, downloadVerified.height],
+        );
+
+        const currentVersion = await transaction.query<{ id: string }>(
+          `SELECT id FROM photograph_versions WHERE photo_id = $1 AND is_current FOR UPDATE`,
+          [photoId],
+        );
+        const original = await transaction.query<{ id: string }>(
+          `SELECT id FROM photo_assets
+            WHERE photo_id = $1 AND type = 'original' AND state = 'current'
+            FOR UPDATE`,
+          [photoId],
+        );
+        if (!currentVersion.rows[0] || !original.rows[0]) {
+          throw new PermanentJobError('Current version or original asset is missing.');
+        }
+        const oldVersionId = currentVersion.rows[0].id;
+        await transaction.query(
+          `UPDATE photo_assets SET state = 'superseded', updated_at = NOW()
+            WHERE photo_id = $1 AND type IN ('final','preview','thumbnail','download')
+              AND state = 'current'`,
+          [photoId],
+        );
+        await transaction.query(
+          `UPDATE photo_assets SET state = 'current', updated_at = NOW()
+            WHERE photo_id = $1 AND version_id = $2
+              AND type IN ('final','preview','thumbnail','download')
+              AND state = 'superseded'`,
+          [photoId, versionId],
+        );
+        await transaction.query(
+          `UPDATE photograph_versions
+              SET is_current = CASE WHEN id = $1 THEN TRUE ELSE FALSE END,
+                  status = CASE WHEN id = $1 THEN 'ready' ELSE status END,
+                  original_asset_id = CASE WHEN id = $1 THEN $2 ELSE original_asset_id END,
+                  preview_asset_id = CASE WHEN id = $1 THEN $3 ELSE preview_asset_id END,
+                  thumbnail_asset_id = CASE WHEN id = $1 THEN $4 ELSE thumbnail_asset_id END,
+                  download_asset_id = CASE WHEN id = $1 THEN $5 ELSE download_asset_id END,
+                  updated_at = NOW()
+            WHERE id IN ($1,$6)`,
+          [versionId, original.rows[0].id, previewId, thumbnailId, downloadId, oldVersionId],
+        );
+        await transaction.query(
+          `UPDATE editing_requests
+              SET status = 'completed', result_version_id = $2,
+                  completed_by_user_id = decided_by_user_id,
+                  completed_at = NOW(), updated_at = NOW()
+            WHERE id = $1 AND status = 'approved'`,
+          [editingRequestId, versionId],
+        );
+      } catch (error) {
+        for (const key of generatedKeys) await this.storage.deleteObject(key).catch(() => undefined);
+        throw error;
+      }
+    }
+  }
 
 export class CleanupPhotoAssetsHandler implements JobHandler<'CLEANUP_PHOTO_ASSETS'> {
   type = 'CLEANUP_PHOTO_ASSETS' as const;

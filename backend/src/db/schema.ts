@@ -304,13 +304,27 @@ export const migrationSql = [
       original_asset_id UUID REFERENCES photo_assets(id),
       preview_asset_id UUID REFERENCES photo_assets(id),
       thumbnail_asset_id UUID REFERENCES photo_assets(id),
+      download_asset_id UUID REFERENCES photo_assets(id),
       created_by_user_id UUID REFERENCES users(id),
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       is_current BOOLEAN NOT NULL DEFAULT FALSE,
       UNIQUE (photo_id, version_number),
       UNIQUE (editing_request_id),
       CHECK (NOT is_current OR status = 'ready')
     );
+  `,
+  `
+    ALTER TABLE photo_assets
+      ADD COLUMN IF NOT EXISTS version_id UUID REFERENCES photograph_versions(id);
+  `,
+  `
+    ALTER TABLE photograph_versions
+      ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_photo_assets_version_id
+      ON photo_assets(version_id);
   `,
   `
     DO $$ BEGIN
@@ -359,4 +373,7 @@ export const requiredSchemaMarkers = [
   ,'CREATE TABLE IF NOT EXISTS editing_requests'
   ,'CREATE TABLE IF NOT EXISTS photograph_versions'
   ,'uq_photograph_versions_current_photo'
+  ,'ADD COLUMN IF NOT EXISTS version_id UUID REFERENCES photograph_versions'
+  ,'idx_photo_assets_version_id'
+  ,'ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ'
 ];

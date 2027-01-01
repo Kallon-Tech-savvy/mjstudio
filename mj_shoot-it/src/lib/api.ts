@@ -1343,6 +1343,48 @@ export async function createDownload(
   );
 }
 
+export async function createRevision(
+  photoId: string,
+  input: {
+    editingRequestId: string;
+    mimeType: string;
+    fileSize?: number;
+  },
+): Promise<{
+  versionId: string;
+  versionNumber: number;
+  assetId: string;
+  upload: {
+    method: "PUT" | "POST";
+    url: string;
+    headers?: Record<string, string>;
+    expiresAt: string;
+  };
+}> {
+  return apiRequest(`/photos/${photoId}/revisions`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export async function completeRevision(
+  photoId: string,
+  versionId: string,
+  editingRequestId: string,
+): Promise<{
+  photoId: string;
+  versionId: string;
+  status: "processing";
+}> {
+  return apiRequest(
+    `/photos/${photoId}/revisions/${versionId}/upload-complete`,
+    {
+      method: "POST",
+      body: JSON.stringify({ editingRequestId }),
+    },
+  );
+}
+
 export async function createGalleryFeedback(
   galleryId: string,
   message: string,

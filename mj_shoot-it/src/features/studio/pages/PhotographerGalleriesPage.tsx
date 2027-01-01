@@ -122,6 +122,65 @@ export default function PhotographerGalleriesPage() {
       (loaded && collectionEmpty && !hasFilters));
 
   const hasManyPages = total > 20 || page > 1;
+  const needsAttention = galleries.filter((gallery) => {
+    if (gallery.deliveredAt) return false;
+    return galleryStatus(gallery).turn === "photographer";
+  });
+  const waitingOnClient = galleries.filter((gallery) => {
+    if (gallery.deliveredAt) return false;
+    return galleryStatus(gallery).turn === "client";
+  });
+  const released = galleries.filter((gallery) => Boolean(gallery.deliveredAt));
+
+  const galleryAction = (gallery: GalleryRecord) => {
+    if (gallery.deliveredAt) return "View delivery";
+    if (gallery.selectionStatus === "submitted")
+      return "Review selections";
+    if (gallery.selectionStatus === "approved") return "Continue editing";
+    if (gallery.selectionStatus === "sent_back")
+      return "Waiting for client revision";
+    if (gallery.status === "published") return "Open workspace";
+    return "Continue setup";
+  };
+
+  const galleryAge = (gallery: GalleryRecord) => {
+    const dateValue =
+      gallery.selectionSubmittedAt ?? gallery.deliveredAt ?? gallery.createdAt;
+    if (!dateValue) return "";
+    const date = new Date(dateValue);
+    if (Number.isNaN(date.getTime())) return "";
+    const days = Math.floor(
+      (Date.now() - date.getTime()) / (24 * 60 * 60 * 1000),
+    );
+    if (days <= 0) return "Today";
+    if (days === 1) return "1 day";
+    return `${days} days`;
+  };
+
+  const renderGalleryRow = (gallery: GalleryRecord) => {
+    const status = galleryStatus(gallery);
+    return (
+      <li key={gallery.galleryId}>
+        <Link
+          className="gallery-library-card ui-row"
+          to={`/photographer/galleries/${gallery.galleryId}`}
+        >
+          <div className="gallery-card-main">
+            <h3>{gallery.name}</h3>
+            <p>
+              {gallery.clientName ?? "Client gallery"}
+              {galleryAge(gallery) ? ` · ${galleryAge(gallery)} ago` : ""}
+            </p>
+          </div>
+          <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+          <span className="gallery-card-action">
+            {galleryAction(gallery)}
+            <Icon icon={ArrowUpRight} size="sm" />
+          </span>
+        </Link>
+      </li>
+    );
+  };
 
   return (
     <StudioShell user={user} mainClassName="page-shell studio-library">
@@ -131,7 +190,7 @@ export default function PhotographerGalleriesPage() {
           <p className="muted">
             {showCreator
               ? "Add a few details, then upload photographs."
-              : "Prepare galleries, collect selections and deliver photos."}
+              : "Start with the first row. Each row shows whose turn it is and the next action."}
           </p>
         </div>
         {!loading && !error && !showCreator && canCreateGallery ? (
@@ -230,46 +289,58 @@ export default function PhotographerGalleriesPage() {
                 </div>
               </div>
             ) : (
-              <ul className="gallery-card-grid">
-                {galleries.map((gallery) => {
-                  const delivered = Boolean(gallery.deliveredAt);
-                  const received =
-                    !delivered && gallery.selectionStatus === "submitted";
-                  const published = gallery.status === "published";
-                  const status = galleryStatus(gallery);
-                  return (
-                    <li key={gallery.galleryId}>
-                      <Link
-                        className="gallery-library-card"
-                        to={`/photographer/galleries/${gallery.galleryId}`}
-                      >
-                        <div className="gallery-card-main">
-                          <h3>{gallery.name}</h3>
-                          <p>
-                            {gallery.clientName ?? "Client gallery"}
-                            {gallery.createdAt
-                              ? ` · created ${new Date(gallery.createdAt).toLocaleDateString()}`
-                              : ""}
-                          </p>
-                        </div>
-                        <StatusBadge tone={status.tone}>
-                          {status.label}
-                        </StatusBadge>
-                        <span className="gallery-card-action">
-                          {delivered
-                            ? "View delivery"
-                            : received
-                              ? `${gallery.selectedCount ?? 0} selected · Review selections`
-                              : published
-                                ? "Open workspace"
-                                : "Continue setup"}
-                          <Icon icon={ArrowUpRight} size="sm" />
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
+              <>
+                <section
+                  className="gallery-workflow-summary ui-grid"
+                  aria-label="Gallery workflow summary for this page"
+                >
+                  <div>
+                    <strong>{needsAttention.length}</strong>
+                    <span>Need your attention</span>
+                  </div>
+                  <div>
+                    <strong>{waitingOnClient.length}</strong>
+                    <span>Waiting on client</span>
+                  </div>
+                  <div>
+                    <strong>{released.length}</strong>
+                    <span>Released</span>
+                  </div>
+                </section>
+                {needsAttention.length > 0 ? (
+                  <section className="gallery-workflow-group">
+                    <h2>Needs your attention</h2>
+                    <p className="muted">
+                      Start here. These galleries are waiting on your next action.
+                    </p>
+                    <ul className="gallery-card-grid">
+                      {needsAttention.map(renderGalleryRow)}
+                    </ul>
+                  </section>
+                ) : null}
+                {waitingOnClient.length > 0 ? (
+                  <section className="gallery-workflow-group">
+                    <h2>Waiting on client</h2>
+                    <p className="muted">
+                      These galleries are quiet until the client responds.
+                    </p>
+                    <ul className="gallery-card-grid">
+                      {waitingOnClient.map(renderGalleryRow)}
+                    </ul>
+                  </section>
+                ) : null}
+                {released.length > 0 ? (
+                  <section className="gallery-workflow-group">
+                    <h2>Released</h2>
+                    <p className="muted">
+                      Finals are released. Open delivery to review access or downloads.
+                    </p>
+                    <ul className="gallery-card-grid">
+                      {released.map(renderGalleryRow)}
+                    </ul>
+                  </section>
+                ) : null}
+              </>
             )}
             <nav
               className="photo-library-pagination"

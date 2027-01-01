@@ -19,6 +19,16 @@ async function open(
     approved?: boolean;
     limit: number;
     sentBackReason?: string;
+    editingRequests?: Array<{
+      id: string;
+      photoId: string;
+      requestType: "retouch";
+      message: string;
+      status: "submitted" | "approved" | "rejected" | "completed";
+      decisionNote?: string | null;
+      createdAt: string;
+      updatedAt: string;
+    }>;
   },
 ) {
   const calls: string[] = [];
@@ -31,6 +41,8 @@ async function open(
       state.status = "draft";
       return ok({ id: "s", status: "draft" });
     }
+    if (path.endsWith("/editing-requests"))
+      return ok(state.editingRequests ?? []);
     if (path.endsWith("/selection"))
       return ok({
         id: "s",
@@ -123,4 +135,29 @@ test("a sent-back selection shows the reason and can be revised", async ({
     page.getByRole("button", { name: "Send my picks" }),
   ).toBeEnabled();
   expect(calls).toEqual(["reopen"]);
+});
+
+test("a submitted retouch request shows its server-backed status", async ({
+  page,
+}) => {
+  await open(page, {
+    status: "draft",
+    limit: 5,
+    editingRequests: [
+      {
+        id: "request-1",
+        photoId: "p0",
+        requestType: "retouch",
+        message: "Please soften the background.",
+        status: "submitted",
+        createdAt: "2026-12-24T10:00:00Z",
+        updatedAt: "2026-12-24T10:00:00Z",
+      },
+    ],
+  });
+  await page.getByRole("button", { name: "Request retouch for photograph 1" }).click();
+  await expect(page.getByText("Waiting for photographer")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Send request" }),
+  ).toHaveCount(0);
 });

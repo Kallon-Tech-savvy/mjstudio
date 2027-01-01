@@ -104,8 +104,10 @@ export interface PhotographVersion {
   originalAssetId?: string | null;
   previewAssetId?: string | null;
   thumbnailAssetId?: string | null;
+  downloadAssetId?: string | null;
   createdByUserId?: string | null;
   createdAt: string;
+  updatedAt: string;
   isCurrent: boolean;
 }
 

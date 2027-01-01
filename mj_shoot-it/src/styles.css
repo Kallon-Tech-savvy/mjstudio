@@ -2,20 +2,8 @@
 
 @import "../reset.css" layer(base);
 @import "./styles/tokens.css" layer(base);
-@import "./styles/client-session.css" layer(components);
-@import "./styles/home.css" layer(components);
-@import "./styles/auth.css" layer(components);
-@import "./styles/studio.css" layer(components);
-@import "./styles/loading.css" layer(components);
-@import "./styles/client-gallery.css" layer(components);
-@import "./styles/studio-detail.css" layer(components);
-
-/* Feature modules preserve the original cascade order. */
-@import "./styles/app-foundations.css" layer(components);
-@import "./styles/client-gallery-flows.css" layer(components);
-@import "./styles/studio-library-workflows.css" layer(components);
-@import "./styles/interaction-feedback.css" layer(components);
-@import "./styles/public-page-surfaces.css" layer(components);
+@import "./styles/primitives.css" layer(components);
+@import "./styles/components.css" layer(components);
 
 /* Keep late overrides unlayered to preserve their original priority. */
 @import "./styles/unlayered-overrides.css";

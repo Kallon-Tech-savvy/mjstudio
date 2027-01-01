@@ -1,7 +1,9 @@
 import {
   ArrowLeft,
   Check,
+  AlertCircle,
   ChevronDown,
+  Clock,
   Download,
   Heart,
   Images,
@@ -46,12 +48,14 @@ import {
   type ClientSelection,
   createGalleryFeedback,
   createPhotoFeedback,
+  type EditingRequestRecord,
   createEditingRequest,
   getClientDelivery,
   getClientGallery,
   getClientPhoto,
   getClientSelection,
   listClientPhotos,
+  listClientEditingRequests,
   reopenSelection,
   setSelection,
   submitSelection,
@@ -353,6 +357,8 @@ function ClientPhotoViewer({
   saveBusy = false,
   saveDisabled = false,
   onSave,
+  editingRequests,
+  onRequestCreated,
 }: {
   galleryId: string;
   photos: ClientPhoto[];
@@ -377,6 +383,8 @@ function ClientPhotoViewer({
   saveBusy?: boolean;
   saveDisabled?: boolean;
   onSave?: (photoId: string) => void;
+  editingRequests: EditingRequestRecord[];
+  onRequestCreated: (request: EditingRequestRecord) => void;
 }) {
   const [photo, setPhoto] = useState<Awaited<
     ReturnType<typeof getClientPhoto>
@@ -398,6 +406,43 @@ function ClientPhotoViewer({
     };
   }, []);
   const [feedbackStatus, setFeedbackStatus] = useState("");
+  const currentEditingRequest = [...editingRequests]
+    .filter((request) => request.photoId === photoId)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const activeEditingRequest =
+    currentEditingRequest &&
+    (currentEditingRequest.status === "submitted" ||
+      currentEditingRequest.status === "approved")
+      ? currentEditingRequest
+      : null;
+  const editingRequestStatus =
+    currentEditingRequest?.status === "submitted"
+      ? {
+          label: "Waiting for photographer",
+          tone: "info",
+          icon: Clock,
+        }
+      : currentEditingRequest?.status === "approved"
+        ? {
+            label: "Request approved · revision in progress",
+            tone: "warning",
+            icon: Clock,
+          }
+        : currentEditingRequest?.status === "rejected"
+          ? {
+              label: currentEditingRequest.decisionNote
+                ? `Request declined · ${currentEditingRequest.decisionNote}`
+                : "Request declined",
+              tone: "danger",
+              icon: AlertCircle,
+            }
+          : currentEditingRequest?.status === "completed"
+            ? {
+                label: "Change completed · revised photograph ready",
+                tone: "success",
+                icon: Check,
+              }
+            : null;
 
   const isSelected = selectedPhotoIds.has(photoId);
   const detailRequests = useRef(new Map<string, Promise<ClientPhotoDetail>>());
@@ -500,7 +545,13 @@ function ClientPhotoViewer({
 
     try {
       if (requestType === "retouch") {
-        await createEditingRequest(galleryId, photoId, feedback.trim(), "retouch");
+        const created = await createEditingRequest(
+          galleryId,
+          photoId,
+          feedback.trim(),
+          "retouch",
+        );
+        onRequestCreated(created);
       } else {
         await createPhotoFeedback(
           galleryId,
@@ -678,7 +729,20 @@ function ClientPhotoViewer({
                 : "Leave a note for your photographer"
             }
           >
-            {isFeedbackOpen ? (
+            {editingRequestStatus ? (
+              <div
+                className="editing-request-state"
+                data-tone={editingRequestStatus.tone}
+                aria-live="polite"
+              >
+                <Icon icon={editingRequestStatus.icon} size="sm" />
+                <span>{editingRequestStatus.label}</span>
+              </div>
+            ) : null}
+            {isFeedbackOpen &&
+            (!currentEditingRequest ||
+              currentEditingRequest.status === "rejected" ||
+              currentEditingRequest.status === "completed") ? (
               <span title="Close note">
                 <Icon icon={X} />
               </span>
@@ -704,7 +768,10 @@ function ClientPhotoViewer({
           </output>
         ) : null}
         <PortfolioConsentControl galleryId={galleryId} photoId={photoId} />
-        {isFeedbackOpen ? (
+        {isFeedbackOpen &&
+        (!currentEditingRequest ||
+          currentEditingRequest.status === "rejected" ||
+          currentEditingRequest.status === "completed") ? (
           <form
             className="viewer-feedback"
             onSubmit={(event) => {
@@ -1820,6 +1887,9 @@ function ClientGalleryWorkspace() {
   const [selectionEnabled, setSelectionEnabled] = useState(true);
   const [downloadPaused, setDownloadPaused] = useState(false);
   const [requestChanges, setRequestChanges] = useState(false);
+  const [editingRequests, setEditingRequests] = useState<
+    EditingRequestRecord[]
+  >([]);
   const [totalPhotos, setTotalPhotos] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
@@ -1868,11 +1938,17 @@ function ClientGalleryWorkspace() {
         setLoading(true);
         setLoadError("");
         try {
-          const [gallery, photoResponse, selectionResponse] = await Promise.all(
+          const [
+            gallery,
+            photoResponse,
+            selectionResponse,
+            editingRequestResponse,
+          ] = await Promise.all(
             [
               getClientGallery(galleryId),
               listClientPhotos(galleryId, 1, 20),
               getClientSelection(galleryId),
+              listClientEditingRequests(galleryId),
             ],
           );
           if (!isCurrent()) return;
@@ -1902,6 +1978,7 @@ function ClientGalleryWorkspace() {
           setSelectionSentBackReason(
             selectionResponse.sentBackReason ?? null,
           );
+          setEditingRequests(editingRequestResponse);
         } catch (caughtError) {
           if (isCurrent())
             setLoadError(
@@ -2996,6 +3073,10 @@ function ClientGalleryWorkspace() {
           selectionEnabled={selectionEnabled}
           selectionVisible={!deliveryIsReleased}
           requestChanges={requestChanges}
+          editingRequests={editingRequests}
+          onRequestCreated={(request) =>
+            setEditingRequests((current) => [request, ...current])
+          }
           onSelectToggle={(id) => void handleSelectionToggle(id)}
           onNavigate={(id) => {
             setError("");

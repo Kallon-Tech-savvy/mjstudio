@@ -464,10 +464,227 @@ a.metric-card small {
   .studio-gallery-workspace .access-credential-control {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .studio-gallery-workspace .access-credential-control input {
-    grid-column: 1 / -1;
+
+  /* Share-this-gallery session: one decision, one issue action, then separate link/PIN cards. */
+  .studio-gallery-workspace .share-session-header {
+    align-items: flex-start;
   }
-  .studio-gallery-workspace .access-credential-control > :not(input) {
+  .studio-gallery-workspace .share-session-header p {
+    max-width: 60ch;
+    margin: 6px 0 0;
+  }
+  .studio-gallery-workspace .share-access-card,
+  .studio-gallery-workspace .share-credential-card {
+    padding: 20px;
+    border: 1px solid var(--ma-border);
+    border-radius: 10px;
+    background: var(--ma-paper);
+  }
+  .studio-gallery-workspace .share-step-label {
+    margin: 0 0 12px;
+    color: var(--ma-forest);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .studio-gallery-workspace .share-access-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .studio-gallery-workspace .share-access-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--ma-border);
+  }
+  .studio-gallery-workspace .share-access-actions .share-step-label {
+    flex: 1 1 100%;
+    margin-bottom: 2px;
+  }
+  .studio-gallery-workspace .share-credentials-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 16px;
+  }
+  .studio-gallery-workspace .share-credential-card {
+    background: var(--ma-white);
+  }
+  .studio-gallery-workspace .share-credential-card .access-credential-field {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+  }
+  .studio-gallery-workspace .share-credential-card input {
     width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid var(--ma-border-strong);
+    border-radius: 6px;
+    background: var(--ma-white);
+    color: var(--ma-forest);
+    font-family: var(--ma-font-ui);
+  }
+  .studio-gallery-workspace .share-credential-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .studio-gallery-workspace .share-credential-actions .secondary-button {
+    min-height: 44px;
+  }
+  .studio-gallery-workspace .share-security-note {
+    margin: 16px 0 0;
+    padding: 12px 14px;
+    border-left: 4px solid var(--ma-earth);
+    border-radius: 8px;
+    background: var(--ma-stone);
+    color: var(--ma-forest);
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+  .studio-gallery-workspace .share-qr {
+    margin-top: 16px;
+  }
+  @media (max-width: 650px) {
+    .studio-gallery-workspace .share-access-grid,
+    .studio-gallery-workspace .share-credentials-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .studio-gallery-workspace .share-access-actions {
+      align-items: stretch;
+      flex-direction: column;
+    }
+    .studio-gallery-workspace .share-access-actions > .primary-button,
+    .studio-gallery-workspace .share-access-actions > .secondary-button,
+    .studio-gallery-workspace .share-credential-actions > * {
+      width: 100%;
+    }
   }
 }
+
+  /* Gallery collection workflow: one clear next action per row. */
+
+  .studio-library .gallery-workflow-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin: 24px 0 32px;
+  }
+  .studio-library .gallery-workflow-summary > div {
+    display: grid;
+    gap: 4px;
+    padding: 20px;
+    border: 1px solid var(--ma-border);
+    border-radius: 10px;
+    background: var(--ma-paper);
+  }
+  .studio-library .gallery-workflow-summary strong {
+    color: var(--ma-forest);
+    font-size: 1.5rem;
+    line-height: 1;
+  }
+  .studio-library .gallery-workflow-summary span {
+    color: var(--ma-ink);
+    font-size: 0.875rem;
+  }
+  .studio-library .gallery-workflow-group {
+    margin-top: 32px;
+  }
+  .studio-library .gallery-workflow-group h2 {
+    margin: 0;
+    color: var(--ma-forest);
+    font-family: var(--ma-font-display);
+    font-size: clamp(1.5rem, 3vw, 2rem);
+    font-weight: 400;
+  }
+  .studio-library .gallery-workflow-group > .muted {
+    margin: 6px 0 12px;
+    color: var(--ma-ink);
+  }
+  .studio-library .gallery-card-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .studio-library .gallery-library-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 12rem);
+    align-items: center;
+    gap: 16px 24px;
+    min-height: 88px;
+    padding: 20px;
+    border: 0;
+    border-bottom: 1px solid var(--ma-border);
+    border-radius: 0;
+    background: var(--ma-white);
+    box-shadow: none;
+    color: var(--ma-forest);
+    text-decoration: none;
+  }
+  .studio-library .gallery-library-card:hover,
+  .studio-library .gallery-library-card:focus-visible {
+    background: var(--ma-stone);
+    border-color: var(--ma-border);
+    box-shadow: none;
+  }
+  .studio-library .gallery-card-main h3 {
+    margin: 0;
+    color: var(--ma-forest);
+    font-family: var(--ma-font-display);
+    font-size: 1.25rem;
+    font-weight: 400;
+  }
+  .studio-library .gallery-card-main p {
+    margin: 6px 0 0;
+    color: var(--ma-ink);
+    font-size: 0.875rem;
+  }
+  .studio-library .gallery-card-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    color: var(--ma-moss);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-align: right;
+  }
+  .studio-library .gallery-library-card .state-label {
+    justify-self: start;
+    white-space: nowrap;
+  }
+  @media (max-width: 650px) {
+    .studio-library .gallery-workflow-summary {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .studio-library .gallery-library-card {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px 12px;
+      min-height: 112px;
+      padding: 20px;
+    }
+    .studio-library .gallery-card-main {
+      grid-column: 1 / -1;
+    }
+    .studio-library .gallery-card-action {
+      justify-self: end;
+    }
+  }
+  @media (max-width: 680px) {
+    .studio-gallery-workspace .access-credential-control input {
+    grid-column: 1 / -1;
+    }
+    .studio-gallery-workspace .access-credential-control > :not(input) {
+      width: 100%;
+    }
+  }

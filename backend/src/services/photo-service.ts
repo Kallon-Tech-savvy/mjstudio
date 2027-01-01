@@ -270,4 +270,232 @@ export class PhotoService {
     });
     return { photoId, assetId: asset.id, uploadStatus: 'uploaded' };
   }
+
+  async createRevision(
+    actor: PhotographerContext,
+    galleryId: string,
+    photoId: string,
+    input: { editingRequestId: string; mimeType: string; fileSize?: number },
+  ) {
+    const membership = await resolveGalleryMembership(this.database, actor, galleryId);
+    ensureGalleryPermission(actor, membership, membership.galleryRole, 'photo.upload');
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/tiff'].includes(input.mimeType)) {
+      throw new ValidationError('INVALID_PHOTO_DATA', 'Upload the finished edit as JPEG, PNG, WebP or TIFF.');
+    }
+
+    const request = await this.database.query<{ id: string; status: string; result_version_id: string | null }>(
+      `SELECT id, status, result_version_id FROM editing_requests
+        WHERE id = $1 AND gallery_id = $2 AND photo_id = $3`,
+      [input.editingRequestId, galleryId, photoId],
+    );
+    if (!request.rows[0]) throw new NotFoundError('EDITING_REQUEST_NOT_FOUND', 'Approved editing request not found for this photo.');
+    if (request.rows[0].status !== 'approved' || request.rows[0].result_version_id) {
+      throw new ConflictError('EDITING_REQUEST_NOT_APPROVED', 'Only an approved, unfinished editing request can start a revision.');
+    }
+
+    const existing = await this.database.query<{ id: string; version_number: number; status: string }>(
+      `SELECT id, version_number, status FROM photograph_versions
+        WHERE editing_request_id = $1 AND photo_id = $2`,
+      [input.editingRequestId, photoId],
+    );
+    if (existing.rows[0]?.status === 'ready') {
+      throw new ConflictError('EDITING_REQUEST_VERSION_READY', 'This editing request already has a ready result version.');
+    }
+
+    const existingAsset = existing.rows[0]
+      ? await this.database.query<{ id: string; storage_key: string }>(
+          `SELECT id, storage_key FROM photo_assets
+            WHERE photo_id = $1 AND version_id = $2 AND type = 'final'
+              AND state = 'superseded'`,
+          [photoId, existing.rows[0].id],
+        )
+      : { rows: [] as Array<{ id: string; storage_key: string }> };
+    const assetId = existingAsset.rows[0]?.id ?? this.createId();
+    const versionId = existing.rows[0]?.id ?? this.createId();
+    const versionNumber = existing.rows[0]?.version_number ?? 0;
+    const storageKey = existingAsset.rows[0]?.storage_key ??
+      `studios/${actor.studioId}/galleries/${galleryId}/photos/${photoId}/revision-${versionId}`;
+    const capability = await this.storage.createUploadCapability(storageKey, 600, input.mimeType);
+    let finalVersionId = versionId;
+    let finalVersionNumber = versionNumber;
+    let finalAssetId = assetId;
+
+    await inTransaction(this.database, async (transaction) => {
+      await transaction.query('SELECT id FROM galleries WHERE id = $1 FOR UPDATE', [galleryId]);
+      await transaction.query('SELECT id FROM photos WHERE id = $1 AND gallery_id = $2 FOR UPDATE', [photoId, galleryId]);
+      await transaction.query(
+        `SELECT id FROM editing_requests
+          WHERE id = $1 AND gallery_id = $2 AND photo_id = $3 AND status = 'approved'
+            AND result_version_id IS NULL FOR UPDATE`,
+        [input.editingRequestId, galleryId, photoId],
+      );
+
+      if (existing.rows[0]) {
+        const staged = await transaction.query<{ id: string; storage_key: string }>(
+          `SELECT id, storage_key FROM photo_assets
+            WHERE photo_id = $1 AND version_id = $2 AND type = 'final'
+              AND state = 'superseded'`,
+          [photoId, existing.rows[0].id],
+        );
+        if (!staged.rows[0]) throw new ConflictError('REVISION_ASSET_MISSING', 'The staged revision asset is missing.');
+        finalAssetId = staged.rows[0].id;
+        finalVersionId = existing.rows[0].id;
+        finalVersionNumber = existing.rows[0].version_number;
+        await transaction.query(
+          `UPDATE photo_assets SET upload_status = 'pending', mime_type = $2,
+             file_size = $3, upload_capability_expires_at = $4, updated_at = NOW()
+           WHERE id = $1`,
+          [finalAssetId, input.mimeType, input.fileSize ?? null, capability.expiresAt],
+        );
+        await transaction.query(
+          `UPDATE photograph_versions SET status = 'processing', updated_at = NOW()
+           WHERE id = $1 AND status IN ('processing', 'failed')`,
+          [finalVersionId],
+        );
+      } else {
+        const versionCount = await transaction.query<{ count: number }>(
+          `SELECT COUNT(*)::int AS count FROM photograph_versions WHERE photo_id = $1`,
+          [photoId],
+        );
+        if (Number(versionCount.rows[0]?.count ?? 0) === 0) {
+          const currentAssets = await transaction.query<{
+            original_id: string;
+            preview_id: string | null;
+            thumbnail_id: string | null;
+            download_id: string | null;
+          }>(
+            `SELECT
+               original.id AS original_id,
+               preview.id AS preview_id,
+               thumbnail.id AS thumbnail_id,
+               download.id AS download_id
+             FROM photos p
+             LEFT JOIN photo_assets original ON original.photo_id = p.id
+               AND original.type = 'original' AND original.state = 'current'
+             LEFT JOIN photo_assets preview ON preview.photo_id = p.id
+               AND preview.type = 'preview' AND preview.state = 'current'
+             LEFT JOIN photo_assets thumbnail ON thumbnail.photo_id = p.id
+               AND thumbnail.type = 'thumbnail' AND thumbnail.state = 'current'
+             LEFT JOIN photo_assets download ON download.photo_id = p.id
+               AND download.type = 'download' AND download.state = 'current'
+            WHERE p.id = $1`,
+            [photoId],
+          );
+          const assets = currentAssets.rows[0];
+          if (!assets?.original_id) {
+            throw new ConflictError('CURRENT_ORIGINAL_MISSING', 'The current original asset is missing.');
+          }
+          await transaction.query(
+            `INSERT INTO photograph_versions (
+               id, photo_id, version_number, status, original_asset_id,
+               preview_asset_id, thumbnail_asset_id, download_asset_id,
+               created_by_user_id, created_at, is_current
+             ) VALUES ($1,$2,1,'ready',$3,$4,$5,$6,$7,NOW(),TRUE)`,
+            [
+              this.createId(),
+              photoId,
+              assets.original_id,
+              assets.preview_id,
+              assets.thumbnail_id,
+              assets.download_id,
+              actor.userId,
+            ],
+          );
+        }
+        const numberResult = await transaction.query<{ next: number }>(
+          `SELECT COALESCE(MAX(version_number), 0) + 1 AS next
+             FROM photograph_versions WHERE photo_id = $1`,
+          [photoId],
+        );
+        finalVersionNumber = Number(numberResult.rows[0]?.next ?? 1);
+        await transaction.query(
+          `INSERT INTO photograph_versions (
+             id, photo_id, editing_request_id, version_number, status,
+             created_by_user_id, created_at, is_current
+           ) VALUES ($1,$2,$3,$4,'processing',$5,NOW(),FALSE)`,
+          [finalVersionId, photoId, input.editingRequestId, finalVersionNumber, actor.userId],
+        );
+        await transaction.query(
+          `INSERT INTO photo_assets (
+             id, photo_id, version_id, type, state, storage_key, mime_type,
+             file_size, upload_status, processing_status, upload_capability_expires_at
+           ) VALUES ($1,$2,$3,'final','superseded',$4,$5,$6,'pending','not_required',$7)`,
+          [finalAssetId, photoId, finalVersionId, storageKey, input.mimeType, input.fileSize ?? null, capability.expiresAt],
+        );
+      }
+    });
+
+    return {
+      versionId: finalVersionId,
+      versionNumber: finalVersionNumber,
+      assetId: finalAssetId,
+      upload: { method: capability.method ?? 'PUT', url: capability.url, headers: capability.headers, expiresAt: capability.expiresAt },
+    };
+  }
+
+  async completeRevision(
+    actor: PhotographerContext,
+    galleryId: string,
+    photoId: string,
+    input: { editingRequestId: string; versionId: string },
+  ) {
+    const membership = await resolveGalleryMembership(this.database, actor, galleryId);
+    ensureGalleryPermission(actor, membership, membership.galleryRole, 'photo.upload');
+    const found = await this.database.query<{ id: string; storage_key: string }>(
+      `SELECT pa.id, pa.storage_key
+         FROM photo_assets pa
+         JOIN photograph_versions v ON v.id = pa.version_id
+         JOIN editing_requests er ON er.id = v.editing_request_id
+        WHERE pa.photo_id = $1 AND pa.version_id = $2 AND pa.type = 'final'
+          AND pa.state = 'superseded' AND v.editing_request_id = $3
+          AND er.gallery_id = $4 AND er.photo_id = $1 AND er.status = 'approved'`,
+      [photoId, input.versionId, input.editingRequestId, galleryId],
+    );
+    const asset = found.rows[0];
+    if (!asset) throw new NotFoundError('REVISION_ASSET_NOT_FOUND', 'No staged revision is waiting for this request.');
+    const verified = await this.storage.verifyObject(asset.storage_key);
+    if (!verified || !(verified.fileSize > 0)) {
+      await this.database.query("UPDATE photo_assets SET upload_status = 'failed', updated_at = NOW() WHERE id = $1", [asset.id]);
+      await this.database.query("UPDATE photograph_versions SET status = 'failed', updated_at = NOW() WHERE id = $1", [input.versionId]);
+      throw new ConflictError('UPLOAD_NOT_VERIFIED', 'Uploaded revision could not be verified.');
+    }
+    await inTransaction(this.database, async (transaction) => {
+      await transaction.query('SELECT id FROM galleries WHERE id = $1 FOR UPDATE', [galleryId]);
+      await transaction.query(
+        `SELECT id FROM editing_requests
+          WHERE id = $1 AND gallery_id = $2 AND photo_id = $3 AND status = 'approved'
+          FOR UPDATE`,
+        [input.editingRequestId, galleryId, photoId],
+      );
+      await transaction.query(
+        `SELECT id FROM photograph_versions
+          WHERE id = $1 AND editing_request_id = $2 AND photo_id = $3
+            AND status IN ('processing', 'failed') FOR UPDATE`,
+        [input.versionId, input.editingRequestId, photoId],
+      );
+      await transaction.query(
+        `UPDATE photo_assets SET upload_status = 'uploaded', mime_type = $2,
+           file_size = $3, updated_at = NOW()
+         WHERE id = $1 AND state = 'superseded' AND version_id = $4`,
+        [asset.id, verified.mimeType, verified.fileSize, input.versionId],
+      );
+      await transaction.query(
+        `UPDATE photograph_versions SET status = 'processing', updated_at = NOW()
+         WHERE id = $1`,
+        [input.versionId],
+      );
+      await this.jobs.enqueueInTransaction(transaction, {
+        type: 'PROCESS_PHOTO_ASSETS',
+        payload: {
+          photoId,
+          sourceAssetId: asset.id,
+          only: 'revision',
+          revisionVersionId: input.versionId,
+          editingRequestId: input.editingRequestId,
+        },
+        dedupeKey: `revision:${input.versionId}`,
+      });
+    });
+    return { photoId, versionId: input.versionId, status: 'processing' };
+  }
 }

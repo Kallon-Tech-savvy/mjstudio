@@ -412,15 +412,31 @@ export function StudioEditingRequestReview({
   requests,
   onApprove,
   onReject,
+  onUploadRevision,
+  onRefresh,
+  refreshing,
+  refreshError,
+  refreshStatus,
 }: {
   requests: EditingRequestRecord[];
   onApprove: (requestId: string) => Promise<void>;
   onReject: (requestId: string, reason: string) => Promise<void>;
+  onUploadRevision: (
+    requestId: string,
+    photoId: string,
+    file: File,
+  ) => Promise<void>;
+  onRefresh: () => void;
+  refreshing: boolean;
+  refreshError: string;
+  refreshStatus: string;
 }) {
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [uploadingId, setUploadingId] = useState<string | null>(null);
+  const [processingId, setProcessingId] = useState<string | null>(null);
 
   const approve = async (requestId: string) => {
     setBusyId(requestId);
@@ -453,16 +469,50 @@ export function StudioEditingRequestReview({
     }
   };
 
+  const uploadRevision = async (
+    requestId: string,
+    photoId: string,
+    file: File,
+  ) => {
+    setUploadingId(requestId);
+    setError("");
+    try {
+      await onUploadRevision(requestId, photoId, file);
+      setProcessingId(requestId);
+    } catch (caughtError) {
+      setError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Unable to upload the revised photograph.",
+      );
+    } finally {
+      setUploadingId(null);
+    }
+  };
+
   return (
-    <section className="studio-feedback-review" aria-label="Editing requests">
+    <section
+      className="studio-feedback-review editing-request-slice"
+      aria-label="Editing requests"
+    >
       <div className="panel-header compact-header">
         <div>
           <h2>Editing requests</h2>
           <p className="muted">Approve or reject a client change request for one photograph.</p>
         </div>
         <span className="tag">{requests.length}</span>
+        <button
+          type="button"
+          className="secondary-button"
+          onClick={onRefresh}
+          disabled={refreshing}
+        >
+          {refreshing ? "Checking…" : "Check new requests"}
+        </button>
       </div>
       {error ? <p className="error-box" role="alert">{error}</p> : null}
+      {refreshError ? <p className="error-box" role="alert">{refreshError}</p> : null}
+      {refreshStatus ? <output aria-live="polite">{refreshStatus}</output> : null}
       {!requests.length ? <p className="muted">No editing requests yet.</p> : null}
       <ul className="list-stack">
         {requests.map((request) => (
@@ -476,8 +526,21 @@ export function StudioEditingRequestReview({
               <small>{request.filename ?? ""} · {new Date(request.createdAt).toLocaleString()}</small>
             </div>
             <div>
-              <span className="tag">{request.status}</span>
+              <span
+                className={`tag editing-request-status status-${request.status}`}
+              >
+                {request.status === "submitted"
+                  ? "Waiting for studio"
+                  : request.status === "approved"
+                    ? "Revision in progress"
+                    : request.status === "rejected"
+                      ? "Rejected"
+                      : "Completed"}
+              </span>
               <p>{request.message}</p>
+              {request.status === "rejected" && request.decisionNote ? (
+                <p className="muted">Reason: {request.decisionNote}</p>
+              ) : null}
               {request.status === "submitted" ? (
                 <div className="inline-actions">
                   <button type="button" className="primary-button" disabled={busyId === request.id} onClick={() => void approve(request.id)}>
@@ -486,6 +549,39 @@ export function StudioEditingRequestReview({
                   <button type="button" className="secondary-button" disabled={busyId === request.id} onClick={() => setRejectingId(request.id)}>
                     Reject
                   </button>
+                </div>
+              ) : null}
+              {request.status === "approved" ? (
+                <div className="revision-upload-actions">
+                  {processingId === request.id ? (
+                    <output aria-live="polite">
+                      Revision processing. Refresh to check completion.
+                    </output>
+                  ) : (
+                    <>
+                      <input
+                        id={`revision-upload-${request.id}`}
+                        type="file"
+                        accept=".jpg,.jpeg,.png,.webp,.tiff,image/jpeg,image/png,image/webp,image/tiff"
+                        disabled={uploadingId === request.id}
+                        onChange={(event) => {
+                          const file = event.target.files?.[0];
+                          if (file)
+                            void uploadRevision(request.id, request.photoId, file);
+                          event.target.value = "";
+                        }}
+                        hidden
+                      />
+                      <label
+                        htmlFor={`revision-upload-${request.id}`}
+                        className="secondary-button revision-upload-button"
+                      >
+                        {uploadingId === request.id
+                          ? "Uploading revised photo…"
+                          : "Upload revised photo"}
+                      </label>
+                    </>
+                  )}
                 </div>
               ) : null}
               {rejectingId === request.id ? (

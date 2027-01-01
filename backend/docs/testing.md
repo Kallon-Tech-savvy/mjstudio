@@ -6,6 +6,42 @@
 
 Apply the repository migrations to that test database first. CI does this in its PostgreSQL job, then runs the journey suite as a required step. The suite creates random fixture IDs and removes only its own studios and users afterward. It does not truncate shared tables.
 
+## Local WSL PostgreSQL alternative
+
+If Docker cannot pull the PostgreSQL image and no test database URL exists,
+Windows users can create an isolated local database through the running Ubuntu
+WSL distribution:
+
+```powershell
+powershell -NoProfile -File backend/scripts/setup-wsl-test-db.ps1
+```
+
+The script:
+
+- installs PostgreSQL 16 in WSL Ubuntu if it is absent;
+- starts the `16/main` cluster;
+- sets the local `postgres` password;
+- creates `mjstudio_test`;
+- prints `TEST_DATABASE_URL` and `DATABASE_URL`.
+
+The database name ends in `_test`, so repository test guards accept it. The
+script uses a local-only password and does not read or write production
+credentials.
+
+After the script completes:
+
+```powershell
+$env:DATABASE_URL='postgresql://postgres:mjstudio_test_password@localhost:5432/mjstudio_test'
+npm --prefix backend run migrate
+
+$env:TEST_DATABASE_URL='postgresql://postgres:mjstudio_test_password@localhost:5432/mjstudio_test'
+npm --prefix backend run test:database -- tests/database/package-limit.test.ts
+```
+
+The WSL PostgreSQL server listens on localhost:5432. Windows localhost forwarding
+must be available. If port 5432 is already in use, stop the conflicting service
+or adapt the script to a different WSL port before using it.
+
 The database suite exercises publication, verified client sessions, selection submission and retry, proofing, delivery preparation and release, permission checks, and access replacement. Credentials are generated in memory and never logged.
 
 Selection concurrency checks use separate PostgreSQL connections and inspect actual blocking locks. An edit overlapping submission must wait and then reject without changing either selection table. Simultaneous submissions return the same receipt, including when neither request has created a shortlist yet. Reads, edits and submissions waiting on access revocation must reject once it commits. Selection operations lock access before the shortlist so access replacement cannot move the shortlist halfway through an operation.

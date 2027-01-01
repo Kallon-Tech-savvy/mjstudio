@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { ImageOff, ShieldCheck } from "lucide-react";
+import { Icon } from "@/design-system/Icon";
 import {
   listStudioPortfolioConsent,
   type PortfolioConsentItem,
@@ -41,27 +43,48 @@ export function PortfolioPermissions({ galleryId }: { galleryId: string }) {
 
   return (
     <section
-      className="panel portfolio-panel"
+      className="panel portfolio-panel post-share-card"
       aria-labelledby="portfolio-permissions-title"
     >
-      <h2 id="portfolio-permissions-title">Portfolio permissions</h2>
-      <p className="muted">
-        Photographs your client has said you may show in your portfolio. This is
-        permission only; nothing is published. Only the client can grant it.
-      </p>
+      <div className="post-share-card-header">
+        <div>
+          <p className="eyebrow">Client permission</p>
+          <h2 id="portfolio-permissions-title">Portfolio permissions</h2>
+          <p className="muted">
+            Approved photographs the client has allowed you to use in your
+            portfolio.
+          </p>
+        </div>
+        <span className="post-share-count">
+          {items.length} approved
+        </span>
+      </div>
       {error ? (
         <p className="error-box" role="alert">
           {error}
         </p>
       ) : null}
       {items.length === 0 ? (
-        <p className="muted">No photographs approved yet.</p>
+        <div className="post-share-empty">
+          <Icon icon={ImageOff} size="lg" />
+          <div>
+            <strong>No portfolio approvals yet</strong>
+            <p className="muted">
+              The client can approve photographs from their gallery.
+            </p>
+          </div>
+        </div>
       ) : (
-        <ul className="plain-list">
+        <ul className="plain-list post-share-list">
           {items.map((item) => (
             <li key={item.photoId}>
-              {item.filename ?? "Photograph"} · approved{" "}
-              {new Date(item.decidedAt).toLocaleDateString()}{" "}
+              <div>
+                <strong>{item.filename ?? "Photograph"}</strong>
+                <small className="muted">
+                  <Icon icon={ShieldCheck} size="xs" />
+                  Approved {new Date(item.decidedAt).toLocaleDateString()}
+                </small>
+              </div>
               <button
                 type="button"
                 className="secondary-button"
