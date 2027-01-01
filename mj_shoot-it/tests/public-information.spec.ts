@@ -12,7 +12,7 @@ for (const width of [320, 390, 1440]) {
         .first(),
     ).toBeVisible();
     await page.getByRole("link", { name: "Privacy", exact: true }).click();
-    await expect(page).toHaveTitle("Privacy · MJ Studio");
+    await expect(page).toHaveTitle("Privacy · MJ Shoot_it");
     await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
     await expect(
       page.getByText(/Expiring or revoking an invitation/),
@@ -24,9 +24,9 @@ for (const width of [320, 390, 1440]) {
       .getByRole("navigation", { name: "Help and privacy" })
       .getByRole("link", { name: "Contact support" })
       .click();
-    await expect(page).toHaveTitle("Contact support · MJ Studio");
+    await expect(page).toHaveTitle("Contact support · MJ Shoot_it");
     await expect(
-      page.getByText("MJ Studio help", { exact: true }),
+      page.getByText("MJ Shoot_it help", { exact: true }),
     ).toBeVisible();
     await expect(page.getByText(/Never send passwords/)).toBeVisible();
     expect(
@@ -66,7 +66,7 @@ test("missing reset link offers recovery and client access has a descriptive tit
   await page.getByRole("link", { name: "Request a new link" }).click();
   await expect(page).toHaveURL(/\/photographer\/recover$/);
   await page.goto("/client/access");
-  await expect(page).toHaveTitle("Open your gallery · MJ Studio");
+  await expect(page).toHaveTitle("Open your gallery · MJ Shoot_it");
   await expect(page.getByLabel("Private gallery link")).toBeVisible();
   const support = page
     .getByRole("navigation", { name: "Help and privacy" })

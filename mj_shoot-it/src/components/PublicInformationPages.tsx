@@ -7,8 +7,8 @@ export function SupportPage() {
   return (
     <AuthLayout
       title="How can we help?"
-      description="Support for MJ Studio accounts and gallery access."
-      eyebrow="MJ Studio help"
+      description="Support for MJ Shoot_it accounts and gallery access."
+      eyebrow="MJ Shoot_it help"
       pageTitle="Contact support"
     >
       <div className="stack information-copy">
@@ -48,8 +48,8 @@ export function PrivacyPage() {
   return (
     <AuthLayout
       title="Your information and photographs"
-      description="How MJ Studio handles accounts, private galleries and access."
-      eyebrow="MJ Studio privacy"
+      description="How MJ Shoot_it handles accounts, private galleries and access."
+      eyebrow="MJ Shoot_it privacy"
       pageTitle="Privacy"
     >
       <div className="stack information-copy">

@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ActionButton } from "@/components/ActionButton";
 import { ArrowIcon } from "@/components/ArrowIcon";
 import { AuthLayout } from "@/components/AuthLayout";
+import { BrandLogo } from "@/components/BrandLogo";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { PasswordField } from "@/components/PasswordField";
 import { PublicInformationLinks } from "@/components/PublicInformationLinks";
@@ -23,7 +24,7 @@ import {
   photographerLogout,
   selectPhotographerStudio,
 } from "@/lib/api";
-import { galleryStatus } from "@/lib/gallery-status";
+import { BRAND_NAME } from "@/lib/brand";
 import { hasStudioManagerAccess } from "@/lib/studio-roles";
 
 const howItWorks = [
@@ -51,9 +52,7 @@ function HomePage() {
         Skip to content
       </a>
       <header className="home-header">
-        <Link to="/" className="home-logo" aria-label="mjSTUDIO home">
-          mj<span>STUDIO</span>
-        </Link>
+        <BrandLogo label="MJ Shoot_it home" />
         <nav aria-label="Main navigation">
           <Link to="/review" className="home-nav-link">
             Product review
@@ -117,7 +116,7 @@ function HomePage() {
 
       <footer className="home-footer">
         <Link to="/" className="home-footer-brand">
-          mj studio
+          {BRAND_NAME}
         </Link>
         <PublicInformationLinks />
       </footer>
@@ -245,7 +244,7 @@ function PhotographerLoginPage() {
       </form>
 
       <div className="auth-create-account">
-        <p>New to MJ Studio?</p>
+        <p>New to {BRAND_NAME}?</p>
         <ButtonLink to="/photographer/create-account" variant="secondary">
           Create account
         </ButtonLink>

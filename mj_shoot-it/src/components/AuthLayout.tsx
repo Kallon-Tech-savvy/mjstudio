@@ -18,7 +18,7 @@ export function AuthLayout({
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     const previous = document.title;
-    document.title = `${pageTitle} · MJ Studio`;
+    document.title = `${pageTitle} · MJ Shoot_it`;
     return () => {
       document.title = previous;
     };

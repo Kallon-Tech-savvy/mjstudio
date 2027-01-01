@@ -14,7 +14,6 @@ import {
   Play,
   RotateCw,
   Send,
-  SendHorizontal,
   Star,
   Trash2,
   Undo2,
@@ -89,7 +88,7 @@ function formatFeedbackPayload(
 function ClientAccessPage() {
   useEffect(() => {
     const previous = document.title;
-    document.title = "Open your gallery · MJ Studio";
+    document.title = "Open your gallery · MJ Shoot_it";
     return () => {
       document.title = previous;
     };
@@ -827,7 +826,7 @@ function ClientPhotoViewer({
                   </span>
                 ) : (
                   <span title="Send request">
-                    <Icon icon={SendHorizontal} />
+                    <Icon icon={Send} />
                   </span>
                 )}
               </ActionButton>
@@ -2842,7 +2841,7 @@ function ClientGalleryWorkspace() {
                   <span className="visually-hidden">Sending…</span>
                 ) : feedbackIntent === "enquiry" ? (
                   <span title="Send enquiry">
-                    <Icon icon={SendHorizontal} />
+                    <Icon icon={Send} />
                   </span>
                 ) : (
                   <span title="Send feedback">

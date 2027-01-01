@@ -8,7 +8,6 @@ import {
 import { JoinStudioPage } from "@/components/JoinStudioPage";
 import { PrivacyPage, SupportPage } from "@/components/PublicInformationPages";
 import { PublicInquiryPage } from "@/components/PublicInquiryPage";
-import PrototypePage from "@/features/prototype/PrototypePage";
 import ReviewModePage from "@/features/review/ReviewModePage";
 import AdminApplicationsPage from "@/features/studio/pages/AdminApplicationsPage";
 import ClientDirectoryPage from "@/features/studio/pages/ClientDirectoryPage";
@@ -52,7 +51,6 @@ export default function AppRouter({
       <Routes>
         <Route path="/" element={home} />
         <Route path="/review" element={<ReviewModePage />} />
-        <Route path="/prototype" element={<PrototypePage />} />
         <Route path="/support" element={<SupportPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/photographer/login" element={photographerLogin} />

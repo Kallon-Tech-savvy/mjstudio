@@ -90,7 +90,7 @@ export function AccountRequestPage({
           : recovery
             ? "We will email a one-use link. Your current password cannot be retrieved."
             : applying
-              ? "MJ Studio is invite-only while we learn what studios need. Tell us about your studio."
+              ? "MJ Shoot_it is invite-only while we learn what studios need. Tell us about your studio."
               : "Verify your email first, then choose a password and studio name."
       }
     >

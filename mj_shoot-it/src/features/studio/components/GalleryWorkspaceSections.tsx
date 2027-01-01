@@ -1,4 +1,4 @@
-import { Image } from "lucide-react";
+import { Images } from "lucide-react";
 import { useState } from "react";
 import { Icon } from "@/design-system/Icon";
 import {
@@ -398,7 +398,11 @@ export function StudioPhotoList({
                     className="photo-thumb photo-placeholder"
                     style={{ aspectRatio: aspect }}
                   >
-                    <Icon icon={Image} size="md" className="saved-photo-icon" />
+                    <Icon
+                      icon={Images}
+                      size="md"
+                      className="saved-photo-icon"
+                    />
                   </div>
                 )}
                 <div className="photo-meta">

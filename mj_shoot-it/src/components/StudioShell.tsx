@@ -14,6 +14,7 @@ import {
   useState,
 } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { BrandLogo } from "@/components/BrandLogo";
 import { Icon } from "@/design-system/Icon";
 import {
   getPhotographerMe,
@@ -167,13 +168,10 @@ export function StudioShell({
       <header className="studio-topbar">
         <div className="studio-topbar-inner">
           <div className="studio-topbar-brand">
-            <Link
+            <BrandLogo
               to="/photographer/dashboard"
-              className="home-logo"
-              aria-label="mjSTUDIO dashboard"
-            >
-              mj<span>STUDIO</span>
-            </Link>
+              label="MJ Shoot_it dashboard"
+            />
             {studioName ? (
               <span className="studio-workspace-chip" title={studioName}>
                 {studioName}

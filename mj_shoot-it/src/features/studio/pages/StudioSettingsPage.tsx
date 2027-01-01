@@ -1,4 +1,4 @@
-import { Check, Minus, Shield } from "lucide-react";
+import { Check, Minus, ShieldCheck } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ActionButton } from "@/components/ActionButton";
@@ -298,7 +298,7 @@ export default function StudioSettingsPage() {
           </p>
         </div>
         <span className={`role-badge role-badge-${roleMeta.tone}`}>
-          <Icon icon={Shield} size="xs" />
+          <Icon icon={ShieldCheck} size="xs" />
           {roleMeta.label}
         </span>
       </header>
@@ -548,7 +548,7 @@ export default function StudioSettingsPage() {
               <dl className="delivery-boundaries">
                 <div>
                   <dt>Active studio</dt>
-                  <dd>{studio?.name ?? "MJ Studio"}</dd>
+                  <dd>{studio?.name ?? "MJ Shoot_it"}</dd>
                 </div>
                 <div>
                   <dt>Studio role</dt>
