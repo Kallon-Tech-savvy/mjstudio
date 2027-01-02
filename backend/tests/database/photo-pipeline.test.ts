@@ -312,6 +312,45 @@ describe('real image, storage and PostgreSQL pipeline', () => {
     expect(await processingState(f.photoId)).toEqual([{ status: 'pending', attempts: 0 }]);
   });
 
+  async function approvedPick() {
+    const f = await fixture();
+    const grant = await new GalleryAccessService(pool, { deliver: async () => undefined, resend: async () => undefined }).create(f.actor, f.galleryId, { permission: 'view_download' });
+    await f.photos.uploadComplete(f.actor, f.galleryId, f.photoId);
+    await new JobWorker(f.jobs, new ProcessPhotoAssetsHandler(f.storage, f.storage)).runOne();
+    await f.galleries.publish(f.actor, f.galleryId);
+    const sessions = new ClientSessionService(pool, { assertAllowed: async () => undefined });
+    const client = await sessions.resolve((await sessions.create(grant.secretToken, grant.pin, randomUUID())).sessionToken);
+    const selections = new SelectionService(pool);
+    await selections.setSelection(client, f.photoId, true);
+    await selections.submitSelection(client);
+    await new ProofingService(pool).setReview(f.actor, f.galleryId, f.photoId, 'approved');
+    return f;
+  }
+
+  it('cancels a half-uploaded edit and brings back the one it replaced', async () => {
+    const f = await approvedPick();
+    const first = await f.photos.createFinal(f.actor, f.galleryId, f.photoId, { mimeType: 'image/png' });
+    const edit = await sharp({ create: { width: 600, height: 900, channels: 3, background: '#aa3322' } }).png().toBuffer();
+    await request(f.app).put(new URL(first.upload.url).pathname).set('Origin', 'http://localhost:3000').set('Content-Type', 'image/png')
+      .set('X-Upload-Capability', first.upload.headers?.['X-Upload-Capability'] ?? '').send(edit).expect(201);
+    await f.photos.completeFinal(f.actor, f.galleryId, f.photoId);
+    const deliveries = new DeliveryService(pool);
+    await deliveries.prepareDelivery(f.actor, f.galleryId);
+    await f.photos.createFinal(f.actor, f.galleryId, f.photoId, { mimeType: 'image/png' });
+    await expect(deliveries.releaseDelivery(f.actor, f.galleryId)).rejects.toThrow();
+    await expect(f.photos.cancelFinalUpload(f.actor, f.galleryId, f.photoId)).resolves.toEqual({ photoId: f.photoId, restoredAssetId: first.assetId });
+    await expect(f.photos.cancelFinalUpload(f.actor, f.galleryId, f.photoId)).rejects.toMatchObject({ code: 'PHOTO_NOT_FOUND' });
+    await deliveries.releaseDelivery(f.actor, f.galleryId);
+  });
+
+  it('refuses edits on an archived gallery', async () => {
+    const f = await approvedPick();
+    await f.photos.createFinal(f.actor, f.galleryId, f.photoId, { mimeType: 'image/png' });
+    await pool.query('UPDATE galleries SET archived_at = NOW() WHERE id = $1', [f.galleryId]);
+    await expect(f.photos.createFinal(f.actor, f.galleryId, f.photoId, { mimeType: 'image/png' })).rejects.toMatchObject({ code: 'INVALID_GALLERY_STATE' });
+    await expect(f.photos.completeFinal(f.actor, f.galleryId, f.photoId)).rejects.toMatchObject({ code: 'INVALID_GALLERY_STATE' });
+  });
+
   it('delivers the finished edit, not the original, once one is uploaded', async () => {
     const f = await fixture();
     const grant = await new GalleryAccessService(pool, { deliver: async () => undefined, resend: async () => undefined }).create(f.actor, f.galleryId, { permission: 'view_download' });
@@ -335,7 +374,12 @@ describe('real image, storage and PostgreSQL pipeline', () => {
     await f.photos.completeFinal(f.actor, f.galleryId, f.photoId);
     await worker.runOne();
     await deliveries.prepareDelivery(f.actor, f.galleryId);
+    const shown = async () => (await pool.query("SELECT type, width < height AS portrait FROM photo_assets WHERE photo_id = $1 AND type IN ('preview', 'thumbnail') AND state = 'current' ORDER BY type", [f.photoId])).rows;
+    // Proofing still shows the landscape original until release.
+    expect(await shown()).toEqual([{ type: 'preview', portrait: false }, { type: 'thumbnail', portrait: false }]);
     await deliveries.releaseDelivery(f.actor, f.galleryId);
+    expect(await worker.runOne()).toBe(true);
+    expect(await shown()).toEqual([{ type: 'preview', portrait: true }, { type: 'thumbnail', portrait: true }]);
     const capability = await new DownloadService(pool, f.storage).create(client, f.photoId);
     const downloaded = await binaryResponse(f.app, capability.url);
     expect(await sharp(downloaded.body).metadata()).toMatchObject({ width: 600, height: 900 });

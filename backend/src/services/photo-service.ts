@@ -222,7 +222,7 @@ export class PhotoService {
     const storageKey = `studios/${actor.studioId}/galleries/${galleryId}/photos/${photoId}/final-${assetId}`;
     const capability = await this.storage.createUploadCapability(storageKey, 600, input.mimeType);
     await inTransaction(this.database, async (transaction) => {
-      await transaction.query('SELECT id FROM galleries WHERE id = $1 FOR UPDATE', [galleryId]);
+      await this.assertNotArchived(transaction, galleryId);
       const allowed = await transaction.query(
         `SELECT 1 FROM photos p
            JOIN gallery_proofing_reviews pr ON pr.gallery_id = p.gallery_id AND pr.photo_id = p.id AND pr.status = 'approved'
@@ -244,6 +244,7 @@ export class PhotoService {
   async completeFinal(actor: PhotographerContext, galleryId: string, photoId: string) {
     const membership = await resolveGalleryMembership(this.database, actor, galleryId);
     ensureGalleryPermission(actor, membership, membership.galleryRole, 'photo.upload');
+    if (membership.archivedAt) throw new ConflictError('INVALID_GALLERY_STATE', 'Cannot change photos in an archived gallery.');
     const found = await this.database.query<{ id: string; storage_key: string; source_id: string }>(
       `SELECT pa.id, pa.storage_key, o.id AS source_id FROM photos p
          JOIN photo_assets pa ON pa.photo_id = p.id AND pa.type = 'final' AND pa.state = 'current'
@@ -254,7 +255,7 @@ export class PhotoService {
     const verified = await this.storage.verifyObject(asset.storage_key);
     if (!verified || !(verified.fileSize > 0)) throw new ConflictError('UPLOAD_NOT_VERIFIED', 'Uploaded object could not be verified.');
     await inTransaction(this.database, async (transaction) => {
-      await transaction.query('SELECT id FROM galleries WHERE id = $1 FOR UPDATE', [galleryId]);
+      await this.assertNotArchived(transaction, galleryId);
       const updated = await transaction.query(
         "UPDATE photo_assets SET upload_status = 'uploaded', mime_type = $2, file_size = $3, updated_at = NOW() WHERE id = $1 AND state = 'current' RETURNING id",
         [asset.id, verified.mimeType, verified.fileSize]);
@@ -497,5 +498,31 @@ export class PhotoService {
       });
     });
     return { photoId, versionId: input.versionId, status: 'processing' };
+  }
+
+  /** Drops an unfinished edit upload and restores the finished edit it replaced, if any. */
+  async cancelFinalUpload(actor: PhotographerContext, galleryId: string, photoId: string) {
+    const membership = await resolveGalleryMembership(this.database, actor, galleryId);
+    ensureGalleryPermission(actor, membership, membership.galleryRole, 'photo.upload');
+    return inTransaction(this.database, async (transaction) => {
+      await transaction.query('SELECT id FROM galleries WHERE id = $1 FOR UPDATE', [galleryId]);
+      const cancelled = await transaction.query(
+        `UPDATE photo_assets pa SET state = 'superseded', updated_at = NOW() FROM photos p
+          WHERE p.id = pa.photo_id AND p.id = $1 AND p.gallery_id = $2
+            AND pa.type = 'final' AND pa.state = 'current' AND pa.upload_status <> 'uploaded'
+          RETURNING pa.id`, [photoId, galleryId]);
+      if (!cancelled.rows[0]) throw new NotFoundError('PHOTO_NOT_FOUND', 'No unfinished edit upload to cancel.');
+      const restored = await transaction.query<{ id: string }>(
+        `UPDATE photo_assets SET state = 'current', updated_at = NOW()
+          WHERE id = (SELECT id FROM photo_assets WHERE photo_id = $1 AND type = 'final' AND state = 'superseded'
+                        AND upload_status = 'uploaded' ORDER BY updated_at DESC, created_at DESC LIMIT 1)
+          RETURNING id`, [photoId]);
+      return { photoId, restoredAssetId: restored.rows[0]?.id ?? null };
+    });
+  }
+
+  private async assertNotArchived(queryable: { query: Database['query'] }, galleryId: string) {
+    const gallery = await queryable.query('SELECT archived_at FROM galleries WHERE id = $1 FOR UPDATE', [galleryId]);
+    if (gallery.rows[0]?.archived_at) throw new ConflictError('INVALID_GALLERY_STATE', 'Cannot change photos in an archived gallery.');
   }
 }

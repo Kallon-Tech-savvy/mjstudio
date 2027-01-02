@@ -88,5 +88,9 @@ export function photosRouter(services: ApplicationServices) {
       )));
     } catch (error) { next(error); }
   });
+  router.delete('/photos/:photoId/final/upload', auth, async (req: AuthenticatedRequest, res, next) => {
+    try { const { photoId } = parseInput(photoParamSchema, req.params); const galleryId = await services.photos.resolveGalleryId(req.user!, photoId); res.json(successEnvelope(await services.photos.cancelFinalUpload(req.user!, galleryId, photoId))); }
+    catch (error) { next(error); }
+  });
   return router;
 }

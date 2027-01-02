@@ -498,6 +498,14 @@ describe('PostgreSQL gallery journey', () => {
     }
   });
 
+  it('keeps the first submission time when the client sends again', async () => {
+    const { client, photoId } = await publishedFixture();
+    await selections.setSelection(client, photoId, true);
+    const first = await selections.submitSelection(client);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(await selections.submitSelection(client)).toEqual(first);
+  });
+
   it.each([false, true])('returns one stable receipt for simultaneous submissions (existing shortlist: %s)', async (existing) => {
     const { client, photoId } = await publishedFixture();
     if (existing) await selections.setSelection(client, photoId, true);

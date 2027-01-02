@@ -132,14 +132,7 @@ export class DeliveryService {
         );
       }
 
-      const unfinished = await client.query(
-        `SELECT 1 FROM photo_assets fa JOIN photos p ON p.id = fa.photo_id
-          WHERE p.gallery_id = $1 AND p.deleted_at IS NULL AND fa.type = 'final' AND fa.state = 'current' AND fa.upload_status <> 'uploaded'`,
-        [galleryId],
-      );
-      if (unfinished.rows.length > 0) {
-        throw new ValidationError('FINAL_UPLOAD_INCOMPLETE', 'A finished edit has not finished uploading. Upload it again, then prepare delivery.');
-      }
+      await this.assertEditsUploaded(client, galleryId);
 
       // Fetch approved photos
       const approvedPhotosRes = await client.query(
@@ -208,6 +201,7 @@ export class DeliveryService {
     ensureGalleryPermission(actor, membership, membership.galleryRole, 'gallery.update');
 
     await inTransaction(this.database, async (transaction) => {
+      await this.assertEditsUploaded(transaction, galleryId);
       await transaction.query('SELECT id FROM galleries WHERE id = $1 FOR UPDATE', [galleryId]);
       const deliveryRes = await transaction.query(
         `SELECT id, status, released_at FROM gallery_deliveries WHERE gallery_id = $1`,
@@ -263,9 +257,32 @@ export class DeliveryService {
           WHERE id = $1`,
         [deliveryId],
       );
+      // Rebuild previews and thumbnails from the delivered edits.
+      await transaction.query(
+        `INSERT INTO application_jobs (id, job_type, dedupe_key, payload, available_at)
+         SELECT gen_random_uuid(), 'PROCESS_PHOTO_ASSETS', 'final-preview:' || fa.id,
+                jsonb_build_object('photoId', di.photo_id, 'sourceAssetId', o.id, 'regenerate', true), NOW()
+           FROM gallery_delivery_items di
+           JOIN photo_assets fa ON fa.id = di.asset_id AND fa.type = 'final'
+           JOIN photo_assets o ON o.photo_id = di.photo_id AND o.type = 'original' AND o.state = 'current'
+          WHERE di.delivery_id = $1
+         ON CONFLICT (job_type, dedupe_key) DO NOTHING`,
+        [deliveryId],
+      );
     });
 
     return this.getDelivery(actor, galleryId);
+  }
+
+  private async assertEditsUploaded(client: { query: Database['query'] }, galleryId: string) {
+    const unfinished = await client.query(
+      `SELECT 1 FROM photo_assets fa JOIN photos p ON p.id = fa.photo_id
+        WHERE p.gallery_id = $1 AND p.deleted_at IS NULL AND fa.type = 'final' AND fa.state = 'current' AND fa.upload_status <> 'uploaded'`,
+      [galleryId],
+    );
+    if (unfinished.rows.length > 0) {
+      throw new ValidationError('FINAL_UPLOAD_INCOMPLETE', 'A finished edit has not finished uploading. Upload it again, then prepare delivery.');
+    }
   }
 
   async getClientDelivery(client: ClientContext, galleryId: string) {

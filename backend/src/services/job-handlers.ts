@@ -54,6 +54,13 @@ export class ProcessPhotoAssetsHandler implements JobHandler<'PROCESS_PHOTO_ASSE
       { type: 'preview', key: `studios/assets/${photoId}/preview` },
       { type: 'thumbnail', key: `studios/assets/${photoId}/thumbnail` },
     ] as const;
+    // After release, clients see the edit they receive; proofing shows the original.
+    const released = await transaction.query<{ storage_key: string }>(
+      `SELECT fa.storage_key FROM gallery_delivery_items di
+         JOIN gallery_deliveries d ON d.id = di.delivery_id AND d.released_at IS NOT NULL
+         JOIN photo_assets fa ON fa.id = di.asset_id AND fa.type = 'final'
+        WHERE di.photo_id = $1`, [photoId]);
+    const derivativeKey = released.rows[0]?.storage_key ?? sourceRow.storage_key;
     const generatedKeys: string[] = [];
     try {
       for (const derivative of derivatives) {
@@ -69,8 +76,8 @@ export class ProcessPhotoAssetsHandler implements JobHandler<'PROCESS_PHOTO_ASSE
           const destinationKey = `${derivative.key}-${newAssetId}`;
           generatedKeys.push(destinationKey);
           const generated = derivative.type === 'preview'
-            ? await this.processor.createPreview(sourceRow.storage_key, destinationKey, { watermark: watermarkEnabled })
-            : await this.processor.createThumbnail(sourceRow.storage_key, destinationKey, { watermark: watermarkEnabled });
+            ? await this.processor.createPreview(derivativeKey, destinationKey, { watermark: watermarkEnabled })
+            : await this.processor.createThumbnail(derivativeKey, destinationKey, { watermark: watermarkEnabled });
           const verified = await this.storage.verifyObject(destinationKey);
           if (!verified || verified.fileSize <= 0 || verified.width <= 0 || verified.height <= 0 || verified.mimeType !== generated.mimeType) {
             throw new PermanentJobError(`Generated ${derivative.type} did not pass object verification.`);
@@ -110,8 +117,8 @@ export class ProcessPhotoAssetsHandler implements JobHandler<'PROCESS_PHOTO_ASSE
         await transaction.query("UPDATE photo_assets SET processing_status = 'processing', updated_at = NOW() WHERE id = $1 AND processing_status IN ('pending', 'failed')", [assetId]);
         generatedKeys.push(destinationKey);
         const generated = derivative.type === 'preview'
-          ? await this.processor.createPreview(sourceRow.storage_key, destinationKey, { watermark: watermarkEnabled })
-          : await this.processor.createThumbnail(sourceRow.storage_key, destinationKey, { watermark: watermarkEnabled });
+          ? await this.processor.createPreview(derivativeKey, destinationKey, { watermark: watermarkEnabled })
+          : await this.processor.createThumbnail(derivativeKey, destinationKey, { watermark: watermarkEnabled });
         const verified = await this.storage.verifyObject(destinationKey);
         if (!verified || verified.fileSize <= 0 || verified.width <= 0 || verified.height <= 0 || verified.mimeType !== generated.mimeType) {
           throw new PermanentJobError(`Generated ${derivative.type} did not pass object verification.`);

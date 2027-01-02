@@ -105,6 +105,18 @@ export class SelectionService {
         };
       }
 
+      // Sending again returns the first receipt. ensureSelection holds the row
+      // lock, so a simultaneous send reads the status the first one committed.
+      if (selection.status === 'submitted') {
+        return {
+          id: selection.id,
+          status: selection.status,
+          submittedAt: selection.submitted_at,
+          selectedCount: await this.countSelected(transaction, selection.id),
+          voterCount: await this.countVoters(transaction, client.galleryId),
+        };
+      }
+
       await this.assertWithinPackage(transaction, client.galleryId, selection.id);
 
       const result = await transaction.query(
